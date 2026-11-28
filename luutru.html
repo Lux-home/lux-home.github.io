@@ -43,6 +43,14 @@
   .row .ph{font-weight:700;min-width:64px} .row .nm{flex:1;color:var(--muted)}
   .row .tag{font-size:.72rem;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
   .row.ltv{flex-wrap:wrap}
+  .row .acts{display:flex;align-items:center;gap:6px;flex:none}
+  @media (max-width:640px){
+    .row{flex-wrap:wrap;row-gap:4px;align-items:center}
+    .row .nm{min-width:0}
+    .row .acts{order:2}
+    .row .tag{order:3;flex:1 1 100%;justify-content:flex-start;padding-left:2px}
+    .row .ltln{order:4}
+  }
   .ltln{flex:1 1 100%;display:flex;align-items:center;gap:8px;margin-top:2px;padding:5px 10px;background:rgba(245,158,11,.16);border-radius:8px;font-size:.78rem;cursor:pointer;min-width:0}
   .ltln .tx{flex:1;min-width:0;color:#92400e;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ltln .ai{flex:none;color:#a16207;font-size:.7rem;white-space:nowrap}
@@ -350,7 +358,7 @@ function rowNhac(x,tag,kind,urg){
   var li=ltGet(x.phong,x.ten), ltv=li&&(li.note||li.st);
   return '<div class="row '+(done?'dnhac':'cnhac')+(ltv?' ltv':'')+'"><span class="ph" style="cursor:pointer" data-ph="'+esc(x.phong)+'" data-ten="'+esc(x.ten)+'" onclick="moNhatKyKhach(this.getAttribute(\'data-ph\'),this.getAttribute(\'data-ten\'))" title="Xem nhật ký nhắc của khách này">'+esc(x.phong)+' 🕑</span>'
     +'<span class="nm">'+esc(x.ten)+' <small>('+esc(x.qt)+')</small>'+'</span>'
-    +'<span class="tag">'+ab+nb+ltBadge(li,kind,x)+tag(x)+acts+ltNutGC(x)+'</span>'
+    +'<span class="tag">'+ab+nb+ltBadge(li,kind,x)+tag(x)+'</span><span class="acts">'+acts+ltNutGC(x)+'</span>'
     +(li&&(li.st||li.note)?'<div class="ltln" onclick="ltMo(this)" data-ma="'+esc(x.phong)+'" data-ten="'+esc(x.ten)+'"><span class="tx">📝 '+esc([li.st,li.note].filter(Boolean).join(' — '))+'</span><span class="ai">'+esc(ltAi(li.nby)||'')+(li.nat?' · '+esc(String(li.nat).replace(/^(\d{2}\/\d{2})\/\d{4}/,'$1')):'')+'</span></div>':'')+'</div>';
 }
 /* ===== ĐẾM SỐ LẦN NHẮC + GHI CHÚ TÌNH TRẠNG (lưu trên máy chủ, chủ & nhân viên dùng chung) ===== */
