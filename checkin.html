@@ -114,6 +114,9 @@
 .bkC{border-radius:14px;padding:12px 14px;margin:8px 0;border:2px solid #e2e8f0;background:#fff}
 .bkC.xanh{background:#ecfdf3;border-color:#16a34a}.bkC.do{background:#fef2f2;border-color:#dc2626}.bkC.vang{background:#fffbeb;border-color:#d97706}
 .bkC .t{font-weight:800}.bkC .l{font-size:.84rem;margin-top:3px}
+.bkC .l.lok{background:#dcfce7;color:#166534!important;border-left:4px solid #16a34a;border-radius:8px;padding:5px 10px;margin-top:4px}
+.bkC .l.lbad{background:#fee2e2;color:#b91c1c!important;border-left:4px solid #dc2626;border-radius:8px;padding:5px 10px;margin-top:4px;font-weight:600}
+.bkC .l.lwarn{background:#fef3c7;color:#92400e!important;border-left:4px solid #f59e0b;border-radius:8px;padding:5px 10px;margin-top:4px}
 .bkC .btn{margin-top:10px;width:100%}
 </style>
 <link rel="stylesheet" href="luxui.css">
@@ -1730,11 +1733,11 @@ function bkVe(){
       +(h.nap?'<div class="l muted">📥 Nạp '+esc(h.nap.at)+(h.nap.by?' bởi '+esc(h.nap.by):'')+'</div>':'')
       +'<div class="l muted">Vào '+esc(h.start||'?')+' · phải thu đợt 1 '+fm0(q.can||0)+' · đã nhận '+fm0(q.nhan||0)+'</div>'
       +'<div class="l" style="font-weight:800;color:'+(mau==='xanh'?'#15803d':mau==='do'?'#b91c1c':'#b45309')+'">'+nhan+'</div>'
-      +(q.loi||[]).map(function(x){ return '<div class="l" style="color:#b91c1c">⛔ '+esc(x)+'</div>'; }).join('')
-      +(thieu.length?'<div class="l" style="color:#b91c1c;font-weight:700;margin-top:4px">📝 Thiếu / sai dữ liệu:</div>'+thieu.map(function(x){ return '<div class="l" style="color:#b91c1c">• '+esc(x.replace(/^(⛔|⚠️)\s*/,''))+'</div>'; }).join('')
+      +(q.loi||[]).map(function(x){ return '<div class="l lbad">⛔ '+esc(x)+'</div>'; }).join('')
+      +(thieu.length?'<div class="l" style="color:#b91c1c;font-weight:700;margin-top:4px">📝 Thiếu / sai dữ liệu:</div>'+thieu.map(function(x){ return '<div class="l lbad">• '+esc(x.replace(/^(⛔|⚠️)\s*/,''))+'</div>'; }).join('')
         +'<button class="btn o" style="margin-top:6px;width:100%;border-color:#b91c1c;color:#b91c1c" onclick="hdMoSua('+h.id+')">✏️ Bổ sung dữ liệu ở bước 1</button>':'')
-      +(q.okL||[]).map(function(x){ return '<div class="l" style="color:#15803d">✓ '+esc(x)+'</div>'; }).join('')
-      +(q.canh||[]).map(function(x){ return '<div class="l" style="color:#b45309">⚠️ '+esc(x)+'</div>'; }).join('')
+      +(q.okL||[]).map(function(x){ return '<div class="l lok">✓ '+esc(x)+'</div>'; }).join('')
+      +(q.canh||[]).map(function(x){ return '<div class="l lwarn">⚠️ '+esc(x)+'</div>'; }).join('')
       +btn+'</div>';
   }).join('');
   bkThangLink();
