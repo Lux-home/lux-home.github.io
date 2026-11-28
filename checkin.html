@@ -68,6 +68,7 @@
   .kpG{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
   .kpL{flex:1 1 200px;font-size:.8rem;font-weight:700;color:var(--muted)}
   .kpFile{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px}
+  .kpFile .kpFn{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}
   .kpFn{font-size:.84rem;word-break:break-all;flex:1 1 140px}
   .kpFs{display:flex;align-items:center;gap:6px}
   .kpSel{padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font:inherit;font-size:.82rem}
@@ -1694,7 +1695,7 @@ function bkHD(){
 function bkVe(){
   var s2=document.getElementById('bkSK'), s3=document.getElementById('bkKQ'); if(!s2||!s3) return;
   {
-    s2.innerHTML=(TT.skFiles.length?TT.skFiles.map(function(f,i){ return '<div class="kpFile"><div class="kpFn">📄 '+esc(f.name)+' — '+f.n+' giao dịch tiền vào</div><button class="btn o kpX" onclick="ttBoSK('+i+')">✕</button></div>'; }).join(''):'<p class="hint" style="margin:0 0 6px">Chưa tải sao kê — bước 3 tạm đối chiếu theo ảnh chuyển khoản trong hợp đồng.</p>')
+    s2.innerHTML=(TT.skFiles.length?TT.skFiles.map(function(f,i){ return '<div class="kpFile"><div class="kpFn">📄 '+esc(f.name)+' — '+f.n+' giao dịch tiền vào</div><button class="btn o" style="width:auto;padding:8px 14px;white-space:nowrap" onclick="skXem('+i+')">👁 Xem sao kê</button><button class="btn o kpX" onclick="ttBoSK('+i+')">✕</button></div>'; }).join(''):'<p class="hint" style="margin:0 0 6px">Chưa tải sao kê — bước 3 tạm đối chiếu theo ảnh chuyển khoản trong hợp đồng.</p>')
       +((TT.choMK&&TT.choMK.length)?'<div class="hdC"><b>🔒 File sao kê có mật khẩu</b>'+(TT.saiMK?'<div class="kpW r">⛔ Mật khẩu không đúng, nhập lại</div>':'')
         +'<div class="row2"><input type="password" id="bkMK" placeholder="Mật khẩu file sao kê" autocomplete="off" style="flex:1 1 180px" onkeydown="if(event.key===\'Enter\')bkMoKhoa()"><button class="btn ok" onclick="bkMoKhoa()">🔓 Mở file</button></div>'
         +'<label class="hint" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="bkNho" checked> Nhớ mật khẩu trên máy này</label></div>':'')
@@ -2532,6 +2533,27 @@ function ttMoKhoa(){
   var f=TT.choMK||[]; TT.choMK=[]; ttSaoKe(f);
 }
 function ttQuenMK(){ TT_PW=''; try{ localStorage.removeItem('tt_skpw'); }catch(e){} toast('Đã xoá mật khẩu sao kê lưu trên máy này'); ttVe(); }
+/* xem nội dung 1 file sao kê đã tải: ngày · số tiền · nội dung, có ô tìm */
+function skXem(i){
+  var f=TT.skFiles[i]; if(!f) return;
+  var rows=TT.sk.filter(function(x){ return x.file===f.name; });
+  var m=document.getElementById('skM'); if(!m){ m=document.createElement('div'); m.id='skM'; m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9600;display:flex;align-items:center;justify-content:center;padding:14px'; m.onclick=function(e){ if(e.target===m) m.remove(); }; document.body.appendChild(m); }
+  m.innerHTML='<div style="background:var(--card);color:var(--fg);border-radius:16px;width:min(980px,100%);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.35)">'
+    +'<div style="padding:14px 16px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:200px;overflow-wrap:anywhere">🏦 '+esc(f.name)+' <span class="muted" style="font-weight:500">· '+rows.length+' giao dịch tiền vào</span></b>'
+    +'<input id="skQ" placeholder="🔎 Tìm số tiền, nội dung, mã căn, ngày…" style="flex:1;min-width:220px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--card);color:var(--fg)" oninput="skLoc()">'
+    +'<button class="btn o" style="width:auto;padding:8px 14px" onclick="document.getElementById(\'skM\').remove()">Đóng</button></div>'
+    +'<div id="skN" class="muted" style="padding:6px 16px;font-size:.82rem"></div><div style="overflow:auto;padding:0 8px 12px"><table style="width:100%;border-collapse:collapse;font-size:.86rem"><thead><tr style="position:sticky;top:0;background:var(--card)">'
+    +'<th style="text-align:left;padding:8px">#</th><th style="text-align:left;padding:8px">Ngày</th><th style="text-align:right;padding:8px">Số tiền vào</th><th style="text-align:left;padding:8px">Nội dung</th>'+(rows.some(function(x){ return x.ten; })?'<th style="text-align:left;padding:8px">Người chuyển</th>':'')+'</tr></thead><tbody id="skB"></tbody></table></div></div>';
+  m.style.display='flex'; SKX=rows; skLoc(); setTimeout(function(){ var q=document.getElementById('skQ'); if(q) q.focus(); },50);
+}
+var SKX=[];
+function skLoc(){
+  var q=((document.getElementById('skQ')||{}).value||'').toLowerCase().trim(), qn=q.replace(/[.,\s]/g,''), coTen=SKX.some(function(x){ return x.ten; });
+  var ds=SKX.filter(function(x){ if(!q) return true; return (x.nd||'').toLowerCase().indexOf(q)>=0 || (x.ten||'').toLowerCase().indexOf(q)>=0 || String(x.ngay).indexOf(q)>=0 || (qn && /^\d+$/.test(qn) && String(x.so).indexOf(qn)>=0); });
+  var tong=ds.reduce(function(a,x){ return a+(+x.so||0); },0);
+  document.getElementById('skN').textContent=(q?'Tìm thấy '+ds.length+' / '+SKX.length+' giao dịch':'Tất cả '+SKX.length+' giao dịch')+' · tổng '+tong.toLocaleString('vi-VN')+'đ';
+  document.getElementById('skB').innerHTML=ds.slice(0,1500).map(function(x,i){ return '<tr style="border-top:1px solid var(--line)"><td style="padding:6px 8px" class="muted">'+(i+1)+'</td><td style="padding:6px 8px;white-space:nowrap">'+esc(x.ngay)+'</td><td style="padding:6px 8px;text-align:right;font-weight:700;color:#15803d;white-space:nowrap">'+(+x.so||0).toLocaleString('vi-VN')+'</td><td style="padding:6px 8px">'+esc(x.nd)+'</td>'+(coTen?'<td style="padding:6px 8px">'+esc(x.ten||'')+'</td>':'')+'</tr>'; }).join('')||'<tr><td colspan="5" class="muted" style="padding:14px">Không có giao dịch khớp</td></tr>';
+}
 function ttBoSK(i){ var n=TT.skFiles[i].name; TT.skFiles.splice(i,1); TT.sk=TT.sk.filter(function(x){ return x.file!==n; }); ttVe(); bkVe(); }
 // thêm ảnh bill: đọc → tự nhận phòng theo nội dung CK → lưu
 function ttBill(list){
@@ -2592,7 +2614,7 @@ function ttVe(){
   if(!keys.length){ el.innerHTML='<div class="card muted">Chưa có khách nào đã duyệt để kiểm tra.</div>'; return; }
   var h='<div class="card"><div class="lb">1 · Tháng check-in</div><div class="tkM">'+keys.map(function(k){ return '<button class="tkB'+(TT.chon[k]?' on':'')+'" onclick="ttChonT(\''+k+'\')">'+tkTenThang(k).replace('Tháng ','T')+'<small>'+ms[k]+' phòng</small></button>'; }).join('')+'</div></div>';
   h+='<div class="card"><div class="lb">2 · Sao kê ngân hàng (Excel tải từ ngân hàng)</div>'+
-    (TT.skFiles.length?TT.skFiles.map(function(f,i){ return '<div class="kpFile"><div class="kpFn">📄 '+esc(f.name)+' — '+f.n+' giao dịch tiền vào</div><button class="btn o kpX" onclick="ttBoSK('+i+')">✕</button></div>'; }).join(''):'<p class="hint" style="margin-top:0">Chưa có sao kê — điều kiện 1 (đối chiếu sao kê) sẽ chưa kiểm tra được.</p>')+
+    (TT.skFiles.length?TT.skFiles.map(function(f,i){ return '<div class="kpFile"><div class="kpFn">📄 '+esc(f.name)+' — '+f.n+' giao dịch tiền vào</div><button class="btn o" style="width:auto;padding:8px 14px;white-space:nowrap" onclick="skXem('+i+')">👁 Xem sao kê</button><button class="btn o kpX" onclick="ttBoSK('+i+')">✕</button></div>'; }).join(''):'<p class="hint" style="margin-top:0">Chưa có sao kê — điều kiện 1 (đối chiếu sao kê) sẽ chưa kiểm tra được.</p>')+
     ((TT.choMK&&TT.choMK.length)?'<div class="hdC"><b>🔒 File sao kê có mật khẩu</b><div class="hint" style="margin-top:2px">'+TT.choMK.map(function(f){ return esc(f.name); }).join('<br>')+'</div>'+
       (TT.saiMK?'<div class="kpW r">⛔ Mật khẩu không đúng, nhập lại</div>':'')+
       '<div class="row2"><input type="password" id="ttMK" placeholder="Mật khẩu file sao kê" autocomplete="off" style="flex:1 1 180px" onkeydown="if(event.key===\'Enter\')ttMoKhoa()"><button class="btn ok" style="flex:0 0 auto" onclick="ttMoKhoa()">🔓 Mở</button></div>'+
