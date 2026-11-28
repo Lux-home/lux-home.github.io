@@ -116,10 +116,13 @@
 <input type="file" id="fFacade" accept="image/*" style="display:none">
 <div class="toast" id="toast"></div>
 
+<script src="luxdate.js"></script>
 <script src="canho-api.js"></script>
 <script>
 
 var PWKEY="luxAdminPw";
+// máy nhân viên (đã đăng nhập app nhân viên, chưa có mật khẩu Admin) → sang trang nhân viên, không hỏi mật khẩu
+(function(){ try{ if(!localStorage.getItem('luxAdminPw') && localStorage.getItem('nv_tok')) location.replace('canho.html?tok='+encodeURIComponent(localStorage.getItem('nv_tok'))); }catch(e){} })();
 var D={units:[],toas:[],rooms:[],opts:{tt:[],loai:[],khu:[]},hasEn:false};
 var TAB="units", CUR=null, FILES=[], COVER="";
 var STATUS_DEF=["Đang có sẵn","Dự kiến có","Căn hộ mẫu","Đang Khóa"];
@@ -205,12 +208,10 @@ function listUnits(){
 // Mở / Khóa / đặt ngày trống ngay trong danh sách (không cần mở form)
 function quick(btn, ma, kindNew){
   var u=D.units.find(function(x){return x.ma===ma;}); if(!u) return;
-  var ngay='';
-  if(kindNew==='soon'){
-    var v=prompt('Ngày căn '+ma+' trống (dd/mm/yyyy):', u.ngay||''); if(v===null) return;
-    var m=v.trim().replace(/[.\-]/g,'/').match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); if(!m){ toast('Ngày dạng dd/mm/yyyy'); return; }
-    var y=+m[3]; if(y<100) y+=2000; ngay=('0'+m[1]).slice(-2)+'/'+('0'+m[2]).slice(-2)+'/'+y;
-  }
+  if(kindNew==='soon'){ luxNgay('Ngày căn '+ma+' trống', u.ngay||'').then(function(v){ if(v) quickGhi(btn, ma, kindNew, v, u); }); return; }
+  quickGhi(btn, ma, kindNew, '', u);
+}
+function quickGhi(btn, ma, kindNew, ngay, u){
   var bs=btn.parentNode.querySelectorAll('button'); bs.forEach(function(b){b.disabled=true;}); var old=btn.textContent; btn.textContent='…';
   luxApi('setavail',{pw:pw(), ma:ma, kind:kindNew, ngay:ngay},true).then(function(d){
     if(d&&d.ok){ u.tt=d.tt; u.ngay=d.ngay; toast('✓ '+ma+' → '+d.tt+(d.ngay?' · trống từ '+d.ngay:'')); listUnits(); }

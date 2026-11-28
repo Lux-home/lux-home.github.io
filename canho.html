@@ -46,6 +46,7 @@
 <link rel="stylesheet" href="luxui.css">
 </head>
 <body>
+<script src="luxdate.js"></script>
 <script>if(/[?&]embed=1/.test(location.search)) document.documentElement.className+=' embed';</script>
 <style>.embed .top{display:none}.embed .wrap{padding-top:6px}</style>
 <div class="top">
@@ -205,17 +206,16 @@ function act(btn, ma, which){
 
 // 📅 Ngày trống: đặt "Dự kiến có" + ngày căn trống (nhân viên làm được; không đụng giá)
 function authQ(o){
-  var t=(location.search.match(/[?&]tok=([^&]+)/)||[])[1];
-  if(t){ o.tok=decodeURIComponent(t); try{ o.dev=localStorage.getItem('nv_devid')||''; }catch(e){} }
+  var t=(function(){ try{ var u=new URLSearchParams(location.search).get('tok'); if(u) return u; if(!localStorage.getItem('luxAdminPw')) return localStorage.getItem('nv_tok')||''; }catch(e){} return ''; })();
+  if(t){ o.tok=t; try{ o.dev=localStorage.getItem('nv_devid')||''; }catch(e){} }
   else { try{ o.pw=localStorage.getItem('luxAdminPw')||''; }catch(e){} }
   return o;
 }
 function ngayTrong(btn, ma){
   var a=DATA.find(x=>x.ma===ma)||{}, g=a.ngay||'';
-  var v=prompt('Ngày căn '+ma+' trống (dd/mm/yyyy) — căn sẽ chuyển sang "Dự kiến có":', g);
-  if(v===null) return; v=v.trim().replace(/[.\-]/g,'/');
-  var m=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); if(!m){ toast('Ngày dạng dd/mm/yyyy'); return; }
-  var y=+m[3]; if(y<100) y+=2000; v=('0'+m[1]).slice(-2)+'/'+('0'+m[2]).slice(-2)+'/'+y;
+  luxNgay('Ngày căn '+ma+' trống — căn chuyển sang "Dự kiến có"', g).then(function(v){ if(v) ngayTrongGhi(btn, ma, a, v); });
+}
+function ngayTrongGhi(btn, ma, a, v){
   if(!window.luxApi){ toast('Chưa tải được kết nối máy chủ'); return; }
   var old=btn.textContent; btn.disabled=true; btn.textContent='…';
   luxApi('setavail', authQ({ma:ma, ngay:v, kind:'soon'}), true).then(function(d){

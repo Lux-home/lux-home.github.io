@@ -54,6 +54,7 @@
 // Mở từ app nhân viên (nv.html gắn ?tok=...) -> nút quay lại về app nhân viên, giữ tok khi sang trang con
 (function(){
   var qs = location.search || '';
+  if (!/[?&]tok=/.test(qs)) { try { if (!localStorage.getItem('luxAdminPw') && localStorage.getItem('nv_tok')) qs = '?tok=' + encodeURIComponent(localStorage.getItem('nv_tok')); } catch (e) {} }
   if (/[?&]tok=/.test(qs)) {
     document.getElementById('backLink').href = 'nv.html';
     document.getElementById('backLink').textContent = '← App nhân viên';
