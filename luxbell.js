@@ -36,7 +36,25 @@
   bell.onclick = function (e) { e.stopPropagation(); panel.classList.toggle('on'); if (panel.classList.contains('on')) { ve(); tai(); } };
   document.addEventListener('click', function (e) { if (!panel.contains(e.target) && e.target !== bell) panel.classList.remove('on'); });
 
-  var D = { de: null, hd: null, dots: null, dev: null, at: 0 };
+  var D = { de: null, hd: null, dots: null, dev: null, at: 0, cb: null };
+  /* CẢNH BÁO HẰNG NGÀY (máy chủ Quản lý căn hộ): hạn lưu trú – visa ≤ 5 ngày / quá hạn + hợp đồng check-in chưa KT thanh toán */
+  var CB_API = window.LUX_CANHO_API || 'https://script.google.com/macros/s/AKfycbzaTUFKx22skc9TsRs1dXl8cKMgeBrDCsPBihN3bMtJ9hLvVecgnC7G0925BWYqbQp5gw/exec';
+  function cbTai(qs) {
+    return fetch(CB_API + '?a=cbngay' + qs + '&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+      var d = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); if (d && d.ok) D.cb = d; }).catch(function () {});
+  }
+  function cbN() { return D.cb ? (D.cb.luutru || []).length + (D.cb.chuaTT || []).length : 0; }
+  function cbHtml(href2) {
+    var c = D.cb; if (!c || !cbN()) return '';
+    var lt = c.luutru || [], tt = c.chuaTT || [], h = '';
+    if (lt.length) h += sec('🛂', '#dc2626', 'Hạn lưu trú – visa ≤ 5 ngày / quá hạn', lt.length,
+      lt.slice(0, 8).map(function (x) { return '<li><b>' + esc(x.ma) + '</b> · ' + esc(x.ten) + ' · ' + esc(x.lt) + ' · <b style="color:' + (x.con < 0 ? '#dc2626' : '#b45309') + '">' + (x.con < 0 ? 'QUÁ HẠN ' + (-x.con) + ' ngày' : x.con === 0 ? 'HẾT HẠN HÔM NAY' : 'còn ' + x.con + ' ngày') + '</b></li>'; })
+        .concat(lt.length > 8 ? ['<li>… và ' + (lt.length - 8) + ' khách khác</li>'] : []), 'luutru.html' + (TOK ? '?tok=' + encodeURIComponent(TOK) : ''), 'Mở Lưu trú & hạn visa');
+    if (tt.length) h += sec('💰', '#7c3aed', 'Đã check-in, CHƯA kiểm tra thanh toán', tt.length,
+      tt.slice(0, 8).map(function (x) { return '<li><b>' + esc(x.room) + '</b> · vào ' + esc(x.vao || '?') + (x.ngay != null ? ' · <b style="color:' + (x.ngay >= 2 ? '#dc2626' : '#b45309') + '">đã ở ' + x.ngay + ' ngày</b>' : '') + (x.by ? ' · ' + esc(x.by) : '') + '</li>'; })
+        .concat(tt.length > 8 ? ['<li>… và ' + (tt.length - 8) + ' hợp đồng khác</li>'] : []), href2, 'Mở kiểm tra thanh toán');
+    return '<div style="padding:8px 16px 0;font-weight:800;color:#dc2626;font-size:.85rem">⚠️ CẢNH BÁO HÔM NAY ' + esc(c.ngay || '') + '</div>' + h;
+  }
   function tf(t) { var d = new Date(t); return isNaN(d) ? '' : ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function sec(ic, bg, title, n, items, href, go) {
     if (!n) return '';
@@ -44,12 +62,12 @@
       + (items.length ? '<ul>' + items.join('') + '</ul>' : '') + '<div class="go">' + go + ' ›</div></a>';
   }
   function tong() {
-    return (D.de ? D.de.length : 0) + (D.dots ? D.dots.length : 0) + (D.dev ? D.dev.length : 0);
+    return (D.de ? D.de.length : 0) + (D.dots ? D.dots.length : 0) + (D.dev ? D.dev.length : 0) + cbN();
   }
   function ve() {
     var n = tong(), c = bell.querySelector('.c');
     c.textContent = n > 99 ? '99+' : n; c.style.display = n ? 'block' : 'none';
-    var h = '<h4>🔔 Yêu cầu chờ duyệt<button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></h4>';
+    var h = '<h4>🔔 Yêu cầu chờ duyệt<button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></h4>' + cbHtml('checkin.html');
     if (D.de && D.de.length) {
       var lo = {}, le = [];
       D.de.forEach(function (o) { if (o.lo) { (lo[o.lo] = lo[o.lo] || { who: o.who, src: o.src, t: o.t, n: 0 }).n++; } else le.push(o); });
@@ -73,6 +91,7 @@
     var jobs = [];
     if (PW && window.luxApi) jobs.push(window.luxApi('thongbao', { pw: PW }).then(function (d) { if (d && d.ok) { D.de = d.de || []; } }).catch(function () {}));
     if (CKPW) jobs.push(jsonp(CK + '?list=1&pw=' + encodeURIComponent(CKPW)).then(function (d) { if (d && d.ok) D.dots = (d.dots || []).filter(function (x) { return x.st === 'CHỜ DUYỆT'; }); }).catch(function () {}));
+    if (PW || CKPW) jobs.push(cbTai(PW ? '&pw=' + encodeURIComponent(PW) : '&ckpw=' + encodeURIComponent(CKPW)));
     if (MG) jobs.push(jsonp(NV + '?nvadmin=list&pw=' + encodeURIComponent(MG)).then(function (d) {
       if (d && d.ok) { var a = []; (d.list || []).forEach(function (nv) { (nv.devices || []).forEach(function (x) { if (x.status !== 'ok') a.push({ nv: nv.ten || nv.ma || '', name: x.name }); }); }); D.dev = a; } }).catch(function () {}));
     Promise.all(jobs).then(function () {
@@ -89,12 +108,12 @@
     var LAB = { save: '✏️ Sửa thông tin khách', out: '🚪 Check-out khách lẻ', unitout: '🏁 Check-out cả phòng', thuhoi: '↩️ Thu hồi khách đã out', add: '🛎️ Bổ sung khách', export: '⬇️ Xuất Excel' };
     var STL = { feed: ['📢 Admin đã duyệt · đã ghi file', '#0e7ba8'], duyet: ['✅ Đã duyệt', '#15803d'], tuchoi: ['✕ Từ chối', '#b91c1c'], loi: ['⚠️ Lỗi ghi file', '#b45309'], huy: ['↩️ Admin đã huỷ lệnh', '#b45309'],
       'ĐÃ DUYỆT': ['✅ Đã duyệt', '#15803d'], 'ĐÃ CẬP NHẬT FILE': ['✅ Đã duyệt · đã ghi file', '#15803d'], 'TRẢ LẠI': ['↩️ Admin trả lại', '#b91c1c'], 'ĐÃ NHẬP EXCEL': ['✅ Đã nhập Excel', '#15803d'] };
-    var chuaXem = function () { return NV.items.filter(function (x) { return !SEEN[x.k]; }).length; };
+    var chuaXem = function () { return NV.items.filter(function (x) { return !SEEN[x.k]; }).length + (SEEN['cb' + ((D.cb || {}).ngay || '')] ? 0 : (cbN() ? 1 : 0)); };
     tong = chuaXem;
     ve = function () {
       var n = chuaXem(), c = bell.querySelector('.c');
       c.textContent = n > 99 ? '99+' : n; c.style.display = n ? 'block' : 'none';
-      var h = '<h4>🔔 Thông báo<button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></h4>';
+      var h = '<h4>🔔 Thông báo<button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></h4>' + cbHtml('checkin.html' + tq);
       if (!NV.items.length) h += '<div class="lxE">' + (NV.at ? 'Chưa có thông báo' : '⏳ Đang tải…') + '</div>';
       NV.items.slice(0, 40).forEach(function (x) {
         var st = STL[x.st] || [x.st, '#5f727a'];
@@ -118,7 +137,8 @@
       }).catch(function () {}));
       // BẢNG TIN chung: lệnh Admin đã duyệt / đã ghi file (check-in, check-out, sửa khách, điền thanh toán…) — mọi nhân viên thấy
       var API = window.LUX_CANHO_API || 'https://script.google.com/macros/s/AKfycbzaTUFKx22skc9TsRs1dXl8cKMgeBrDCsPBihN3bMtJ9hLvVecgnC7G0925BWYqbQp5gw/exec';
-      var FIC = { in: '🛎️', pay: '💰', out: '🚪', save: '✏️', tuchoi: '✕' };
+      jobs.push(cbTai(q));
+      var FIC = { canhbao: '⚠️', in: '🛎️', pay: '💰', out: '🚪', save: '✏️', tuchoi: '✕' };
       jobs.push(fetch(API + '?a=nvfeed' + q + '&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
         var d = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
         if (d && d.ok) (d.items || []).forEach(function (x) {
@@ -141,7 +161,7 @@
     bell.title = 'Thông báo: lệnh Admin đã duyệt + yêu cầu của tôi';
     bell.onclick = function (e) {
       e.stopPropagation(); panel.classList.toggle('on');
-      if (panel.classList.contains('on')) { NV.moi = {}; NV.items.forEach(function (x) { if (!SEEN[x.k]) NV.moi[x.k] = 1; SEEN[x.k] = 1; }); ve(); try { localStorage.setItem('lx_seen', JSON.stringify(SEEN)); } catch (er) {} var c = bell.querySelector('.c'); c.style.display = 'none'; tai(); }
+      if (panel.classList.contains('on')) { NV.moi = {}; if (D.cb) SEEN['cb' + D.cb.ngay] = 1; NV.items.forEach(function (x) { if (!SEEN[x.k]) NV.moi[x.k] = 1; SEEN[x.k] = 1; }); ve(); try { localStorage.setItem('lx_seen', JSON.stringify(SEEN)); } catch (er) {} var c = bell.querySelector('.c'); c.style.display = 'none'; tai(); }
     };
   }
   window.lxBellTai = tai;

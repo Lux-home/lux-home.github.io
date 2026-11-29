@@ -195,7 +195,7 @@ function xlsmSession_() {
     let x = xfs[+base] || xfs[0];
     const nid = +(x.match(/ numFmtId="(\d+)"/) || [0, 0])[1];
     let setFmt = null;
-    if (kind === 'date' && !isDateFmt(nid)) setFmt = dateFmt();
+    if (kind === 'date' && fmtCode[nid] !== 'dd/mm/yyyy') setFmt = dateFmt();     // ngày luôn dd/mm/yyyy (kiểu Việt Nam)
     if (kind === 'text' && isDateFmt(nid)) setFmt = 49;
     if (setFmt == null && !fill) { xcache[key] = +base; return +base; }
     if (setFmt != null) {
