@@ -916,18 +916,25 @@ function kpCCCD(text){
   return r;
 }
 // Dấu nhập cảnh / hạn lưu trú: ngày in trên dấu (06 NOV 2026) và ngày viết tay (03/02/27)
+function kpNgSo(d){ var m=String(d||'').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m?+(m[3]+m[2]+m[1]):0; }
+function kpSau(a,b){ return kpNgSo(b)>kpNgSo(a)?b:(a||b||''); }
+function kpHomNay(){ var n=new Date(); return kp2(n.getDate())+'/'+kp2(n.getMonth()+1)+'/'+n.getFullYear(); }
 var KP_TH={JAN:1,FEB:2,MAR:3,APR:4,MAY:5,JUN:6,JUL:7,AUG:8,SEP:9,OCT:10,NOV:11,DEC:12};
 function kpDau(text){
   var t=String(text||'').toUpperCase(), r={ loai:'dau' }, m;
-  m=t.match(/(\d{1,2})\s*[\.\-\s]?\s*(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\s*[\.\-\s]?\s*(20\d{2})/);
-  if(m) r.nhapCanh=kp2(+m[1])+'/'+kp2(KP_TH[m[2]])+'/'+m[3];
+  // Ngày nhập cảnh = dấu in (19 OCT 2025) MỚI NHẤT chưa qua hôm nay — trang có nhiều dấu (lần nhập cảnh cũ, dấu Thái Lan…)
+  // thì lấy lần vào Việt Nam gần nhất, không lấy dấu đầu tiên; ngày "UNTIL" của nước khác thường ở tương lai nên bị loại
+  var reIn=/(\d{1,2})\s*[\.\-\s]?\s*(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\s*[\.\-\s]?\s*(20\d{2})/g, homNay=kpNgSo(kpHomNay());
+  while((m=reIn.exec(t))){ var dIn=kp2(+m[1])+'/'+kp2(KP_TH[m[2]])+'/'+m[3]; if(kpNgSo(dIn)<=homNay) r.nhapCanh=kpSau(r.nhapCanh,dIn); }
   // sau chữ "tạm trú đến / remain until": chữ số 1 viết tay hay bị đọc thành I, L, |, ! giữa các dấu chấm
   var kw=t.search(/T[ẠA]M\s*TR[ÚU]\s*[ĐD][ẾE]N|REMAIN\s*UNTIL|PERMITTED|[ĐD][ẾE]N\s*NG[ÀA]Y/);
   if(kw>=0){ var seg=t.slice(kw, kw+90).replace(/([\s.\/\-_…])[IL|!]([\s.\/\-_…])/g,'$11$2'); t=t.slice(0,kw)+seg+t.slice(kw+90); }
   var all=[], re=/(\d{1,2})\s*[\/\.\-_…,\s]{1,14}?\s*(\d{1,2})\s*[\/\.\-_…,\s]{1,14}?\s*(\d{4}|\d{2})(?!\d)/g;
   while((m=re.exec(t))){ var y=m[3].length===2?2000+(+m[3]):+m[3], d=+m[1], mo=+m[2];
     if(d>=1&&d<=31&&mo>=1&&mo<=12&&y>=2020&&y<=2040 && /[\/\.\-_…]/.test(m[0])) all.push(kp2(d)+'/'+kp2(mo)+'/'+y); }
-  if(all.length) r.hanLuuTru=all[all.length-1];
+  // Hạn lưu trú = ngày viết tay MUỘN NHẤT (16.01.26 của lần trước < 04/02/27 của lần này)
+  all.forEach(function(d){ r.hanLuuTru=kpSau(r.hanLuuTru,d); });
+  if(r.nhapCanh && r.hanLuuTru && kpNgSo(r.nhapCanh)>kpNgSo(r.hanLuuTru)) delete r.nhapCanh;
   return (r.nhapCanh||r.hanLuuTru)?r:{ loai:'dau' };
 }
 function kpPhanLoai(text, qr){
@@ -1254,7 +1261,7 @@ function hdDocTrang(pages){                          // pages: [{text, qr}] theo
     }
     var dau=kpDau(t);
     if(t.length<1500 && (dau.nhapCanh || /PERMIT|REMAIN\s*UNTIL|IMMIGRATION|NH[ẬA]P\s*C[ẢA]NH/.test(U))){
-      if(last){ if(!last.nhap) last.nhap=dau.nhapCanh||''; if(!last.han && dau.hanLuuTru){ last.han=dau.hanLuuTru; last.hanTay=true; } }
+      if(last){ last.nhap=kpSau(last.nhap,dau.nhapCanh||''); if(dau.hanLuuTru && kpNgSo(dau.hanLuuTru)>kpNgSo(last.han)){ last.han=dau.hanLuuTru; last.hanTay=true; } }
       else dauCho.push(dau);
     }
   });
