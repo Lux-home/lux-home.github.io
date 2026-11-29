@@ -391,7 +391,78 @@ function xlsmSession_() {
     if (up.getResponseCode() !== 200) throw new Error('Ghi file lên Drive không được (HTTP ' + up.getResponseCode() + ')');
     return { ok: true, backupId: backupId, deleted: D.length };
   }
-  return { edit: edit, commit: commit, scanShifted: scanShifted, blockExtras: blockExtras, delRows: delRows, insRows: insRows, findBlock: findBlock, promote: promote };
+  /** Chuẩn hoá định dạng các cột: chuyển chữ → ngày/số thật, gán định dạng số + căn giữa. spec: { L: 'date'|'dateU'|'money'|'sn' } */
+  function chuanHoa(spec) {
+    const NF = {}; let nfAdd = '';
+    const nfId = code => {
+      if (code === '#,##0') return 3;
+      if (NF[code]) return NF[code];
+      for (const id in fmtCode) if (fmtCode[id] === code) return (NF[code] = +id);
+      if (code === 'dd/mm/yyyy') return (NF[code] = dateFmt());
+      maxId = Math.max(maxId, DATEFMT || 0) + 1; NF[code] = maxId; fmtCode[maxId] = code; stDirty = true;
+      const nf = '<numFmt numFmtId="' + maxId + '" formatCode="' + xEsc_(code).replace(/"/g, '&quot;') + '"/>';
+      const m = st.match(/<numFmts count="(\d+)">([\s\S]*?)<\/numFmts>/);
+      st = m ? st.replace(m[0], '<numFmts count="' + (+m[1] + 1) + '">' + m[2] + nf + '</numFmts>') : st.replace('<fonts', '<numFmts count="1">' + nf + '</numFmts><fonts');
+      return maxId;
+    };
+    const FMT = { date: 'dd/mm/yyyy', dateU: 'dd/mm/yyyy', money: '#,##0', sn: '0.0' };
+    const xc = {};
+    const xfX = (base, kind) => {
+      const key = base + '|' + kind; if (xc[key] != null) return xc[key];
+      let x = xfs[+base] || xfs[0]; const id = nfId(FMT[kind]);
+      x = / numFmtId="/.test(x) ? x.replace(/ numFmtId="\d+"/, ' numFmtId="' + id + '"') : x.replace('<xf ', '<xf numFmtId="' + id + '" ');
+      x = / applyNumberFormat="/.test(x) ? x.replace(/ applyNumberFormat="\d"/, ' applyNumberFormat="1"') : x.replace('<xf ', '<xf applyNumberFormat="1" ');
+      x = / applyAlignment="/.test(x) ? x.replace(/ applyAlignment="\d"/, ' applyAlignment="1"') : x.replace('<xf ', '<xf applyAlignment="1" ');
+      if (/<alignment\b/.test(x)) x = x.replace(/<alignment\b([^>]*?)\/?>/, (m, at) => '<alignment' + at.replace(/ (horizontal|vertical)="[^"]*"/g, '') + ' horizontal="center" vertical="center"/>');
+      else if (/\/>$/.test(x)) x = x.replace(/\/>$/, '><alignment horizontal="center" vertical="center"/></xf>');
+      else x = x.replace(/^(<xf\b[^>]*>)/, '$1<alignment horizontal="center" vertical="center"/>');
+      xc[key] = xfs.length + added.length; added.push(x); stDirty = true; return xc[key];
+    };
+    const ser = (y, mo, d) => { const t = Date.UTC(y, mo - 1, d), dt = new Date(t); if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d || y < 1900 || y > 2100) return null; return Math.round((t - Date.UTC(1899, 11, 30)) / 86400000); };
+    const conv = (kind, v) => {
+      v = String(v).trim();
+      if (kind === 'date' || kind === 'dateU') {
+        const m = v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/); if (!m) return null;
+        let a = +m[1], b = +m[2], d, mo;
+        if (kind === 'dateU') { if (a > 12) { d = a; mo = b; } else if (b > 12) { d = b; mo = a; } else return null; }
+        else { d = a; mo = b; }
+        return ser(+m[3], mo, d);
+      }
+      if (kind === 'money') { let n = v.replace(/\s*(₫|đ|vnđ|vnd)\s*$/i, '').replace(/\s/g, ''); if (/^\d{1,3}([.,]\d{3})+$/.test(n)) n = n.replace(/[.,]/g, ''); return /^\d+$/.test(n) ? +n : null; }
+      if (kind === 'sn') { const n = v.replace(',', '.'); return /^\d+(\.\d+)?$/.test(n) ? +n : null; }
+      return null;
+    };
+    const stat = { doi: {}, giu: [], dinhdang: 0 };
+    const sdA = s.indexOf('<sheetData'), sdB = s.indexOf('>', sdA) + 1, sdE = s.indexOf('</sheetData>');
+    const body = s.slice(sdB, sdE).replace(/<row\b[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g, rx => {
+      const n = +(rx.match(/ r="(\d+)"/) || [])[1]; if (n <= 8 || /\/>$/.test(rx.match(/^<row\b[^>]*?\/?>/)[0])) return rx;
+      const cs = parseRow(rx);
+      if (!String(cellVal(cs[colNum_('D')]) || cellVal(cs[colNum_('E')])).trim()) return rx;
+      let out = rx;
+      Object.keys(spec).forEach(L => {
+        const c = colNum_(L), old = cs[c], kind = spec[L], ref = L + n;
+        if (old && /<f[ >]/.test(old.xml)) return;
+        const base = old ? old.s : '0', sa = ' s="' + xfX(base, kind) + '"';
+        let nx;
+        if (!old) nx = '<c r="' + ref + '"' + sa + '/>';
+        else {
+          const v = cellVal(old);
+          if (v === '') nx = '<c r="' + ref + '"' + sa + '/>';
+          else if (old.t === '' || old.t === 'n') nx = '<c r="' + ref + '"' + sa + '><v>' + xEsc_(v) + '</v></c>';
+          else { const num = conv(kind, v); if (num == null) { if (v !== '-') stat.giu.push(ref + '=' + v); nx = old.xml.replace(/ s="\d+"/, '').replace('<c ', '<c s="' + xfX(base, kind) + '" '); }
+            else { nx = '<c r="' + ref + '"' + sa + '><v>' + num + '</v></c>'; stat.doi[L] = (stat.doi[L] || 0) + 1; } }
+        }
+        stat.dinhdang++;
+        if (old) out = out.replace(old.xml, () => nx);
+        else { const cc = parseRow(out), after = Object.keys(cc).map(Number).filter(k => k < c).sort((a, b) => b - a)[0];
+          out = after ? out.replace(cc[after].xml, m => m + nx) : out.replace(/^(<row\b[^>]*>)/, '$1' + nx); }
+      });
+      return out.replace(/ spans="[^"]*"/, '');
+    });
+    s = s.slice(0, sdB) + body + s.slice(sdE); dirty = true;
+    return stat;
+  }
+  return { chuanHoa: chuanHoa, edit: edit, commit: commit, scanShifted: scanShifted, blockExtras: blockExtras, delRows: delRows, insRows: insRows, findBlock: findBlock, promote: promote };
 }
 /** Sửa 1 dòng và ghi ngay (dùng cho hàm thử). */
 function xlsmEditRow_(rowNum, expect, setV, kinds, opt) {
@@ -1062,4 +1133,41 @@ function chuanHoaXem() {
   });
   Logger.log('Số dòng khách: ' + n);
   COLS.forEach(L => Logger.log(L + ' ' + JSON.stringify(R[L])));
+}
+
+
+/* ---- Chuẩn hoá định dạng DANH SACH LUU TRU: ngày dd/mm/yyyy, tiền #,##0, số người 0.0, căn giữa ---- */
+const CH_SPEC = { F: 'date', L: 'date', M: 'date', N: 'date', O: 'money', P: 'money', Q: 'sn', R: 'money', S: 'money', T: 'money', U: 'dateU' };
+function chuanHoaThuBanSao() { chuanHoaChay_(true); }
+function chuanHoaDinhDang() { chuanHoaChay_(false); }
+function chuanHoaChay_(thu) {
+  const lock = LockService.getScriptLock(); lock.waitLock(60000);
+  if (khPending_().length) { lock.releaseLock(); Logger.log('Đang có thay đổi chờ ghi — chạy lại sau'); return; }
+  let cpId = null;
+  try {
+    if (thu) {
+      cpId = JSON.parse(drive_('/drive/v3/files/' + QLKH_ID + '/copy?supportsAllDrives=true&fields=id', { method: 'post', contentType: 'application/json',
+        payload: JSON.stringify({ name: 'THU_CHUAN_HOA.xlsm' }) }).getContentText()).id;
+      KH_TARGET = cpId; KH_TEST = true;
+    } else {
+      const bk = maybeBackup_('TRUOC_CHUAN_HOA', true); Logger.log('Đã sao lưu: ' + bk);
+    }
+    const S = xlsmSession_(), st = S.chuanHoa(CH_SPEC);
+    Logger.log('Đã chuyển thành ngày/số: ' + JSON.stringify(st.doi) + ' · ô định dạng: ' + st.dinhdang);
+    Logger.log('Giữ nguyên (không chắc chắn / ngày sai): ' + st.giu.length + ' → ' + st.giu.join(' | '));
+    const r = S.commit(); Logger.log('Ghi file: ' + JSON.stringify(r));
+    if (thu) {
+      const gs = JSON.parse(drive_('/drive/v3/files/' + cpId + '/copy?supportsAllDrives=true&fields=id', { method: 'post', contentType: 'application/json',
+        payload: JSON.stringify({ name: 'THU_CHUAN_HOA_GS', mimeType: 'application/vnd.google-apps.spreadsheet' }) }).getContentText()).id;
+      const sh = SpreadsheetApp.openById(gs).getSheetByName(QLKH_SHEET), v = sh.getDataRange().getDisplayValues(), f = sh.getDataRange().getFormulas();
+      let errN = 0; v.forEach((row, i) => row.forEach((c, j) => { if (/^#(REF|VALUE|N.A|NAME|DIV)/.test(c) && f[i][j]) errN++; }));
+      Logger.log('Bản sao mở được · ô công thức lỗi: ' + errN + ' (file gốc: 33)');
+      [9, 11, 12, 16, 26, 353, 355, 371].forEach(i => Logger.log('Dòng ' + i + ': ' + v[i - 1].slice(3, 21).join(' | ')));
+      DriveApp.getFileById(gs).setTrashed(true);
+    }
+    const L = khList_(); Logger.log('App đọc lại được: ' + (L.ok !== false) + ' · ' + (L.rows || []).length + ' dòng');
+  } finally {
+    if (cpId) { try { DriveApp.getFileById(cpId).setTrashed(true); } catch (e) {} }
+    KH_TARGET = QLKH_ID; KH_TEST = false; lock.releaseLock();
+  }
 }
