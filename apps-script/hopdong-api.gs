@@ -322,7 +322,7 @@ function tdPending_(p) {
   const sh = tdSheet_(), n = sh.getLastRow(); if (n < 2) return { ok: true, rows: [] };
   const v = sh.getRange(2, 1, n - 1, TD_HDR.length).getDisplayValues(), han = Date.now() - 150 * 864e5;
   const day = s => { const m = String(s || '').match(/^(\d{2})\/(\d{2})\/(\d{4})/); return m ? new Date(+m[3], +m[2] - 1, +m[1]).getTime() : 0; };
-  const rows = v.filter(r => r[11] && (r[7] !== 'Đạt' || !r[10]) && day(r[5]) >= han)
+  const rows = v.filter(r => r[11] && (r[7] !== 'Đạt' || !r[10] || /^BƯỚC 1/.test(r[10])) && day(r[5]) >= han)
     .map(r => ({ file: r[0], room: r[1], start: r[4], at: r[5], by: r[6], st: r[7] || 'Chưa kiểm tra', qlkh: r[10] || '', data: r[11] }));
   return { ok: true, rows: rows };
 }

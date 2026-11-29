@@ -87,16 +87,16 @@
     var SEEN = {}; try { SEEN = JSON.parse(ls('lx_seen') || '{}'); } catch (e) {}
     var NV = { items: [], at: 0, moi: {} };
     var LAB = { save: '✏️ Sửa thông tin khách', out: '🚪 Check-out khách lẻ', unitout: '🏁 Check-out cả phòng', thuhoi: '↩️ Thu hồi khách đã out', add: '🛎️ Bổ sung khách', export: '⬇️ Xuất Excel' };
-    var STL = { duyet: ['✅ Đã duyệt', '#15803d'], tuchoi: ['✕ Từ chối', '#b91c1c'], loi: ['⚠️ Lỗi ghi file', '#b45309'], huy: ['↩️ Admin đã huỷ lệnh', '#b45309'],
+    var STL = { feed: ['📢 Admin đã duyệt · đã ghi file', '#0e7ba8'], duyet: ['✅ Đã duyệt', '#15803d'], tuchoi: ['✕ Từ chối', '#b91c1c'], loi: ['⚠️ Lỗi ghi file', '#b45309'], huy: ['↩️ Admin đã huỷ lệnh', '#b45309'],
       'ĐÃ DUYỆT': ['✅ Đã duyệt', '#15803d'], 'ĐÃ CẬP NHẬT FILE': ['✅ Đã duyệt · đã ghi file', '#15803d'], 'TRẢ LẠI': ['↩️ Admin trả lại', '#b91c1c'], 'ĐÃ NHẬP EXCEL': ['✅ Đã nhập Excel', '#15803d'] };
     var chuaXem = function () { return NV.items.filter(function (x) { return !SEEN[x.k]; }).length; };
     tong = chuaXem;
     ve = function () {
       var n = chuaXem(), c = bell.querySelector('.c');
       c.textContent = n > 99 ? '99+' : n; c.style.display = n ? 'block' : 'none';
-      var h = '<h4>🔔 Yêu cầu của tôi đã được xử lý<button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></h4>';
-      if (!NV.items.length) h += '<div class="lxE">' + (NV.at ? 'Chưa có yêu cầu nào được Admin xử lý' : '⏳ Đang tải…') + '</div>';
-      NV.items.slice(0, 25).forEach(function (x) {
+      var h = '<h4>🔔 Thông báo<button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></h4>';
+      if (!NV.items.length) h += '<div class="lxE">' + (NV.at ? 'Chưa có thông báo' : '⏳ Đang tải…') + '</div>';
+      NV.items.slice(0, 40).forEach(function (x) {
         var st = STL[x.st] || [x.st, '#5f727a'];
         h += '<a class="lxS" href="' + x.href + '"><div class="t"><i style="background:' + st[1] + '22">' + x.ic + '</i><span>' + esc(x.lb) + '</span>'
           + (SEEN[x.k] && !NV.moi[x.k] ? '' : '<b style="background:#dc2626">Mới</b>') + '</div><ul><li><b style="color:' + st[1] + '">' + st[0] + '</b>' + (x.at ? ' · ' + esc(x.at) : '') + '</li>'
@@ -116,6 +116,15 @@
             dt: [o.ma || g.ma, g.ten].filter(Boolean).join(' · '), ly: o.reason || o.err || '', at: tf(o.huyAt || o.decidedAt || o.t), href: 'khach.html' + tq + '&view=mine' });
         });
       }).catch(function () {}));
+      // BẢNG TIN chung: lệnh Admin đã duyệt / đã ghi file (check-in, check-out, sửa khách, điền thanh toán…) — mọi nhân viên thấy
+      var API = window.LUX_CANHO_API || 'https://script.google.com/macros/s/AKfycbzaTUFKx22skc9TsRs1dXl8cKMgeBrDCsPBihN3bMtJ9hLvVecgnC7G0925BWYqbQp5gw/exec';
+      var FIC = { in: '🛎️', pay: '💰', out: '🚪', save: '✏️', tuchoi: '✕' };
+      jobs.push(fetch(API + '?a=nvfeed' + q + '&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+        var d = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
+        if (d && d.ok) (d.items || []).forEach(function (x) {
+          a.push({ k: 'F' + x.id, t: x.t, st: x.kind === 'tuchoi' ? 'tuchoi' : 'feed', ic: FIC[x.kind] || '📢', lb: x.text, dt: x.by ? 'Đề xuất / thực hiện: ' + x.by : '', ly: '', at: tf(x.t), href: '#' });
+        });
+      }).catch(function () {}));
       jobs.push(jsonp(CK + '?list=1' + q).then(function (d) {
         if (d && d.ok) (d.dots || []).forEach(function (x) {
           if (!x.st || x.st === 'CHỜ DUYỆT') return;
@@ -129,7 +138,7 @@
         truoc = n; ve();
       });
     };
-    bell.title = 'Yêu cầu của tôi đã được xử lý';
+    bell.title = 'Thông báo: lệnh Admin đã duyệt + yêu cầu của tôi';
     bell.onclick = function (e) {
       e.stopPropagation(); panel.classList.toggle('on');
       if (panel.classList.contains('on')) { NV.moi = {}; NV.items.forEach(function (x) { if (!SEEN[x.k]) NV.moi[x.k] = 1; SEEN[x.k] = 1; }); ve(); try { localStorage.setItem('lx_seen', JSON.stringify(SEEN)); } catch (er) {} var c = bell.querySelector('.c'); c.style.display = 'none'; tai(); }

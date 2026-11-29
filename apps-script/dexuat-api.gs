@@ -31,7 +31,7 @@ function kpDetail_(o) {
   if (o.type === 'export') return 'Xuất file QUAN LY KHACH HANG';
   if (o.type === 'thuhoi') return (o.ma || '') + ' · ' + (o.guests || []).map(g => g.ten).join(', ') + (o.note ? ' · ghi chú: ' + o.note : '');
   if (o.type === 'unitout') return (o.ma || '') + ' · ' + (o.guests || []).map(g => g.ten).join(', ') + (o.note ? ' · ghi chú: ' + o.note : '');
-  if (o.type === 'add') return (o.add.ma || '') + ' · ' + (o.add.guests || []).map(g => g.ten).join(', ') + (o.add.file ? ' · HĐ ' + o.add.file : '') + (o.kq ? ' · thanh toán: ' + o.kq : '');
+  if (o.type === 'add') return (o.add.step === 'giayto' ? 'BƯỚC 1 — cho check-in, CHƯA kiểm tra thanh toán (O–U tô đen) · ' : o.add.step === 'pay' ? 'BƯỚC 2 — thanh toán đạt, điền cột O–U · ' : '') + (o.add.ma || '') + ' · ' + (o.add.guests || []).map(g => g.ten).join(', ') + (o.add.file ? ' · HĐ ' + o.add.file : '') + (o.kq ? ' · thanh toán: ' + o.kq : '');
   const g = o.expect || {};
   let d = (g.ma || '') + ' · ' + (g.ten || '(dòng trống)') + ' · dòng ' + o.row;
   if (o.type === 'save') d += ' · ' + Object.keys(o.fields || {}).map(k => k + ': "' + ((o.before || {})[k] || '') + '" → "' + o.fields[k] + '"').join('; ');
@@ -106,6 +106,7 @@ function kpDecide_(p) {
   o.decidedAt = Date.now();
   if (!p.approve) {
     o.status = 'tuchoi'; o.reason = String(p.reason || '').slice(0, 300); kpSave_(o);
+    try { const g = o.expect || {}; feedAdd_('tuchoi', 'Admin TỪ CHỐI: ' + kpLabel_(o).replace(/^Đề xuất\s*/i, '') + ' · ' + (o.ma || (o.add && o.add.ma) || g.ma || '') + (o.reason ? ' — ' + o.reason : ''), o.who ? o.who.ten : ''); } catch (e) {}
     try { nkAppend_('ADMIN', 'Admin', 'Từ chối: ' + kpLabel_(o), (o.who ? o.who.ten + ' · ' : '') + kpDetail_(o) + (o.reason ? ' · lý do: ' + o.reason : ''), 'khach.html', ''); } catch (e) {}
     return { ok: true, status: o.status };
   }

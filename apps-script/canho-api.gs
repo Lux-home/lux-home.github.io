@@ -46,6 +46,7 @@ function handle_(a, p) {
   if (a === 'ping') return { ok: true, v: 1 };
   if (a === 'login') return role ? { ok: true, role: role } : { ok: false, err: 'badpw' };
   if (a === 'nvlog') return nvLog_(p);
+  if (a === 'nvfeed') return nvFeed_(p);   // bảng tin: lệnh Admin đã duyệt/từ chối — mọi nhân viên thấy
   if (a === 'blget') return blGet_(p);   // bill bị báo lỗi (trang Gửi hóa đơn)
   if (a === 'blset') return blSet_(p);
   if (a === 'blogget') return blogGet_(p);   // nhật ký bill đã nạp / đã gửi (dùng chung chủ + nhân viên)

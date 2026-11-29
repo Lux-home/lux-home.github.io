@@ -1712,7 +1712,6 @@ function hdTaiCho(){
   }).catch(function(){ return 0; });
 }
 function bkKiemTra(){
-  if(!TT.sk.length){ toast('Tải sao kê ở bước 2 trước'); return; }
   var nut=document.querySelector('#bkNut button'); if(nut){ nut.disabled=true; nut.textContent='⏳ Đang lấy danh sách hợp đồng…'; }
   hdTaiCho().then(function(them){
     BK.daKiem=true; BK.lan=Date.now(); bkVe(); bkLuuDot();
@@ -1739,8 +1738,8 @@ function bkVe(){
   var nut=document.getElementById('bkNut'), cho=TD.filter(function(x){ return x.st!=='Đạt' || !x.qlkh; }).length;
   if(nut){
     var coSK=TT.sk.length>0;
-    nut.innerHTML='<p class="hint" style="margin:0 0 6px">⏳ <b>'+cho+'</b> hợp đồng đang chờ kiểm tra'+(coSK?'.':' — tải sao kê ở bước 2 để kiểm tra.')+'</p>'
-      +'<button class="btn big'+(coSK?' ok':'')+'" '+(coSK?'':'disabled style="opacity:.45;cursor:not-allowed"')+' onclick="bkKiemTra()">🔎 KIỂM TRA DANH SÁCH CHECKIN</button>';
+    nut.innerHTML='<p class="hint" style="margin:0 0 6px">⏳ <b>'+cho+'</b> hợp đồng đang chờ kiểm tra.'+(coSK?'':' Chưa có sao kê → chỉ kiểm tra được <b>① giấy tờ</b>; <b>② thanh toán</b> cần sao kê Admin tải lên.')+'</p>'
+      +'<button class="btn big ok" onclick="bkKiemTra()">🔎 KIỂM TRA DANH SÁCH CHECKIN</button>';
   }
   if(!BK.daKiem){ s3.innerHTML=''; bkThangLink(); setTimeout(bkNapVe,0); return; }
   var ds=bkHD();
@@ -1758,12 +1757,7 @@ function bkVe(){
     var q=h.kq||{ ok:false, loi:['Chưa tính được'], okL:[], canh:[] }, td=tdTim(h);
     var mau = q.ok ? 'xanh' : 'do', nhan, thieu=q.thieu||[];
     nhan = mau==='xanh' ? '✅ ĐẠT YÊU CẦU — thanh toán đợt 1 khớp sao kê, đủ dữ liệu' : q.ttOk===false ? '⛔ KHÔNG ĐẠT — thanh toán đợt 1 chưa đúng'+(thieu.length?' · thiếu dữ liệu':'') : thieu.length ? '⛔ KHÔNG ĐẠT — THIẾU DỮ LIỆU (thanh toán đã khớp)' : '⚠️ Tạm khớp theo ảnh chuyển khoản — chưa đối chiếu sao kê';
-    var btn;
-    if(h.qlkh==='ok') btn='<div class="kpW g">📁 Đã bổ sung vào file Quản lý khách hàng'+(h.qlkhRows?' (dòng '+h.qlkhRows.join(', ')+')':'')+'</div>';
-    else if(h.qlkh==='pend') btn='<div class="kpW y">📨 Đã gửi đề xuất bổ sung — chờ Admin duyệt</div>';
-    else if(h.qlkh==='dang') btn='<button class="btn" disabled>⏳ Đang ghi vào file…</button>';
-    else btn='<button class="btn'+(mau==='xanh'?' ok':'')+'"'+(mau==='xanh'?'':' style="background:linear-gradient(135deg,#ef4444,#b91c1c)"')+' onclick="bkAdd('+h.id+')">'
-      +(TOK?(mau==='xanh'?'✅ Đạt yêu cầu — 📨 Gửi Admin duyệt bổ sung vào file':'⚠️ Chưa đạt — vẫn 📨 gửi Admin duyệt'):mau==='xanh'?'✅ Đạt yêu cầu — Bổ sung vào file Quản lý khách hàng':'⚠️ Chưa đạt — vẫn nạp vào file Quản lý khách hàng')+'</button>';
+    var btn=bk2Buoc(h, q);
     btn='<button class="btn o" style="margin-top:10px;width:100%" onclick="hdXem('+h.id+')">👁 Xem lại hợp đồng</button>'+btn;
     return '<div class="bkC '+mau+'"><div class="t">🚪 '+esc(h.room)+' · '+esc((h.khach[0]||{}).ten||'')+(h.khach.length>1?' +'+(h.khach.length-1)+' khách':'')+'</div>'
       +(h.nap?'<div class="l muted">📥 Nạp '+esc(h.nap.at)+(h.nap.by?' bởi '+esc(h.nap.by):'')+'</div>':'')
@@ -1790,9 +1784,74 @@ function bkTrangThai(ds){
   f.forEach(function(h){ h.qlkhChk=1; });
   luxApi('khaddst',tdAuth({files:f.map(function(h){ return h.file; })}),true).then(function(d){
     if(!d||!d.ok) return; var ch=false;
-    f.forEach(function(h){ var x=d.files[h.file]; if(!x||h.qlkh) return; if(x.done){ h.qlkh='ok'; h.qlkhRows=x.done.rows; ch=true; } else if(x.pend){ h.qlkh='pend'; ch=true; } });
+    f.forEach(function(h){ var x=d.files[h.file]; if(!x) return;
+      if(!h.qlkh){ if(x.done){ h.qlkh='ok'; h.qlkhRows=x.done.rows; ch=true; } else if(x.pend){ h.qlkh='pend'; ch=true; } }
+      if(!h.qlkh2){ if(x.pay){ h.qlkh2='ok'; ch=true; } else if(x.payPend){ h.qlkh2='pend'; ch=true; } } });
     if(ch) bkVe();
   }).catch(function(){});
+}
+/* ===================== CHECK-IN 2 BƯỚC =====================
+   ① GIẤY TỜ: đủ giấy tờ + hạn lưu trú / visa còn ≥ 5 ngày tính từ ngày check-in → đề xuất ghi khách vào file
+      QUAN LY KHACH HANG, cột O–U để trống + tô đen, cột AG ghi "Cho khách check in nhưng chưa kiểm tra thanh toán".
+   ② THANH TOÁN: đối chiếu sao kê ĐẠT → đề xuất điền cột O–U (bỏ tô đen), AG ghi "Đã kiểm tra thanh toán đợt 1 …".
+   Nhân viên: gửi Admin duyệt. Admin: ghi ngay. */
+var GT_NGAY=5;
+function gtKiemTra(h){
+  var loi=[], ok=[], rows=hdRows(h).map(chuanHoa);
+  bkThieu(h).forEach(function(x){ if(!/tiền cọc|tiền phòng|số người|chỉ số điện|giá nước|phí bảo trì|thanh toán khi/i.test(x)) loi.push(x.replace(/^(⛔|⚠️)\s*/,'')); });
+  var bd=ttNgay(rows[0]&&rows[0][11]);
+  if(!bd) loi.push('Chưa có ngày bắt đầu hợp đồng / check-in');
+  rows.forEach(function(r){
+    var ten=String(r[4]||'').trim(); if(!ten) return;
+    var vn=/^(VN|VIỆT NAM|VIET NAM)$/i.test(String(r[6]||'').trim());
+    if(vn){ if(!String(r[8]||'').trim()) loi.push(ten+': chưa có số CCCD'); return; }
+    if(!String(r[9]||'').trim()) loi.push(ten+': chưa có số hộ chiếu');
+    var lt=ttNgay(r[13]);
+    if(!lt){ loi.push(ten+': chưa có / không đọc được hạn lưu trú – visa'); return; }
+    if(bd){ var con=Math.round((lt-bd)/864e5);
+      if(con<GT_NGAY) loi.push(ten+': hạn lưu trú – visa '+r[13]+' chỉ còn '+con+' ngày tính từ check-in (cần ≥ '+GT_NGAY+' ngày)');
+      else ok.push(ten+': hạn lưu trú – visa '+r[13]+' (còn '+con+' ngày từ check-in)'); }
+  });
+  return { ok:!loi.length, loi:loi, okL:ok };
+}
+function bk2Buoc(h, q){
+  var gt=h.gt=gtKiemTra(h), tt=!!(q.ttOk && q.sk), h1=h.qlkh, h2=h.qlkh2;
+  var o='<div class="hdC" style="margin-top:10px;border:2px solid '+(gt.ok?'#15803d':'#b91c1c')+'"><b>① GIẤY TỜ & HẠN LƯU TRÚ / VISA: '+(gt.ok?'<span style="color:#15803d">ĐẠT</span>':'<span style="color:#b91c1c">CHƯA ĐẠT</span>')+'</b>'
+    +gt.loi.map(function(x){ return '<div class="l lbad">⛔ '+esc(x)+'</div>'; }).join('')+gt.okL.map(function(x){ return '<div class="l lok">✓ '+esc(x)+'</div>'; }).join('');
+  if(h1==='ok') o+='<div class="kpW g">📁 Đã ghi khách vào file (cột O–U tô đen · '+(h2==='ok'?'đã điền thanh toán':'chưa KT thanh toán')+')'+(h.qlkhRows?' · dòng '+h.qlkhRows.join(', '):'')+'</div>';
+  else if(h1==='pend') o+='<div class="kpW y">📨 Đã gửi Admin duyệt bước ① — chờ duyệt</div>';
+  else if(h1==='dang') o+='<button class="btn" disabled>⏳ Đang gửi…</button>';
+  else o+='<button class="btn'+(gt.ok?' ok':'')+'"'+(gt.ok?'':' style="background:linear-gradient(135deg,#ef4444,#b91c1c)"')+' onclick="bkB1('+h.id+')">'
+    +(gt.ok?'✅ ① Cho khách check-in (chưa KT thanh toán) — '+(TOK?'gửi Admin duyệt':'ghi vào file'):'⚠️ Giấy tờ chưa đạt — vẫn '+(TOK?'gửi Admin duyệt':'ghi vào file'))+'</button>';
+  o+='</div><div class="hdC" style="margin-top:8px;border:2px solid '+(h2==='ok'?'#15803d':tt?'#15803d':'#cbd5e1')+'"><b>② THANH TOÁN ĐỢT 1: '+(tt?'<span style="color:#15803d">ĐẠT (khớp sao kê)</span>':q.sk?'<span style="color:#b91c1c">CHƯA ĐẠT</span>':'<span style="color:#b45309">CHƯA KIỂM TRA (chưa có sao kê)</span>')+'</b>';
+  if(h2==='ok') o+='<div class="kpW g">✅ Đã điền cột O–U vào file — hoàn tất check-in 2 bước</div>';
+  else if(h2==='pend') o+='<div class="kpW y">📨 Đã gửi Admin duyệt bước ② (điền O–U) — chờ duyệt</div>';
+  else if(h2==='dang') o+='<button class="btn" disabled>⏳ Đang gửi…</button>';
+  else if(h1!=='ok') o+='<p class="hint" style="margin:6px 0 0">Làm bước ① trước (khách phải có trong file thì mới điền được cột O–U).</p>';
+  else if(!tt) o+='<p class="hint" style="margin:6px 0 0">Chờ thanh toán khớp sao kê mới điền cột O–U. Khách đang ở trạng thái <b>check-in chưa kiểm tra thanh toán</b>.</p>';
+  else o+='<button class="btn ok" onclick="bkB2('+h.id+')">💰 ② Thanh toán đạt — điền cột O–U '+(TOK?'(gửi Admin duyệt)':'vào file')+'</button>';
+  return o+'</div>';
+}
+function bkB1(id, force){
+  var h=HD.filter(function(x){ return x.id===id; })[0]; if(!h) return;
+  var gt=h.gt||gtKiemTra(h);
+  if(!force && !gt.ok && !confirm('Hợp đồng '+h.room+' CHƯA ĐẠT kiểm tra giấy tờ:\n\n'+gt.loi.join('\n')+'\n\nVẫn cho khách check-in (chưa KT thanh toán)?')) return;
+  h.qlkh='dang'; bkVe();
+  bkGhi(h, force, 'giayto').then(function(r){
+    bkVe(); tdTai();
+    if(r.ok){ toast(r.proposed?'📨 Đã gửi Admin duyệt bước ① cho '+h.room:'✅ Bước ①: đã ghi '+r.n+' khách '+h.room+' vào file (O–U tô đen, dòng '+r.rows.join(', ')+')',5000); return; }
+    if(!force && (r.dup || /chưa OUT|đã được bổ sung|TRÙNG/.test(r.msg))){ if(confirm(r.msg+'\n\n'+(r.dup?'Ghi đè thông tin mới lên dòng khách cũ?':'Vẫn ghi vào file?'))) bkB1(id, true); return; }
+    toast('⛔ '+r.msg,7000);
+  });
+}
+function bkB2(id){
+  var h=HD.filter(function(x){ return x.id===id; })[0]; if(!h) return;
+  h.qlkh2='dang'; bkVe();
+  bkGhi(h, false, 'pay').then(function(r){
+    bkVe(); tdTai();
+    if(r.ok){ toast(r.proposed?'📨 Đã gửi Admin duyệt bước ② (điền O–U) cho '+h.room:'✅ Bước ②: đã điền cột O–U cho '+h.room,5000); return; }
+    toast('⛔ '+r.msg,7000);
+  });
 }
 function bkAdd(id, force){
   var h=HD.filter(function(x){ return x.id===id; })[0]; if(!h) return;
@@ -1807,19 +1866,22 @@ function bkAdd(id, force){
   });
 }
 /** Ghi khách của 1 hợp đồng vào file QUAN LY KHACH HANG → Promise {ok, rows, n, proposed, msg} */
-function bkGhi(h, force){
+function bkGhi(h, force, step){
   if(!h.daThem) hdThem(HD.indexOf(h));
-  var q=h.kq||{};
+  var q=h.kq||{}, PAY=['coc','tp','sn','dck','nuoc','bt','ttnp'], st=step==='pay'?'qlkh2':'qlkh';
   var K=['','','','','ten','ns','qt','gt','cccd','hc','dc','bd','kt','lt','coc','tp','sn','dck','nuoc','bt','ttnp','sale','lh','sdt'];
   var guests=hdRows(h).map(function(r){ r=chuanHoa(r); var g={}; K.forEach(function(k,j){ if(k && r[j]!=null && String(r[j]).trim()!=='') g[k]=String(r[j]).trim(); }); return g; });
-  var kq=(q.ok?(q.sk?'Đạt':'Tạm đạt theo bill'):'Chưa đúng: '+(q.loi||[]).join(' · '));
-  return luxApi('khadd',tdAuth({ ma:String(h.room).toUpperCase(), guests:guests, file:h.file, force:!!force, kq:kq }),true).then(function(d){
+  if(step==='giayto') guests=guests.map(function(g){ var o={}; Object.keys(g).forEach(function(k){ if(PAY.indexOf(k)<0) o[k]=g[k]; }); return o; });
+  if(step==='pay') guests=guests.slice(0,1).map(function(g){ var o={ ten:g.ten }; PAY.forEach(function(k){ if(g[k]!=null) o[k]=g[k]; }); return o; });
+  var kq=step==='giayto'?'Giấy tờ: '+((h.gt&&h.gt.ok)?'ĐẠT':'CHƯA ĐẠT — '+((h.gt&&h.gt.loi)||[]).join(' · '))+' · thanh toán: CHƯA KIỂM TRA'
+        :(q.ok?(q.sk?'Đạt':'Tạm đạt theo bill'):'Chưa đúng: '+(q.loi||[]).join(' · '));
+  return luxApi('khadd',tdAuth({ ma:String(h.room).toUpperCase(), guests:guests, file:h.file, force:!!force, kq:kq, step:step||'' }),true).then(function(d){
     if(d&&d.ok){
-      if(d.proposed){ h.qlkh='pend'; return { ok:true, proposed:true, n:guests.length }; }
-      h.qlkh='ok'; h.qlkhRows=d.rows; return { ok:true, rows:d.rows, n:guests.length };
+      if(d.proposed){ h[st]='pend'; return { ok:true, proposed:true, n:guests.length }; }
+      h[st]='ok'; if(step!=='pay') h.qlkhRows=d.rows; if(!step) h.qlkh2='ok'; return { ok:true, rows:d.rows, n:guests.length };
     }
-    h.qlkh=''; return { ok:false, dup:!!(d&&d.dup), msg:(d&&(d.msg||d.err))||'Lỗi máy chủ' };
-  }).catch(function(){ h.qlkh=''; return { ok:false, msg:'Không kết nối được máy chủ — chưa ghi' }; });
+    h[st]=''; return { ok:false, dup:!!(d&&d.dup), msg:(d&&(d.msg||d.err))||'Lỗi máy chủ' };
+  }).catch(function(){ h[st]=''; return { ok:false, msg:'Không kết nối được máy chủ — chưa ghi' }; });
 }
 /* ===== Bước 4: NẠP DANH SÁCH ĐÃ KIỂM TRA → ghi tất cả hợp đồng Đạt vào file QUAN LY KHACH HANG ===== */
 /* dữ liệu còn thiếu / sai của hợp đồng (lấy từ cảnh báo bước 1, bỏ phần thanh toán) */
