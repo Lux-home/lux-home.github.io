@@ -297,7 +297,7 @@ function openG(row){
   $('sBody').innerHTML=html;
   if(MODE==='out'){ $('sAct').innerHTML='<button class="btn gh" onclick="closeSheet(true)">Đóng</button>'; $('sheet').classList.add('show'); $('sheet').scrollTop=0; return; }
   $('sAct').innerHTML='<button class="btn gh" onclick="closeSheet()">Đóng</button><button class="btn" id="saveBtn" onclick="saveG()" disabled>'+(STAFF?'📨 Gửi đề xuất':'💾 Lưu')+'</button>';
-  FIELDS.forEach(function(f){ var e=$('e_'+f[0]); if(!e) return; var h=function(){ if(f[2]==='m'){ var p=e.selectionStart, L=e.value.length; e.value=money(e.value); } markChanges(); };
+  FIELDS.forEach(function(f){ var e=$('e_'+f[0]); if(!e) return; var h=function(){ if(f[2]==='m'){ var raw=String(e.value).replace(/[^\d]/g,''); e.value=raw?Number(raw).toLocaleString('vi-VN'):''; } markChanges(); };
     e.addEventListener('input',h); e.addEventListener('change',h); });
   snapInit(); markChanges();
   $('sheet').classList.add('show'); $('sheet').scrollTop=0;
