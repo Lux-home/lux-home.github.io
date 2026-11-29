@@ -381,3 +381,23 @@ function ltNote_(p) {
     return { ok: true, key: key, item: { tt: +x[3] || 0, hd: +x[4] || 0, last: x[5], by: x[6], st: x[7], note: x[8], nby: x[9], nat: x[10] } };
   });
 }
+
+/** Lưu trú: liên hệ của KHÁCH CHÍNH từng căn (khách phụ dùng chung) — lấy từ file Quản lý khách hàng, lưu đệm 10 phút */
+function ltLienHe_(p) {
+  const who = ltAuth_(p); if (!who) return { ok: false, err: 'noperm' };
+  const C = CacheService.getScriptCache(), k = 'lt_lienhe_v1';
+  const c = C.get(k); if (c && !p.moi) return { ok: true, map: JSON.parse(c), cache: true };
+  const rows = khList_().rows.slice().sort((a, b) => a.row - b.row), map = {};
+  let blk = [];
+  const xong = () => {
+    if (!blk.length) return;
+    const ma = String(blk[0].ma || '').toUpperCase().replace(/\s/g, ''); if (!ma) { blk = []; return; }
+    const chinh = blk.find(r => r.ten) || blk[0], lh = (chinh.sdt ? chinh : blk.find(r => r.sdt)) || chinh;
+    map[ma] = { ten: String(chinh.ten || ''), sdt: String(lh.sdt || ''), lh: String(lh.lh || '') };
+    blk = [];
+  };
+  rows.forEach(r => { if (blk.length && (r.ma !== blk[0].ma || r.row !== blk[blk.length - 1].row + 1)) xong(); if (r.ma) blk.push(r); else xong(); });
+  xong();
+  try { C.put(k, JSON.stringify(map), 600); } catch (e) {}
+  return { ok: true, map: map };
+}

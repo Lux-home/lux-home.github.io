@@ -328,6 +328,7 @@ function moWechat(el){
 // Nút nhắc: chỉ hiện 1 kênh theo cột "Liên hệ" (X). Trống SĐT hoặc trống kênh → cảnh báo.
 function rowNhac(x,tag,kind,urg){
   var con = (x.con!=null?x.con:'');
+  var qc=ltChinh(x); if(qc){ x=Object.assign({}, x, { sdt:qc.sdt, kenh:qc.kenh, _qua:qc.ten }); }
   var k = x.kenh||'';
   var acts;
   if(!x.sdt){
@@ -357,12 +358,20 @@ function rowNhac(x,tag,kind,urg){
   var nb = '<span class="nhacb" data-nhac="'+nkey(x.phong,kind)+'">'+(done?NHACB:'')+'</span>';
   var li=ltGet(x.phong,x.ten), ltv=li&&(li.note||li.st);
   return '<div class="row '+(done?'dnhac':'cnhac')+(ltv?' ltv':'')+'"><span class="ph" style="cursor:pointer" data-ph="'+esc(x.phong)+'" data-ten="'+esc(x.ten)+'" onclick="moNhatKyKhach(this.getAttribute(\'data-ph\'),this.getAttribute(\'data-ten\'))" title="Xem nhật ký nhắc của khách này">'+esc(x.phong)+' 🕑</span>'
-    +'<span class="nm">'+esc(x.ten)+' <small>('+esc(x.qt)+')</small>'+'</span>'
+    +'<span class="nm">'+esc(x.ten)+' <small>('+esc(x.qt)+')</small>'+(x._qua?'<small style="display:block;color:#0e7ba8;font-weight:600">📞 liên hệ qua khách chính: '+esc(x._qua)+'</small>':'')+'</span>'
     +'<span class="tag">'+ab+nb+ltBadge(li,kind,x)+tag(x)+'</span><span class="acts">'+acts+ltNutGC(x)+'</span>'
     +(li&&(li.st||li.note)?'<div class="ltln" onclick="ltMo(this)" data-ma="'+esc(x.phong)+'" data-ten="'+esc(x.ten)+'"><span class="tx">📝 '+esc([li.st,li.note].filter(Boolean).join(' — '))+'</span><span class="ai">'+esc(ltAi(li.nby)||'')+(li.nat?' · '+esc(String(li.nat).replace(/^(\d{2}\/\d{2})\/\d{4}/,'$1')):'')+'</span></div>':'')+'</div>';
 }
 /* ===== ĐẾM SỐ LẦN NHẮC + GHI CHÚ TÌNH TRẠNG (lưu trên máy chủ, chủ & nhân viên dùng chung) ===== */
-var LT={ items:{}, ok:false, last:null };
+var LT={ items:{}, ok:false, last:null, lh:null };
+/* khách phụ → dùng liên hệ (SĐT + kênh) của khách chính cùng căn, lấy từ file Quản lý khách hàng */
+function ltKenh(t){ t=String(t||'').toLowerCase(); return /zalo/.test(t)?'zalo':/what|^wa\b|\bwa\b/.test(t)?'wa':/we ?chat|wechat/.test(t)?'wechat':''; }
+function ltChinh(x){
+  if(!LT.lh) return null; var m=LT.lh[String(x.phong||'').toUpperCase().replace(/\s/g,'')]; if(!m||!m.ten) return null;
+  var a=ltK('',x.ten), b=ltK('',m.ten); if(a===b) return null;            // chính là khách chính
+  var kn=ltKenh(m.lh)||x.kenh||''; if(!m.sdt) return null;
+  return { ten:m.ten, sdt:m.sdt, kenh:kn };
+}
 function ltK(ma,ten){ return String(ma||'').toUpperCase().replace(/\s/g,'')+'|'+String(ten||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/\(.*?\)/g,' ').replace(/[^a-z0-9]+/g,' ').trim(); }
 function ltGet(ma,ten){ return LT.items[ltK(ma,ten)]||null; }
 function ltAi(t){ return t==='Chủ'?'Admin':t; }
@@ -380,6 +389,7 @@ function ltNutGC(x){
 function ltTai(){
   if(!window.luxApi) return;
   luxApi('ltlist', ltAuth({}), true).then(function(d){ if(d&&d.ok){ LT.items=d.items||{}; LT.ok=true; if(LT.last) render(LT.last); } }).catch(function(){});
+  luxApi('ltlienhe', ltAuth({}), true).then(function(d){ if(d&&d.ok){ LT.lh=d.map||{}; if(LT.last) render(LT.last); } }).catch(function(){});
 }
 function ltDem(ma,ten,k,kenh){
   if(!LT.ok||!window.luxApi) return;
