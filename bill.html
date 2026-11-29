@@ -275,11 +275,17 @@ function matchedTenant(text, room){
 document.getElementById('file').addEventListener('change',function(e){
   var fs=Array.prototype.slice.call(e.target.files); e.target.value='';
   var thang=document.getElementById('thang').value.trim()||'';
+  if(!fs.length) return;
+  // Bỏ qua ảnh đã nạp rồi (tên file có mã phòng đã có trong nhật ký tháng này) → nạp lại 1000 ảnh không bị trùng
+  var old=fs.filter(function(f){ var r=roomFromName(f.name); return r && BL[roomUp(r)]; });
+  if(old.length && confirm('Có '+old.length+' / '+fs.length+' ảnh trùng phòng đã nạp tháng '+thang+'.\nOK = BỎ QUA các ảnh này · Hủy = nạp lại (ghi đè).')){
+    fs=fs.filter(function(f){ return old.indexOf(f)<0; });
+  }
   fs.forEach(function(file){ QUEUE.push({file:file, thang:thang}); });
-  QTOTAL+=fs.length; pump();
+  QTOTAL+=fs.length; QSTART=QSTART||Date.now(); wakeOn(); pump();
 });
 /* Hàng đợi: nạp 4 ảnh cùng lúc, xong ảnh nào nạp tiếp ảnh sau → chọn bao nhiêu ảnh cũng được, máy chủ không bị nghẽn */
-var QUEUE=[], QRUN=0, QMAX=4, QTOTAL=0, QDONE=0;
+var QUEUE=[], QRUN=0, QMAX=8, QTOTAL=0, QDONE=0, QSTART=0;
 function pump(){
   while(QRUN<QMAX && QUEUE.length){
     var j=QUEUE.shift(); QRUN++;
@@ -289,9 +295,27 @@ function pump(){
 }
 function qStatus(){
   var st=document.getElementById('status');
-  if(QDONE>=QTOTAL){ if(QTOTAL) st.textContent='✓ Đã nạp xong '+QTOTAL+' ảnh'; QTOTAL=0; QDONE=0; setTimeout(function(){ if(!QTOTAL) st.textContent=''; },3000); return; }
-  st.textContent='⏳ Đang nạp '+QDONE+' / '+QTOTAL+' ảnh (4 ảnh cùng lúc)…';
+  if(QDONE>=QTOTAL){
+    if(QTOTAL){ var bad=document.querySelectorAll('#uploading .row').length;
+      st.innerHTML='<b style="color:var(--green)">✓ Đã nạp xong '+QTOTAL+' ảnh</b>'+(bad?' · <b style="color:var(--red)">'+bad+' ảnh cần xem lại (thẻ phía dưới)</b>':''); renderNow(); }
+    QTOTAL=0; QDONE=0; QSTART=0; wakeOff(); return;
+  }
+  var pct=Math.floor(QDONE*100/QTOTAL), left='';
+  if(QDONE>=6){ var per=(Date.now()-QSTART)/QDONE, m=Math.ceil(per*(QTOTAL-QDONE)/60000); left=' · còn khoảng '+m+' phút'; }
+  st.innerHTML='<div style="font-weight:800;color:var(--fg)">⏳ Đang nạp '+QDONE+' / '+QTOTAL+' ảnh ('+pct+'%)'+left+'</div>'
+    +'<div style="height:8px;background:var(--line);border-radius:6px;margin:6px 0;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:var(--cyan)"></div></div>'
+    +'<span>Giữ app mở, không khoá màn hình cho tới khi xong.</span> <button onclick="qStop()" style="margin-left:6px;padding:4px 10px;border-radius:8px;border:1px solid var(--red);color:var(--red);background:none;font-weight:800">⏸ Dừng</button>';
 }
+function qStop(){ if(!confirm('Dừng nạp? '+QUEUE.length+' ảnh chưa nạp sẽ bị bỏ (ảnh đang nạp dở vẫn chạy nốt).')) return; QTOTAL-=QUEUE.length; QUEUE=[]; qStatus(); }
+/* Giữ màn hình sáng khi đang nạp nhiều ảnh (tắt màn hình là điện thoại dừng app) */
+var WL=null;
+function wakeOn(){ try{ if(navigator.wakeLock && !WL) navigator.wakeLock.request('screen').then(function(l){ WL=l; l.addEventListener('release',function(){ WL=null; }); }).catch(function(){}); }catch(e){} }
+function wakeOff(){ try{ if(WL) WL.release(); }catch(e){} WL=null; }
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible' && QTOTAL) wakeOn(); });
+/* Nạp nhiều ảnh: vẽ lại danh sách tối đa ~1 lần/giây thay vì mỗi ảnh 1 lần (đỡ giật máy) */
+var _rt=null;
+function renderSoon(){ if(_rt) return; _rt=setTimeout(renderNow, 1000); }
+function renderNow(){ clearTimeout(_rt); _rt=null; var t=document.getElementById('thang').value.trim(); renderList(t); if(reportOpen) renderReport(); }
 function handle(file,thang,done){
   done=done||function(){};
   var r=new FileReader();
@@ -367,8 +391,7 @@ function tryFinalize(box){
     var dup=addLog(box._thang, rm, box._link, box._btext, box._vacant);
     if(ERRS[roomUp(rm)]){ errSet(box._thang, rm, false); toast('🟣 Đã nạp bill mới cho phòng '+rm+' — bỏ đánh dấu lỗi'); }
     if(box.parentNode) box.parentNode.removeChild(box);
-    renderList(box._thang);
-    if(reportOpen) renderReport();
+    renderSoon();
     if(box._vacant) toast('⚠️ Phòng '+rm+' đang TRỐNG — kiểm tra lại, có thể gửi nhầm');
     else if(dup) toast('⚠️ Đã có bill phòng '+rm+' tháng '+box._thang+' — đã ghi đè bản mới');
   }
@@ -389,13 +412,13 @@ function addRow(img, c, room, link, err, thang, loading){
 function lkey(thang){ return 'bl_log_'+String(thang).replace(/[^0-9A-Za-z-]/g,''); }
 var BL={};   // { ROOM: {room, link, flag, t} } của tháng đang xem
 function logLoad(thang){ try{ BL=JSON.parse(LS(lkey(thang))||'{}')||{}; }catch(e){ BL={}; } }
-function logSave(thang){ try{ LS(lkey(thang), JSON.stringify(BL)); }catch(e){} }
+function logSave(thang){ try{ localStorage.setItem(lkey(thang), JSON.stringify(BL)); }catch(e){ if(!logSave._w){ logSave._w=1; toast('⚠️ Bộ nhớ máy đầy — xoá nhật ký tháng cũ để lưu tiếp'); } } }
 function roomUp(r){ return String(r||'').toUpperCase().replace(/\s+/g,''); }
 function addLog(thang, room, link, btext, vacant){
   var R=roomUp(room); if(!R) return false;
   var dup=!!BL[R];
   // mỗi lần (nạp lại) là 1 bill mới → đánh giá lại từ đầu (bỏ cờ cũ) → NẠP MỚI GHI ĐÈ BILL CŨ
-  BL[R]={ room:room, link:link||((BL[R]&&BL[R].link)||''), btext: btext||((BL[R]&&BL[R].btext)||''), vacant:!!vacant, flag:false, ok:false, t:Date.now() };
+  BL[R]={ room:room, link:link||((BL[R]&&BL[R].link)||''), btext: String(btext||((BL[R]&&BL[R].btext)||'')).slice(0,1200), vacant:!!vacant, flag:false, ok:false, t:Date.now() };
   logSave(thang); return dup;
 }
 function toggleFlag(thang, room){ var R=roomUp(room); if(BL[R]){ BL[R].flag=!BL[R].flag; logSave(thang); renderList(thang); } }
