@@ -292,9 +292,7 @@ function openG(row){
   if(r.ten && cung.length>1) html+='<div style="margin-top:14px"><button class="btn red" style="width:100%" onclick="askOut()">🚪 '+(STAFF?'Đề xuất check-out khách lẻ (khách này)':'Check-out khách lẻ (khách này)')+'</button>'
     +'<textarea id="ckN1" rows="2" placeholder="📝 Ghi chú check-out khách lẻ (lý do, ngày đi…)" style="width:100%;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;box-sizing:border-box"></textarea>'
     +'<div class="hint" style="margin-top:6px">Khách ra, căn vẫn còn người ở: lưu thông tin khách vào "Khách đã trả phòng" rồi XOÁ HẲN dòng của khách trong file. Nếu là khách chính, khách phụ kế tiếp được đưa lên dòng chính (giữ thông tin hợp đồng của căn).</div></div>';
-  if(r.ma && cung.length) html+='<div style="margin-top:10px"><button class="btn red" style="width:100%;background:linear-gradient(135deg,#7f1d1d,#b91c1c)" onclick="askUnitOut(\''+esc(r.ma)+'\')">🏁 '+(STAFF?'Đề xuất CHECK-OUT cả phòng ':'CHECK-OUT cả phòng ')+esc(r.ma)+'</button>'
-    +'<textarea id="ckN2" rows="2" placeholder="📝 Ghi chú check-out cả phòng" style="width:100%;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;box-sizing:border-box">Check-out cả phòng</textarea>'
-    +'<div class="hint" style="margin-top:6px">Cả phòng trả phòng: lưu thông tin '+cung.length+' khách vào "Khách đã trả phòng", xoá trắng dòng chính và tô ĐỎ, xoá hẳn các dòng khách phụ — căn chỉ còn 1 dòng; catalog tự đổi sang "Đang có sẵn".</div></div>';
+  if(MODE!=='sua' && r.ten && cung.length===1) html+='<div class="hint" style="margin-top:14px">Phòng '+esc(r.ma)+' chỉ có 1 khách — muốn trả cả phòng thì dùng nút <b>🏁 Check-out cả phòng</b> ở cạnh tên phòng trong danh sách.</div>';
   if(MODE==='out' && !r.ten) html+='<p class="muted">Dòng trống — căn này không có khách để check-out.</p>';
   $('sBody').innerHTML=html;
   if(MODE==='out'){ $('sAct').innerHTML='<button class="btn gh" onclick="closeSheet(true)">Đóng</button>'; $('sheet').classList.add('show'); $('sheet').scrollTop=0; return; }
