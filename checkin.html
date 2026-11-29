@@ -90,6 +90,8 @@
   .hdH span{display:flex;gap:6px;flex-wrap:wrap}
   .hdK{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px}
   .hdI{width:100%;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);font:inherit;margin-top:3px}
+  .hdI.thieu{border:2px solid #dc2626;background:#fef2f2}
+  .kpL.thieu>span{color:#dc2626;font-weight:800}
   .hdBar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:6px} .hdBar i{display:block;height:100%;background:var(--cyan)}
   .kpW.g{background:var(--okbg);color:var(--ok)}
   .napTab{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
@@ -1552,15 +1554,25 @@ function hdXuatLan(k){
     });
   }).catch(function(e){ toast('❌ '+String(e&&e.message||e)); });
 }
+// Ô app KHÔNG đọc được (đang trống) → tô ĐỎ để nhân viên nhập tay; nhập xong tự hết đỏ
+var HD_TRONG_KHONG_DO=['muc','phiHH'];   // ô được phép để trống
+function hdDo(v,k){ return !String(v==null?'':v).trim() && HD_TRONG_KHONG_DO.indexOf(k)<0; }
+function hdBoDo(el){ var t=!String(el.value||'').trim(); el.classList.toggle('thieu',t); if(el.parentNode) el.parentNode.classList.toggle('thieu',t); }
 function hdO(i,k,lbl,date,w){
-  var v=HD[i][k]; v=v==null?'':String(v);
-  return '<label class="kpL" style="flex:1 1 '+(w||140)+'px"><span>'+lbl+'</span><input type="text" value="'+esc(v)+'" '+
-    (date?'inputmode="text" maxlength="10" placeholder="dd/mm/yyyy" onblur="hdNgayXong(this)" ':'')+'oninput="hdSet('+i+',\''+k+'\',this'+(date?',1':'')+')" class="hdI"></label>';
+  var v=HD[i][k]; v=v==null?'':String(v); var d=hdDo(v,k);
+  return '<label class="kpL'+(d?' thieu':'')+'" style="flex:1 1 '+(w||140)+'px"><span>'+lbl+'</span><input type="text" value="'+esc(v)+'" '+
+    (date?'inputmode="text" maxlength="10" placeholder="dd/mm/yyyy" onblur="hdNgayXong(this)" ':'')+'oninput="hdSet('+i+',\''+k+'\',this'+(date?',1':'')+');'+(HD_TRONG_KHONG_DO.indexOf(k)<0?'hdBoDo(this)':'')+'" class="hdI'+(d?' thieu':'')+'"></label>';
 }
 function hdOK(i,j,k,lbl,date,w){
-  var v=HD[i].khach[j][k]; v=v==null?'':String(v);
-  return '<label class="kpL" style="flex:1 1 '+(w||130)+'px"><span>'+lbl+'</span><input type="text" value="'+esc(v)+'" '+
-    (date?'inputmode="text" maxlength="10" placeholder="dd/mm/yyyy" onblur="hdNgayXong(this)" ':'')+'oninput="hdSetK('+i+','+j+',\''+k+'\',this'+(date?',1':'')+')" class="hdI"></label>';
+  var v=HD[i].khach[j][k]; v=v==null?'':String(v); var d=hdDo(v,k);
+  return '<label class="kpL'+(d?' thieu':'')+'" style="flex:1 1 '+(w||130)+'px"><span>'+lbl+'</span><input type="text" value="'+esc(v)+'" '+
+    (date?'inputmode="text" maxlength="10" placeholder="dd/mm/yyyy" onblur="hdNgayXong(this)" ':'')+'oninput="hdSetK('+i+','+j+',\''+k+'\',this'+(date?',1':'')+');hdBoDo(this)" class="hdI'+(d?' thieu':'')+'"></label>';
+}
+// Thêm khách bằng tay (khi app không đọc được hộ chiếu/CCCD trong PDF)
+function hdThemK(i,nn){
+  var h=HD[i]; h.khach=h.khach||[];
+  h.khach.push(nn?{ ten:'', ns:'', gt:'', hc:'', nuoc:'', han:'', nhap:'', nn:true, tay:true }:{ ten:'', ns:'', gt:'', cccd:'', hc:'', nuoc:'', nn:false, tay:true });
+  h.soNguoi=String(h.khach.length); h.moSua=true; hdVe();
 }
 function hdForm(h,i){
   var lh=['','Zalo','WhatsApp','WeChat','Telegram','Viber','Khác'];
@@ -1569,7 +1581,7 @@ function hdForm(h,i){
     '<div class="kpG">'+hdO(i,'nuoc','Giá nước')+hdO(i,'dv','Phí dịch vụ/bảo trì')+hdO(i,'hetDot1','Hết đợt 1',1)+'</div>'+
     '<div class="kpG">'+hdO(i,'tpd1','Tiền phòng đợt 1')+hdO(i,'tong','Tổng đợt 1')+'</div>'+
     '<div class="kpG">'+hdO(i,'mg','Môi giới')+
-      '<label class="kpL" style="flex:1 1 120px"><span>Liên hệ</span><select class="hdI" onchange="hdSet('+i+',\'lh\',this)">'+lh.map(function(x){ return '<option'+(x===h.lh?' selected':'')+'>'+x+'</option>'; }).join('')+'</select></label>'+
+      '<label class="kpL'+(h.lh?'':' thieu')+'" style="flex:1 1 120px"><span>Liên hệ</span><select class="hdI'+(h.lh?'':' thieu')+'" onchange="hdSet('+i+',\'lh\',this);hdBoDo(this)">'+lh.map(function(x){ return '<option'+(x===h.lh?' selected':'')+'>'+x+'</option>'; }).join('')+'</select></label>'+
       hdO(i,'sdt','SĐT khách',0,150)+'</div>'+
     '<div class="kpG">'+hdO(i,'muc','Mức hoa hồng (%)',0,110)+hdO(i,'phiHH','Phí hoa hồng',0,120)+'</div>';
   var k=(h.khach||[]).map(function(x,j){
@@ -1577,13 +1589,17 @@ function hdForm(h,i){
       (j>0?'<button class="btn o kpX" title="Đặt làm khách chính" onclick="hdChinh('+i+','+j+')">⭐</button>':'')+
       '<button class="btn o kpX" onclick="hdXoaK('+i+','+j+')">✕</button></span></div>'+
       '<div class="kpG">'+hdOK(i,j,'ten','Họ tên',0,200)+hdOK(i,j,'ns','Ngày sinh',1)+
-        '<label class="kpL" style="flex:1 1 90px"><span>Giới tính</span><select class="hdI" onchange="hdSetK('+i+','+j+',\'gt\',this)">'+['','Nam','Nữ'].map(function(o){ return '<option'+(o===x.gt?' selected':'')+'>'+o+'</option>'; }).join('')+'</select></label></div>'+
+        '<label class="kpL'+(x.gt?'':' thieu')+'" style="flex:1 1 90px"><span>Giới tính</span><select class="hdI'+(x.gt?'':' thieu')+'" onchange="hdSetK('+i+','+j+',\'gt\',this);hdBoDo(this)">'+['','Nam','Nữ'].map(function(o){ return '<option'+(o===x.gt?' selected':'')+'>'+o+'</option>'; }).join('')+'</select></label></div>'+
       '<div class="kpG">'+(x.nn?hdOK(i,j,'hc','Hộ chiếu'):hdOK(i,j,'cccd','CCCD')+hdOK(i,j,'hc','Hộ chiếu'))+hdOK(i,j,'nuoc',x.nn?'Quốc tịch':'Địa chỉ',0,160)+'</div>'+
       (x.nn?'<div class="kpG">'+hdOK(i,j,'han','Hạn lưu trú',1)+hdOK(i,j,'nhap','Ngày nhập cảnh',1)+'</div>':'')+
     '</div>';
   }).join('');
+  var themK='<div class="kpG" style="margin-top:8px">'
+    +(!(h.khach||[]).length?'<div class="hint" style="flex:1 1 100%;color:#dc2626;font-weight:800;margin:0">⛔ App không đọc được khách trong file — bấm nút dưới để nhập tay Họ tên + Hộ chiếu/CCCD</div>':'')
+    +'<button class="btn o" style="flex:1 1 200px" onclick="hdThemK('+i+',1)">➕ Thêm khách nước ngoài (hộ chiếu)</button>'
+    +'<button class="btn o" style="flex:1 1 200px" onclick="hdThemK('+i+',0)">➕ Thêm khách Việt Nam (CCCD)</button></div>';
   var giay=(h.giay||[]).length?'<div class="hint">📎 Đã lưu '+h.giay.length+' trang giấy tờ (hộ chiếu/dấu nhập cảnh) để Admin xem khi duyệt.</div>':'';
-  return g+k+giay+'<div id="hdW'+i+'">'+hdVeCB(h)+'</div>'+
+  return g+k+themK+giay+'<div id="hdW'+i+'">'+hdVeCB(h)+'</div>'+
     '<button class="btn big ok" style="margin-top:10px" onclick="hdThem('+i+')">'+(h.daThem?'🔄 Cập nhật lại trong danh sách gửi':'➕ Đưa vào danh sách gửi')+'</button>';
 }
 function hdXem(id){
@@ -1619,6 +1635,7 @@ function hdThem(i){
   var h=HD[i];
   if(!h.room || !ROOM_RE.test(h.room)){ toast('Mã phòng dạng 301-T121'); return; }
   if(!h.khach.length){ toast('Chưa có khách nào'); return; }
+  if(h.khach.some(function(k){ return !String(k.ten||'').trim() || !String(k.hc||k.cccd||'').trim(); })){ toast('⛔ Nhập đủ Họ tên + Hộ chiếu/CCCD cho từng khách (ô đỏ)'); return; }
   var red=hdCanhBao(h).filter(function(x){ return x.charAt(0)==='⛔'; });
   if(red.length && !confirm('Hợp đồng '+h.file+' có '+red.length+' lỗi:\n\n'+red.join('\n')+'\n\nVẫn đưa vào danh sách gửi?')) return;
   var rows=hdRows(h).map(function(r){ r=chuanHoa(r); r._hd=h.id; return r; });
