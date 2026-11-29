@@ -314,7 +314,7 @@ function wakeOff(){ try{ if(WL) WL.release(); }catch(e){} WL=null; }
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible' && QTOTAL) wakeOn(); });
 /* Nạp nhiều ảnh: vẽ lại danh sách tối đa ~1 lần/giây thay vì mỗi ảnh 1 lần (đỡ giật máy) */
 var _rt=null;
-function renderSoon(){ if(_rt) return; _rt=setTimeout(renderNow, 1000); }
+function renderSoon(){ if(_rt) return; _rt=setTimeout(renderNow, Object.keys(BL).length>500?2500:1000); }
 function renderNow(){ clearTimeout(_rt); _rt=null; var t=document.getElementById('thang').value.trim(); renderList(t); if(reportOpen) renderReport(); }
 function handle(file,thang,done){
   done=done||function(){};
@@ -412,13 +412,21 @@ function addRow(img, c, room, link, err, thang, loading){
 function lkey(thang){ return 'bl_log_'+String(thang).replace(/[^0-9A-Za-z-]/g,''); }
 var BL={};   // { ROOM: {room, link, flag, t} } của tháng đang xem
 function logLoad(thang){ try{ BL=JSON.parse(LS(lkey(thang))||'{}')||{}; }catch(e){ BL={}; } }
-function logSave(thang){ try{ localStorage.setItem(lkey(thang), JSON.stringify(BL)); }catch(e){ if(!logSave._w){ logSave._w=1; toast('⚠️ Bộ nhớ máy đầy — xoá nhật ký tháng cũ để lưu tiếp'); } } }
+// Chỉ giữ các chữ KHÁC NHAU trên bill (đủ để so tên khách) → 2000 bill vẫn vừa bộ nhớ máy
+function packText(t){ var seen={}, out=[]; ntoks(t).forEach(function(w){ if(!seen[w]){ seen[w]=1; out.push(w); } }); return out.join(' ').slice(0,900); }
+function logSave(thang){
+  var k=lkey(thang), v=JSON.stringify(BL);
+  try{ localStorage.setItem(k, v); return; }catch(e){}
+  // Bộ nhớ đầy → tự xoá nhật ký các tháng KHÁC (cũ) rồi lưu lại
+  try{ Object.keys(localStorage).forEach(function(x){ if(x.indexOf('bl_log_')===0 && x!==k) localStorage.removeItem(x); }); localStorage.setItem(k, v); return; }catch(e){}
+  if(!logSave._w){ logSave._w=1; toast('⚠️ Bộ nhớ máy đầy — nhật ký bill chưa lưu được'); }
+}
 function roomUp(r){ return String(r||'').toUpperCase().replace(/\s+/g,''); }
 function addLog(thang, room, link, btext, vacant){
   var R=roomUp(room); if(!R) return false;
   var dup=!!BL[R];
   // mỗi lần (nạp lại) là 1 bill mới → đánh giá lại từ đầu (bỏ cờ cũ) → NẠP MỚI GHI ĐÈ BILL CŨ
-  BL[R]={ room:room, link:link||((BL[R]&&BL[R].link)||''), btext: String(btext||((BL[R]&&BL[R].btext)||'')).slice(0,1200), vacant:!!vacant, flag:false, ok:false, t:Date.now() };
+  BL[R]={ room:room, link:link||((BL[R]&&BL[R].link)||''), btext: packText(btext||((BL[R]&&BL[R].btext)||'')), vacant:!!vacant, flag:false, ok:false, t:Date.now() };
   logSave(thang); return dup;
 }
 function toggleFlag(thang, room){ var R=roomUp(room); if(BL[R]){ BL[R].flag=!BL[R].flag; logSave(thang); renderList(thang); } }
