@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>LUXHOME · Chỉnh sửa thông tin + check-out</title>
+<title>LUXHOME · Khách thuê</title>
 <meta name="theme-color" content="#0e7ba8">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -83,7 +83,7 @@
 <body>
 <div class="top">
   <a class="back" href="checkinout.html">← Check-out và Check-in</a>
-  <div class="brand">LUXHOME<small>CHỈNH SỬA THÔNG TIN + CHECK-OUT</small></div>
+  <div class="brand">LUXHOME<small id="brandSub">CHỈNH SỬA THÔNG TIN + CHECK-OUT</small></div>
 </div>
 <div class="wrap" id="main"><p class="muted">Đang tải…</p></div>
 
@@ -101,6 +101,8 @@
 <script src="canho-api.js"></script>
 <script>
 var PWKEY="luxAdminPw";
+var MODE=(function(m){ return m==='out'||m==='sua'?m:''; })(new URLSearchParams(location.search).get('m'));
+(function(){ var t=MODE==='out'?['CHECK-OUT KHÁCH','Check-out khách']:MODE==='sua'?['CHỈNH SỬA THÔNG TIN KHÁCH','Chỉnh sửa thông tin khách']:null; if(!t) return; document.title='LUXHOME · '+t[1]; var go=function(){ var e=document.getElementById('brandSub'); if(e) e.textContent=t[0]; }; if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',go); else go(); })();
 var ROWS=[], AT='', CUR=null, VIEW=(function(v){ return v==='props'||v==='mine'?v:'list'; })(new URLSearchParams(location.search).get('view')), FQ='', FT='', FF='';
 
 /* Trường sửa được: [khoá, nhãn, loại, nhóm] — loại: t=chữ, d=ngày, n=số, m=tiền, s:… = chọn */
@@ -216,7 +218,7 @@ function list(){
   $('list').innerHTML=groups.length?groups.map(function(gr){
     var nk=gr.rows.filter(function(r){return r.ten;}).length;
     return '<div class="room"><div class="rh">🚪 '+esc(gr.ma||'(chưa có mã phòng)')+'<span class="n">'+nk+' khách</span>'
-      +(gr.ma&&nk?'<button class="btn red sm" style="margin-left:8px;padding:4px 10px;font-size:.78rem" onclick="event.stopPropagation();askUnitOut(\''+esc(gr.ma)+'\')">🏁 Check-out</button>':'')+'</div>'
+      +(gr.ma&&nk&&MODE!=='sua'?'<button class="btn red sm" style="margin-left:8px;padding:4px 10px;font-size:.78rem" onclick="event.stopPropagation();askUnitOut(\''+esc(gr.ma)+'\')">🏁 Check-out</button>':'')+'</div>'
       +gr.rows.map(function(r){
         if(!r.ten) return '<div class="g empty" onclick="openG('+r.row+')"><div><div class="nm">Dòng trống (dòng '+r.row+')</div><div class="sub">Bấm để điền khách vào dòng này</div></div><div class="go">›</div></div>';
         var fl=flags(r);
@@ -277,17 +279,23 @@ function openG(row){
   var r=ROWS.find(function(x){return x.row===row;}); if(!r) return; CUR=r;
   $('sTitle').innerHTML=esc(r.ten||'Dòng trống')+'<small>Phòng '+esc(r.ma||'?')+' · dòng '+r.row+' trong file</small>';
   var html='';
-  [1,2,3].forEach(function(gp){
+  if(MODE==='out'){
+    html+='<div class="hint" style="margin-top:0">'+[r.ns?'SN '+esc(r.ns):'', r.qt?esc(r.qt):'', r.hc?'HC '+esc(r.hc):(r.cccd?'CCCD '+esc(r.cccd):''), r.bd?'HĐ '+esc(r.bd)+(r.kt?' → '+esc(r.kt):''):'', r.lt?'Lưu trú đến '+esc(r.lt):''].filter(Boolean).join(' · ')+'</div>';
+  }
+  if(MODE!=='out') [1,2,3].forEach(function(gp){
     html+='<details class="sec"'+(gp===1||!r.ten?' open':'')+'><summary>'+GROUPS[gp]+'</summary><div class="grid">'
       +FIELDS.filter(function(f){return f[3]===gp;}).map(function(f){return fieldHtml(f,r);}).join('')
       +(gp===3?'<div class="calc" id="calcBox"></div><div class="f full hint" style="margin:0">Tính giống công thức trong file (cột AI–AN). Cột công thức trong file KHÔNG bị sửa.</div>':'')+'</div></details>';
   });
   var cung=ROWS.filter(function(x){ return x.ma===r.ma && x.ten; });
-  if(r.ten && cung.length>1) html+='<div style="margin-top:14px"><button class="btn red" style="width:100%" onclick="askOut()">🗑 '+(STAFF?'Đề xuất xoá khách này khỏi căn':'Xoá khách này khỏi căn')+'</button>'
+  if(MODE==='sua') cung=[];
+  if(r.ten && cung.length>1) html+='<div style="margin-top:14px"><button class="btn red" style="width:100%" onclick="askOut()">🚪 '+(STAFF?'Đề xuất check-out khách lẻ (khách này)':'Check-out khách lẻ (khách này)')+'</button>'
     +'<div class="hint" style="margin-top:6px">Khách ra, căn vẫn còn người ở: lưu thông tin khách vào "Khách đã trả phòng" rồi XOÁ HẲN dòng của khách trong file. Nếu là khách chính, khách phụ kế tiếp được đưa lên dòng chính (giữ thông tin hợp đồng của căn).</div></div>';
   if(r.ma && cung.length) html+='<div style="margin-top:10px"><button class="btn red" style="width:100%;background:linear-gradient(135deg,#7f1d1d,#b91c1c)" onclick="askUnitOut(\''+esc(r.ma)+'\')">🏁 '+(STAFF?'Đề xuất CHECK-OUT cả căn ':'CHECK-OUT cả căn ')+esc(r.ma)+'</button>'
     +'<div class="hint" style="margin-top:6px">Cả căn trả phòng: lưu thông tin '+cung.length+' khách vào "Khách đã trả phòng", xoá trắng dòng chính và tô ĐỎ, xoá hẳn các dòng khách phụ — căn chỉ còn 1 dòng; catalog tự đổi sang "Đang có sẵn".</div></div>';
+  if(MODE==='out' && !r.ten) html+='<p class="muted">Dòng trống — căn này không có khách để check-out.</p>';
   $('sBody').innerHTML=html;
+  if(MODE==='out'){ $('sAct').innerHTML='<button class="btn gh" onclick="closeSheet(true)">Đóng</button>'; $('sheet').classList.add('show'); $('sheet').scrollTop=0; return; }
   $('sAct').innerHTML='<button class="btn gh" onclick="closeSheet()">Đóng</button><button class="btn" id="saveBtn" onclick="saveG()" disabled>'+(STAFF?'📨 Gửi đề xuất':'💾 Lưu')+'</button>';
   FIELDS.forEach(function(f){ var e=$('e_'+f[0]); if(!e) return; var h=function(){ if(f[2]==='m'){ var p=e.selectionStart, L=e.value.length; e.value=money(e.value); } markChanges(); };
     e.addEventListener('input',h); e.addEventListener('change',h); });

@@ -23,6 +23,7 @@
   .item{--c1:#22c55e;--c2:#15803d;--tint:#ecfdf3;position:relative;display:flex;flex-direction:column;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;
     padding:18px 16px 16px;text-decoration:none;color:inherit;overflow:hidden;box-shadow:0 4px 18px rgba(16,40,50,.08);transition:transform .1s,box-shadow .15s}
   .item::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:linear-gradient(180deg,var(--c1),var(--c2))}
+  .item.sua{--c1:#60a5fa;--c2:#1d4ed8;--tint:#eff6ff}
   .item.out{--c1:#f87171;--c2:#b91c1c;--tint:#fef2f2}
   .item:hover{box-shadow:0 8px 24px rgba(16,40,50,.14)} .item:active{transform:scale(.985)}
   .hd{display:flex;align-items:center;gap:14px}
@@ -35,7 +36,7 @@
   .chips span{display:flex;align-items:center;gap:8px;font-size:.86rem;font-weight:600;color:var(--c2);background:var(--tint);border-radius:10px;padding:8px 12px}
   .ft{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.8rem;color:var(--muted);border-top:1px dashed var(--line);padding-top:10px}
   .ft b.go{font-size:.85rem;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--c1),var(--c2));border-radius:999px;padding:7px 14px;white-space:nowrap}
-  @media (prefers-color-scheme:dark){ .item{--tint:rgba(34,197,94,.14)} .item.out{--tint:rgba(248,113,113,.14)} }
+  @media (prefers-color-scheme:dark){ .item{--tint:rgba(34,197,94,.14)} .item.out{--tint:rgba(248,113,113,.14)} .item.sua{--tint:rgba(96,165,250,.14)} }
 </style>
 <link rel="stylesheet" href="luxui.css">
 </head>
@@ -51,11 +52,17 @@
     <div class="chips"><span>📄 Nạp hợp đồng PDF</span><span>🏦 Đối chiếu sao kê</span><span>✅ Kiểm tra thanh toán đợt 1</span><span>📁 Ghi file Quản lý khách hàng</span></div>
     <div class="ft"><span>Nhân viên nạp · Admin duyệt</span><b class="go">Mở check-in ›</b></div>
   </a>
-  <a class="item out" id="lnkKhach" href="khach.html">
+  <a class="item out" id="lnkKhach" href="khach.html?m=out">
     <div class="hd"><div class="ic">🏁</div>
-      <div><span class="pill">CHECK-OUT</span><div class="nm">Chỉnh sửa thông tin + check-out</div><div class="en">Edit tenants · check-out</div></div></div>
-    <div class="chips"><span>✏️ Sửa thông tin khách</span><span>🗑 Xoá khách phụ</span><span>🏁 Check-out cả căn</span><span>↩️ Thu hồi khi out nhầm</span><span>⬇️ Xuất Excel</span></div>
+      <div><span class="pill">CHECK-OUT</span><div class="nm">Check-out khách</div><div class="en">Check-out</div></div></div>
+    <div class="chips"><span>🚪 Check-out khách lẻ</span><span>🏁 Check-out cả phòng</span><span>🏷️ Out cả phòng → catalog tự "Đang có sẵn"</span><span>↩️ Thu hồi khi out nhầm</span></div>
     <div class="ft"><span>Nhân viên đề xuất · Admin duyệt <b id="propBadge" style="display:none;background:#b91c1c;color:#fff;border-radius:999px;padding:1px 8px;margin-left:4px"></b></span><b class="go">Mở check-out ›</b></div>
+  </a>
+  <a class="item sua" id="lnkSua" href="khach.html?m=sua">
+    <div class="hd"><div class="ic">✏️</div>
+      <div><span class="pill">THÔNG TIN</span><div class="nm">Chỉnh sửa thông tin khách</div><div class="en">Edit tenant info</div></div></div>
+    <div class="chips"><span>✏️ Sửa thông tin khách</span><span>🔎 Tìm theo phòng, tên, hộ chiếu, SĐT</span><span>🔔 Đề xuất chờ duyệt</span><span>⬇️ Xuất Excel</span></div>
+    <div class="ft"><span>Nhân viên đề xuất · Admin duyệt</span><b class="go">Mở chỉnh sửa ›</b></div>
   </a>
 </div></div>
 <script src="canho-api.js"></script>
@@ -69,7 +76,8 @@
     document.getElementById('backLink').textContent = '← App nhân viên';
   }
   document.getElementById('lnkCheckin').href = 'checkin.html' + qs;
-  document.getElementById('lnkKhach').href = 'khach.html' + qs;
+  document.getElementById('lnkKhach').href = 'khach.html?m=out' + (qs ? '&' + qs.slice(1) : '');
+  document.getElementById('lnkSua').href = 'khach.html?m=sua' + (qs ? '&' + qs.slice(1) : '');
 })();
 // Admin: hiện số đề xuất chờ duyệt
 (function(){ if(/[?&]tok=/.test(location.search) || ((function(){ try{ var u=new URLSearchParams(location.search).get('tok'); if(u){ localStorage.setItem('nv_tok',u); return u; } if(!localStorage.getItem('luxAdminPw') && !localStorage.getItem('ck_pw')) return localStorage.getItem('nv_tok')||''; }catch(e){} return ''; })())) return; var pw=''; try{ pw=localStorage.getItem('luxAdminPw')||''; }catch(e){}
