@@ -152,7 +152,7 @@ function renderReport(){
   var thang=document.getElementById('thang').value.trim()||'';
   var seen={}, rooms=[];
   CONTACTS.forEach(function(c){ var p=c.phong; if(p&&!seen[p]){ seen[p]=1; rooms.push(c); } });
-  rooms.sort(function(a,b){ var sa=isSent(thang,a.phong)?1:0, sb=isSent(thang,b.phong)?1:0; if(sa!==sb) return sa-sb; return String(a.phong).localeCompare(String(b.phong)); });
+  rooms.sort(function(a,b){ var sa=isSent(thang,a.phong)?1:0, sb=isSent(thang,b.phong)?1:0; if(sa!==sb) return sa-sb; return cmpRoom(a.phong,b.phong); });
   var sent=0; rooms.forEach(function(c){ if(isSent(thang,c.phong)) sent++; });
   var h='<div class="card" style="margin-top:10px"><div class="lb">Tháng '+esc(thang)+' — tổng '+rooms.length+' phòng · <span style="color:var(--green)">✓ Đã gửi '+sent+'</span> · <span style="color:var(--red)">● Chưa gửi '+(rooms.length-sent)+'</span></div>';
   h+=rooms.map(function(c){ var s=isSent(thang,c.phong);
@@ -389,9 +389,20 @@ function guardSend(e, thang, room){
   }
   return true;
 }
+// Sắp xếp theo mã toà (số sau "T") tăng dần, rồi số phòng tăng dần. VD: 202-T14 < 103-T16 < 103-T17 < 102-T103 < 102-T1717
+function roomKey(r){
+  var m=String(r||'').toUpperCase().match(/(\d+)\s*-\s*T\s*(\d+)/);
+  return m ? [parseInt(m[2],10), parseInt(m[1],10)] : [Infinity, Infinity];
+}
+function cmpRoom(a,b){
+  var ka=roomKey(a), kb=roomKey(b);
+  if(ka[0]!==kb[0]) return ka[0]-kb[0];
+  if(ka[1]!==kb[1]) return ka[1]-kb[1];
+  return String(a||'').localeCompare(String(b||''));
+}
 function renderList(thang){
   var list=document.getElementById('list'); list.innerHTML='';
-  var items=Object.keys(BL).map(function(R){ return BL[R]; }).sort(function(a,b){ return (b.t||0)-(a.t||0); });
+  var items=Object.keys(BL).map(function(R){ return BL[R]; }).sort(function(a,b){ return cmpRoom(a.room,b.room); });
   document.getElementById('logHead').style.display = items.length ? 'flex' : 'none';
   items.forEach(function(e){ list.appendChild(logCard(e, thang)); });
 }
