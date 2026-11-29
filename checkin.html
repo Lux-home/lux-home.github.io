@@ -2499,6 +2499,18 @@ function ttKiemTra(khach, bills, sk){
         if(cand[0]){ dung[cand[0]._i]=1; nhan.push({ sk:cand[0], coMa:true, bill:b }); ok.push('Bill '+(i+1)+': '+fm0(b.so)+(b.ngay?' ngày '+b.ngay:'')+' → CÓ trong sao kê ('+cand[0].ngay+')'); }
         else { thieuBill+=b.so; loi.push('Bill '+(i+1)+': '+fm0(b.so)+(b.ngay?' ngày '+b.ngay:'')+' → KHÔNG có trong sao kê'); }
       });
+      // (a2) có bill nhưng tổng bill còn THIẾU so với X+Y → tìm thêm tiền trong sao kê có GHI MÃ CĂN mà khách không gửi bill
+      //      (vd. khách chuyển cọc trước vài ngày, nội dung "coc phong 301 T38", nhân viên không đính kèm ảnh chuyển khoản đó)
+      if(bs.length && expAB!=null){
+        var daCo=nhan.reduce(function(a,r){ return a+r.sk.so; },0), conThieu=expAB-daCo;
+        if(conThieu>=TT_LECH){
+          var them=sk.filter(function(x){ return !dung[x._i] && re && re.test(x._u) && trong(x.ngay) && x.so<=conThieu+TT_LECH; });
+          var chon2 = them.reduce(function(a,x){ return a+x.so; },0)>conThieu+TT_LECH ? (ttTapCon(them, conThieu)||[]) : them;
+          chon2.forEach(function(x){ dung[x._i]=1; nhan.push({ sk:x, coMa:true, themSK:true });
+            ok.push('Thêm từ sao kê (không có bill, nội dung ghi mã căn): '+fm0(x.so)+' ngày '+x.ngay); });
+          if(chon2.length) canh.push('Có '+chon2.length+' khoản tiền ghi mã căn '+room+' trong sao kê nhưng hợp đồng KHÔNG đính kèm bill — đã tính vào tổng');
+        }
+      }
       // (b) không có bill → tìm trong sao kê theo mã căn hộ / tên người chuyển
       if(!bs.length){
         canh.push('Hợp đồng không có ảnh chuyển khoản (bill) — tìm tiền trong sao kê theo mã căn / tên khách');
