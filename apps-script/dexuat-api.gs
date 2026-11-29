@@ -26,7 +26,7 @@ function kpAll_() {
   return out.sort((a, b) => b.t - a.t);
 }
 function kpSave_(o) { const c = Object.assign({}, o); delete c.id; PropertiesService.getScriptProperties().setProperty(o.id, JSON.stringify(c)); }
-function kpLabel_(o) { return o.type === 'unitout' ? 'Đề xuất CHECK-OUT cả căn' : o.type === 'out' ? 'Đề xuất xoá khách' : o.type === 'export' ? 'Yêu cầu xuất Excel' : o.type === 'add' ? 'Đề xuất bổ sung khách check-in' : 'Đề xuất sửa khách'; }
+function kpLabel_(o) { return o.type === 'unitout' ? 'Đề xuất CHECK-OUT cả phòng' : o.type === 'out' ? 'Đề xuất check-out khách lẻ' : o.type === 'export' ? 'Yêu cầu xuất Excel' : o.type === 'add' ? 'Đề xuất bổ sung khách check-in' : 'Đề xuất sửa khách'; }
 function kpDetail_(o) {
   if (o.type === 'export') return 'Xuất file QUAN LY KHACH HANG';
   if (o.type === 'unitout') return (o.ma || '') + ' · ' + (o.guests || []).map(g => g.ten).join(', ') + (o.note ? ' · ghi chú: ' + o.note : '');

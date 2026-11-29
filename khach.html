@@ -218,7 +218,7 @@ function list(){
   $('list').innerHTML=groups.length?groups.map(function(gr){
     var nk=gr.rows.filter(function(r){return r.ten;}).length;
     return '<div class="room"><div class="rh">🚪 '+esc(gr.ma||'(chưa có mã phòng)')+'<span class="n">'+nk+' khách</span>'
-      +(gr.ma&&nk&&MODE!=='sua'?'<button class="btn red sm" style="margin-left:8px;padding:4px 10px;font-size:.78rem" onclick="event.stopPropagation();askUnitOut(\''+esc(gr.ma)+'\')">🏁 Check-out</button>':'')+'</div>'
+      +(gr.ma&&nk&&MODE!=='sua'?'<button class="btn red sm" style="margin-left:8px;padding:4px 10px;font-size:.78rem" onclick="event.stopPropagation();askUnitOut(\''+esc(gr.ma)+'\')">🏁 Check-out cả phòng</button>':'')+'</div>'
       +gr.rows.map(function(r){
         if(!r.ten) return '<div class="g empty" onclick="openG('+r.row+')"><div><div class="nm">Dòng trống (dòng '+r.row+')</div><div class="sub">Bấm để điền khách vào dòng này</div></div><div class="go">›</div></div>';
         var fl=flags(r);
@@ -290,9 +290,11 @@ function openG(row){
   var cung=ROWS.filter(function(x){ return x.ma===r.ma && x.ten; });
   if(MODE==='sua') cung=[];
   if(r.ten && cung.length>1) html+='<div style="margin-top:14px"><button class="btn red" style="width:100%" onclick="askOut()">🚪 '+(STAFF?'Đề xuất check-out khách lẻ (khách này)':'Check-out khách lẻ (khách này)')+'</button>'
+    +'<textarea id="ckN1" rows="2" placeholder="📝 Ghi chú check-out khách lẻ (lý do, ngày đi…)" style="width:100%;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;box-sizing:border-box"></textarea>'
     +'<div class="hint" style="margin-top:6px">Khách ra, căn vẫn còn người ở: lưu thông tin khách vào "Khách đã trả phòng" rồi XOÁ HẲN dòng của khách trong file. Nếu là khách chính, khách phụ kế tiếp được đưa lên dòng chính (giữ thông tin hợp đồng của căn).</div></div>';
-  if(r.ma && cung.length) html+='<div style="margin-top:10px"><button class="btn red" style="width:100%;background:linear-gradient(135deg,#7f1d1d,#b91c1c)" onclick="askUnitOut(\''+esc(r.ma)+'\')">🏁 '+(STAFF?'Đề xuất CHECK-OUT cả căn ':'CHECK-OUT cả căn ')+esc(r.ma)+'</button>'
-    +'<div class="hint" style="margin-top:6px">Cả căn trả phòng: lưu thông tin '+cung.length+' khách vào "Khách đã trả phòng", xoá trắng dòng chính và tô ĐỎ, xoá hẳn các dòng khách phụ — căn chỉ còn 1 dòng; catalog tự đổi sang "Đang có sẵn".</div></div>';
+  if(r.ma && cung.length) html+='<div style="margin-top:10px"><button class="btn red" style="width:100%;background:linear-gradient(135deg,#7f1d1d,#b91c1c)" onclick="askUnitOut(\''+esc(r.ma)+'\')">🏁 '+(STAFF?'Đề xuất CHECK-OUT cả phòng ':'CHECK-OUT cả phòng ')+esc(r.ma)+'</button>'
+    +'<textarea id="ckN2" rows="2" placeholder="📝 Ghi chú check-out cả phòng" style="width:100%;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;box-sizing:border-box">Check-out cả phòng</textarea>'
+    +'<div class="hint" style="margin-top:6px">Cả phòng trả phòng: lưu thông tin '+cung.length+' khách vào "Khách đã trả phòng", xoá trắng dòng chính và tô ĐỎ, xoá hẳn các dòng khách phụ — căn chỉ còn 1 dòng; catalog tự đổi sang "Đang có sẵn".</div></div>';
   if(MODE==='out' && !r.ten) html+='<p class="muted">Dòng trống — căn này không có khách để check-out.</p>';
   $('sBody').innerHTML=html;
   if(MODE==='out'){ $('sAct').innerHTML='<button class="btn gh" onclick="closeSheet(true)">Đóng</button>'; $('sheet').classList.add('show'); $('sheet').scrollTop=0; return; }
@@ -362,7 +364,7 @@ window.addEventListener('pagehide',function(){ if(PENDING>0&&!APPLYING) api('kha
 function askOut(){
   var r=CUR, same=ROWS.filter(function(x){return x.ma===r.ma && x.ten && x.row!==r.row;});
   $('mBox').innerHTML='<h3>🗑 Xoá '+esc(r.ten)+' khỏi căn?</h3><div class="muted">Phòng '+esc(r.ma)+(same.length?' · còn '+same.length+' khách khác trong phòng':' · là khách cuối cùng của phòng')+'</div>'
-    +'<div class="f" style="margin-top:12px"><label>Ghi chú (lý do, ngày đi…)</label><input id="o_note" placeholder="VD: hết HĐ, chuyển phòng…"></div>'
+    +'<div class="f" style="margin-top:12px"><label>Ghi chú (lý do, ngày đi…)</label><input id="o_note" placeholder="VD: hết HĐ, chuyển phòng…" value="'+esc((($('ckN1')||{}).value||'').trim())+'"></div>'
     +'<label class="chk" style="display:'+(same.length?'none':'flex')+'"><input type="checkbox" id="o_open"'+(same.length?'':' checked')+'> Mở căn '+esc(String(r.ma).replace(/-/g,''))+' trên catalog (Đang có sẵn)</label>'
     +'<div style="display:flex;gap:8px;margin-top:12px"><button class="btn gh" style="flex:1" onclick="closeM()">Huỷ</button><button class="btn red" style="flex:1" onclick="doOut()">'+(STAFF?'📨 Gửi đề xuất xoá khách':'Xác nhận xoá khách')+'</button></div>';
   $('modal').classList.add('show');
@@ -372,9 +374,9 @@ function closeM(){ $('modal').classList.remove('show'); }
 var UO_MA='';
 function askUnitOut(ma){
   UO_MA=ma; var gs=ROWS.filter(function(x){ return x.ma===ma && x.ten; });
-  $('mBox').innerHTML='<h3>🏁 Check-out cả căn '+esc(ma)+'?</h3><div class="muted">'+gs.length+' khách: <b>'+esc(gs.map(function(x){ return x.ten; }).join(', '))+'</b></div>'
+  $('mBox').innerHTML='<h3>🏁 Check-out cả phòng '+esc(ma)+'?</h3><div class="muted">'+gs.length+' khách: <b>'+esc(gs.map(function(x){ return x.ten; }).join(', '))+'</b></div>'
     +'<div class="hint" style="margin-top:8px">• Lưu thông tin từng khách vào "Khách đã trả phòng"<br>• Xoá trắng dòng chính, tô ĐỎ ô tên — căn chỉ còn 1 dòng<br>• Xoá hẳn các dòng khách phụ<br>• Catalog: căn '+esc(String(ma).replace(/-/g,''))+' → "Đang có sẵn"</div>'
-    +'<div class="f" style="margin-top:12px"><label>Ghi chú (lý do, ngày đi…)</label><input id="uo_note" placeholder="VD: hết HĐ, chuyển phòng…"></div>'
+    +'<div class="f" style="margin-top:12px"><label>Ghi chú (lý do, ngày đi…)</label><input id="uo_note" placeholder="VD: hết HĐ, chuyển phòng…" value="'+esc((($('ckN2')||{}).value||'Check-out cả phòng').trim())+'"></div>'
     +'<div style="display:flex;gap:8px;margin-top:12px"><button class="btn gh" style="flex:1" onclick="closeM()">Huỷ</button><button class="btn red" style="flex:1" onclick="doUnitOut()">'+(STAFF?'📨 Gửi đề xuất check-out':'Xác nhận CHECK-OUT')+'</button></div>';
   $('modal').classList.add('show');
 }
@@ -442,7 +444,7 @@ function exportX(){
 /* ---------- ĐỀ XUẤT ---------- */
 var LAB={}; FIELDS.forEach(function(f){ LAB[f[0]]=f[1]; });
 function tf(t){ var d=new Date(t); return ('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2)+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
-function typeLab(o){ return o.type==='unitout'?'🏁 Đề xuất CHECK-OUT cả căn':o.type==='out'?'🗑 Đề xuất xoá khách':o.type==='export'?'⬇️ Yêu cầu xuất Excel':o.type==='add'?'🛎️ Bổ sung khách check-in':'✏️ Đề xuất sửa'; }
+function typeLab(o){ return o.type==='unitout'?'🏁 Đề xuất CHECK-OUT cả phòng':o.type==='out'?'🚪 Đề xuất check-out khách lẻ':o.type==='export'?'⬇️ Yêu cầu xuất Excel':o.type==='add'?'🛎️ Bổ sung khách check-in':'✏️ Đề xuất sửa'; }
 function stLab(o){ return o.status==='cho'?'<span class="tag t-amb">⏳ Chờ duyệt</span>':o.status==='duyet'?'<span class="tag t-ok">✓ Đã duyệt</span>':o.status==='tuchoi'?'<span class="tag t-red">✕ Từ chối</span>':o.status==='huy'?'<span class="tag t-amb">↩️ Đã huỷ lệnh</span>':'<span class="tag t-red">⚠️ Lỗi ghi file</span>'; }
 function propBody(o){
   var h='';

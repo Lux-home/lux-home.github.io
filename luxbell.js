@@ -86,7 +86,7 @@
     var q = '&tok=' + encodeURIComponent(TOK) + '&dev=' + encodeURIComponent(dev) + '&devname=' + encodeURIComponent(dn), tq = '?tok=' + encodeURIComponent(TOK);
     var SEEN = {}; try { SEEN = JSON.parse(ls('lx_seen') || '{}'); } catch (e) {}
     var NV = { items: [], at: 0, moi: {} };
-    var LAB = { save: '✏️ Sửa thông tin khách', out: '🗑 Xoá khách khỏi căn', unitout: '🏁 Check-out cả căn', add: '🛎️ Bổ sung khách', export: '⬇️ Xuất Excel' };
+    var LAB = { save: '✏️ Sửa thông tin khách', out: '🚪 Check-out khách lẻ', unitout: '🏁 Check-out cả phòng', add: '🛎️ Bổ sung khách', export: '⬇️ Xuất Excel' };
     var STL = { duyet: ['✅ Đã duyệt', '#15803d'], tuchoi: ['✕ Từ chối', '#b91c1c'], loi: ['⚠️ Lỗi ghi file', '#b45309'], huy: ['↩️ Admin đã huỷ lệnh', '#b45309'],
       'ĐÃ DUYỆT': ['✅ Đã duyệt', '#15803d'], 'ĐÃ CẬP NHẬT FILE': ['✅ Đã duyệt · đã ghi file', '#15803d'], 'TRẢ LẠI': ['↩️ Admin trả lại', '#b91c1c'], 'ĐÃ NHẬP EXCEL': ['✅ Đã nhập Excel', '#15803d'] };
     var chuaXem = function () { return NV.items.filter(function (x) { return !SEEN[x.k]; }).length; };

@@ -517,7 +517,7 @@ function khApply_() {
     gs.forEach(x => {
       try {
         sh.appendRow([Utilities.formatDate(new Date(it.t), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm'), it.by || 'Admin', x.ma || it.ma, x.ten, x.ns, x.qt, x.gt, x.cccd, x.hc, x.dc,
-          x.bd, x.kt, x.lt, x.coc, x.tp, x.sn, x.sale, x.lh, x.sdt, x.gc, (it.type === 'unitout' ? 'CHECK-OUT CẢ CĂN' : 'Xoá khách') + (it.note ? ' · ' + it.note : '')].map(v => v == null ? '' : "'" + String(v))
+          x.bd, x.kt, x.lt, x.coc, x.tp, x.sn, x.sale, x.lh, x.sdt, x.gc, (it.type === 'unitout' ? 'CHECK-OUT CẢ PHÒNG' : 'CHECK-OUT KHÁCH LẺ') + (it.note ? ' · ' + it.note : '')].map(v => v == null ? '' : "'" + String(v))
           .concat(["'" + it.t, "'" + JSON.stringify(Object.assign({ ma: it.ma }, x)).slice(0, 45000), '', "'" + prev]));
       } catch (e) {}
     });
@@ -950,7 +950,7 @@ function thuCheckoutBanSao() {
     const ok = k => by[k].length >= 2 && by[k].every(r => r.ten) && by[k].every((r, i) => !i || r.row === by[k][i - 1].row + 1);
     const ks = Object.keys(by).filter(ok), A = ks[0], B = ks[ks.length - 1];
     Logger.log('Căn A (xoá khách chính): ' + A + ' ' + JSON.stringify(by[A].map(r => [r.row, r.ten, r.lt, r.bd, r.tp])));
-    Logger.log('Căn B (check-out cả căn): ' + B + ' ' + JSON.stringify(by[B].map(r => [r.row, r.ten])));
+    Logger.log('Căn B (check-out cả phòng): ' + B + ' ' + JSON.stringify(by[B].map(r => [r.row, r.ten])));
     const m = by[A][0];
     keys.push(khQueue_({ type: 'out', row: m.row, guest: m, note: 'THU' }).id);
     keys.push(khQueue_({ type: 'unitout', ma: B, guests: by[B], note: 'THU', openUnit: false }).id);
