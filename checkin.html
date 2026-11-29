@@ -1750,7 +1750,7 @@ function bkKiemTra(){
   hdTaiCho().then(function(them){
     BK.daKiem=true; BK.lan=Date.now(); bkVe(); bkLuuDot();
     var kq=document.getElementById('bkKQ'); if(kq) kq.scrollIntoView({behavior:'smooth'});
-    toast('🔎 Đã kiểm tra '+bkHD().length+' hợp đồng'+(them?' ('+them+' hợp đồng nhân viên đã nạp)':''),4000);
+    toast('🔎 Đã kiểm tra '+bkHD().length+' hợp đồng'+(them?' ('+them+' hợp đồng nhân viên đã nạp)':'')+(bkBoQua().length?' · ⚠️ '+bkBoQua().length+' hợp đồng chưa đọc được khách':''),5000);
   }).catch(function(){ toast('Không kết nối được máy chủ'); }).then(function(){ var n=document.querySelector('#bkNut button'); if(n){ n.disabled=false; n.textContent='🔎 KIỂM TRA DANH SÁCH CHECKIN'; } });
 }
 function bkHD(){
@@ -1758,6 +1758,22 @@ function bkHD(){
   // cùng căn + cùng ngày vào (vd file "… (1).pdf" nạp 2 lần) → chỉ giữ 1 bản: ưu tiên bản nạp trong phiên này, rồi bản mới nhất
   ds.forEach(function(h){ var k=String(h.room).toUpperCase()+'|'+(h.start||h.file.replace(/\s*\(\d+\)(?=\.pdf$)/i,'')); var c=giu[k]; if(!c || (c.fromSv && !h.fromSv) || (c.fromSv===h.fromSv && h.id>c.id)) giu[k]=h; });
   return ds.filter(function(h){ var k=String(h.room).toUpperCase()+'|'+(h.start||h.file.replace(/\s*\(\d+\)(?=\.pdf$)/i,'')); return giu[k]===h; });
+}
+// Hợp đồng đã nạp nhưng CHƯA ĐỌC ĐƯỢC KHÁCH → không kiểm tra được; hiện cảnh báo thay vì bỏ qua lặng lẽ
+function bkBoQua(){
+  var co={};
+  return HD.filter(function(h){
+    if(h.st!=='xong' || !h.room || !ROOM_RE.test(h.room) || (h.khach && h.khach.length)) return false;
+    var k=String(h.file||h.room); if(co[k]) return false; co[k]=1; return true;
+  });
+}
+function bkBoQuaHtml(){
+  var ds=bkBoQua(); if(!ds.length) return '';
+  return '<div class="bkC do" style="margin-bottom:12px"><div class="t">⚠️ '+ds.length+' hợp đồng CHƯA ĐƯỢC KIỂM TRA — app chưa đọc được thông tin khách</div>'
+    +'<div class="l muted">Bấm <b>✏️ Sửa / bổ sung</b> để nhập tên + hộ chiếu/CCCD của khách, rồi bấm lại <b>KIỂM TRA DANH SÁCH CHECKIN</b>.</div>'
+    +ds.map(function(h){ return '<div class="l" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><b style="color:#b91c1c">🚪 '+esc(h.room)+'</b><span class="muted" style="flex:1 1 200px">'+esc(h.file||'')+'</span>'
+      +'<button class="btn o" style="padding:6px 12px;font-size:.84rem" onclick="hdMoSua('+h.id+')">✏️ Sửa / bổ sung</button></div>'; }).join('')
+    +'</div>';
 }
 function bkVe(){
   var s2=document.getElementById('bkSK'), s3=document.getElementById('bkKQ'); if(!s2||!s3) return;
@@ -1777,7 +1793,7 @@ function bkVe(){
   }
   if(!BK.daKiem){ s3.innerHTML=''; bkThangLink(); setTimeout(bkNapVe,0); return; }
   var ds=bkHD();
-  if(!ds.length){ s3.innerHTML='<p class="muted">Không có hợp đồng nào đang chờ kiểm tra.</p>'; bkThangLink(); return; }
+  if(!ds.length){ s3.innerHTML=bkBoQuaHtml()+'<p class="muted">Không có hợp đồng nào đang chờ kiểm tra'+(bkBoQua().length?' (ngoài các hợp đồng chưa đọc được khách ở trên)':'')+'.</p>'; bkThangLink(); return; }
   var gs=ds.map(function(h){ var r=chuanHoa(hdRows(h)[0]); return { c:r, dot:null, thang:'', _h:h }; });
   var bills=[]; ds.forEach(function(h){ (h.ck||[]).forEach(function(c){ bills.push({ room:String(h.room).toUpperCase(), so:c.so, ngay:c.ngay||'', nd:c.nd||'' }); }); });
   var KQ=[]; try{ KQ=ttKiemTra(gs, bills, TT.sk); }catch(e){ KQ=[]; }
@@ -1787,7 +1803,7 @@ function bkVe(){
   bkTrangThai(ds);
   setTimeout(bkNapVe,0);
   var nDat=ds.filter(function(h){ return h.kq&&h.kq.ok; }).length;
-  s3.innerHTML='<div class="hdBar2" style="margin-top:0"><span style="margin-right:auto;font-weight:700">🔎 Đợt kiểm tra '+(BK.lan?tfLan(BK.lan):'')+' · '+ds.length+' hợp đồng · <span style="color:#15803d">'+nDat+' đạt</span> · <span style="color:#b91c1c">'+(ds.length-nDat)+' không đạt</span></span><button class="btn o" onclick="bkXuat()">📤 Xuất Excel đợt kiểm tra này</button></div>'+ds.map(function(h){
+  s3.innerHTML=bkBoQuaHtml()+'<div class="hdBar2" style="margin-top:0"><span style="margin-right:auto;font-weight:700">🔎 Đợt kiểm tra '+(BK.lan?tfLan(BK.lan):'')+' · '+ds.length+' hợp đồng · <span style="color:#15803d">'+nDat+' đạt</span> · <span style="color:#b91c1c">'+(ds.length-nDat)+' không đạt</span></span><button class="btn o" onclick="bkXuat()">📤 Xuất Excel đợt kiểm tra này</button></div>'+ds.map(function(h){
     var q=h.kq||{ ok:false, loi:['Chưa tính được'], okL:[], canh:[] }, td=tdTim(h);
     var mau = q.ok ? 'xanh' : 'do', nhan, thieu=q.thieu||[];
     nhan = mau==='xanh' ? '✅ ĐẠT YÊU CẦU — thanh toán đợt 1 khớp sao kê, đủ dữ liệu' : q.ttOk===false ? '⛔ KHÔNG ĐẠT — thanh toán đợt 1 chưa đúng'+(thieu.length?' · thiếu dữ liệu':'') : thieu.length ? '⛔ KHÔNG ĐẠT — THIẾU DỮ LIỆU (thanh toán đã khớp)' : '⚠️ Tạm khớp theo ảnh chuyển khoản — chưa đối chiếu sao kê';
