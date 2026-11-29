@@ -67,6 +67,8 @@ function handle_(a, p) {
   if (a === 'tddotlist')  return tdDotList_(p);
   if (a === 'tddotget')   return tdDotGet_(p);
   if (a === 'tdpending') return tdPending_(p);
+  if (a === 'skget')     return skGet_(p);    // sao kê dùng chung (Admin tải, nhân viên xem + kiểm tra)
+  if (a === 'skput')     return skPut_(p);
   if (a === 'khadd')     return khAddRoute_(p);
   if (a === 'setavail')  return withLock_(() => setAvail_(p));
   if (a === 'khaddst')   return khAddStatus_(p);
