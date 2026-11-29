@@ -1037,3 +1037,29 @@ function suaCotTienThue(chiXem) {
     return ok;
   } finally { lock.releaseLock(); }
 }
+
+/** XEM TRƯỚC (chỉ đọc): kiểu dữ liệu từng cột ngày/số trong DANH SACH LUU TRU — để chuẩn hoá định dạng. */
+function chuanHoaXem() {
+  const X = xlsmOpen_(), s = X.s, st = X.get('xl/styles.xml'), fmt = {};
+  (st.match(/<numFmts count="\d+">([\s\S]*?)<\/numFmts>/) || [0, ''])[1].replace(/<numFmt numFmtId="(\d+)" formatCode="([^"]*)"\/>/g, (m, i, c) => { fmt[i] = xUnesc_(c); return m; });
+  const xfs = st.match(/<cellXfs count="\d+">([\s\S]*?)<\/cellXfs>/)[1].match(/<xf\b[^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g);
+  const nf = si => +(((xfs[+si] || '').match(/ numFmtId="(\d+)"/)) || [0, 0])[1];
+  const COLS = ['F', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U'], R = {};
+  COLS.forEach(L => R[L] = { kinds: {}, txt: {}, fmts: {} });
+  let n = 0;
+  s.replace(/<row\b[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g, rx => {
+    const r = +(rx.match(/ r="(\d+)"/) || [])[1]; if (r <= 8) return rx;
+    const cs = X.parseRow(rx); if (!String(X.cellVal(cs[colNum_('E')])).trim()) return rx; n++;
+    COLS.forEach(L => {
+      const c = cs[colNum_(L)]; if (!c) return; const v = X.cellVal(c); if (v === '') return;
+      const f = /<f[ >]/.test(c.xml);
+      const k = f ? 'congthuc' : (c.t === 's' || c.t === 'inlineStr' || c.t === 'str') ? 'chu' : 'so';
+      R[L].kinds[k] = (R[L].kinds[k] || 0) + 1;
+      if (k === 'so') { const id = nf(c.s); R[L].fmts[id + ':' + (fmt[id] || 'builtin')] = (R[L].fmts[id + ':' + (fmt[id] || 'builtin')] || 0) + 1; }
+      if (k === 'chu') { const pat = v.replace(/\d/g, '9'); R[L].txt[pat] = R[L].txt[pat] || []; if (R[L].txt[pat].length < 4) R[L].txt[pat].push(r + '=' + v); }
+    });
+    return rx;
+  });
+  Logger.log('Số dòng khách: ' + n);
+  COLS.forEach(L => Logger.log(L + ' ' + JSON.stringify(R[L])));
+}
