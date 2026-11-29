@@ -878,6 +878,12 @@ function kpEVisa(text){
   r.hoChieu=g(/S[ỐO]\s*H[ỘO]\s*CHI[ẾE]U\s*:\s*([A-Z0-9]+)/i);
   var v=t.match(/T[ỪU]\s*NG[ÀA]Y\s*(\d{2}\/\d{2}\/\d{4})[\s\S]{0,60}?Đ?[ẾE]N\s*NG[ÀA]Y\s*(\d{2}\/\d{2}\/\d{4})/i);
   if(v){ r.tuNgay=v[1]; r.denNgay=v[2]; }
+  // bố cục 2 cột (PDF/ảnh): "TỪ NGÀY 18/11/2026" và "ĐẾN NGÀY 15/02/2027" có thể nằm xa nhau
+  if(!r.tuNgay) r.tuNgay=g(/(?:T[ỪU]\s*NG[ÀA]Y|VALID\s*FROM)\s*:?\s*(\d{2}\/\d{2}\/\d{4})/i);
+  if(!r.denNgay) r.denNgay=g(/(?:[ĐD]\S{1,2}N\s*NG\S{1,2}Y|\bUNTIL)\s*:?\s*(\d{2}\/\d{2}\/\d{4})/i);
+  r.hetHanHC=g(/TH[ỜO]I\s*H[ẠA]N\s*[ĐD]\S{1,2}N\s*:\s*(\d{2}\/\d{2}\/\d{4})/i) || g(/DATE\s*OF\s*EXPIRY\s*:?\s*(\d{2}\/\d{2}\/\d{4})/i);
+  if(!r.hoChieu){ var mh=U.match(/PASSPORT\s*(?:NUMBER|NO)\.?\s*:?\s*([A-Z]{0,2}\d{6,9})/); if(mh) r.hoChieu=mh[1]; }
+  r.hanLuuTru=r.denNgay||'';     // visa điện tử: hạn tạm trú = ngày hết hạn visa (ĐẾN NGÀY)
   return r;
 }
 // CCCD: nội dung mã QR "số CCCD|số CMND|Họ tên|ddmmyyyy|Giới tính|Địa chỉ|ngày cấp"
@@ -964,6 +970,14 @@ function kpTraPhong(){
 }
 
 // --- ảnh giấy tờ
+/* đọc chữ có sẵn trong PDF (visa điện tử tải từ web là PDF chữ, không cần OCR) */
+function kpPdfChu(file){
+  return hdTaiPdfJs().then(function(pdfjs){ return file.arrayBuffer().then(function(b){ return pdfjs.getDocument({ data:b }).promise; }); })
+    .then(function(pdf){ var n=Math.min(pdf.numPages,2), ps=[]; for(var i=1;i<=n;i++) ps.push(pdf.getPage(i).then(function(pg){ return pg.getTextContent(); }).then(function(tc){
+      var lines={}, ks=[]; tc.items.forEach(function(it){ var y=Math.round(it.transform[5]/3); if(!(y in lines)){ lines[y]=[]; ks.push(y); } lines[y].push({ x:it.transform[4], s:it.str }); });
+      ks.sort(function(a,b){ return b-a; }); return ks.map(function(y){ return lines[y].sort(function(a,b){ return a.x-b.x; }).map(function(o){ return o.s; }).join(' '); }).join('\n'); }));
+      return Promise.all(ps).then(function(a){ return a.join('\n'); }); });
+}
 function kpNen(file){            // thu nhỏ ảnh còn ~2000px, trả {data, mime, canvas}
   return new Promise(function(ok, no){
     if(file.type==='application/pdf'){
@@ -1007,14 +1021,16 @@ function kpThemFile(list){
     }
     if(file.type==='application/pdf' && file.size>8*1024*1024){ f.st='loi'; f.err='PDF quá lớn — nếu là hợp đồng nhiều trang hãy dùng mục Hợp đồng checkin PDF'; kpVeFiles(); kpTinh(); return; }
     kpVeFiles();
-    kpNen(file).then(function(z){
+    var laPdf=/pdf$/i.test(file.type||'')||/\.pdf$/i.test(f.ten), chuPdf='';
+    (laPdf?kpPdfChu(file).then(function(t){ chuPdf=t||''; }).catch(function(){}):Promise.resolve()).then(function(){ return kpNen(file); }).then(function(z){
       return kpQRDoc(z.canvas).then(function(qr){
         f.qr=qr;
         return apiPost({ act:'ocr', data:z.data, mime:z.mime, name:f.ten, room:(KP.phong&&KP.phong.room)||document.getElementById('kpPhong').value });
       });
     }).then(function(d){
-      if(!d||!d.ok) throw new Error((d&&d.err)||'Không đọc được');
-      f.id=d.fileId; f.text=d.text||''; f.st='xong';
+      if(!d||!d.ok){ if(!chuPdf) throw new Error((d&&d.err)||'Không đọc được'); d={ ok:true, fileId:'', text:'' }; }
+      // PDF visa điện tử có sẵn chữ → dùng chữ gốc (chính xác hơn OCR)
+      f.id=d.fileId; f.text=(chuPdf.length>80?chuPdf:'')||d.text||''; f.st='xong';
       f.kq=kpPhanLoai(f.text, f.qr); f.loai=f.kq.loai;
       if(f.loai==='dau' && !f.kq.nhapCanh && !f.kq.hanLuuTru && KP.loai==='VN') f.loai='khac';
       kpVeFiles(); kpTinh();
@@ -1048,7 +1064,7 @@ function kpGop(){
   if(KP.loai==='NN'){
     o.kpTen=hc.ten||ev.ten||''; o.kpNgaySinh=hc.ngaySinh||ev.ngaySinh||''; o.kpGioi=hc.gioiTinh||'';
     o.kpHC=hc.hoChieu||ev.hoChieu||''; o.kpCCCD=''; o.kpNuoc=hc.nuoc||ev.nuoc||'';
-    o.kpHan=dau.hanLuuTru||ev.denNgay||''; o.kpNhap=dau.nhapCanh||'';
+    o.kpHan=ev.denNgay||dau.hanLuuTru||''; o.kpNhap=dau.nhapCanh||'';   // có visa điện tử → hạn lưu trú = ĐẾN NGÀY trên visa
   } else {
     o.kpTen=cc.ten||hc.ten||''; o.kpNgaySinh=cc.ngaySinh||hc.ngaySinh||''; o.kpGioi=cc.gioiTinh||hc.gioiTinh||'';
     o.kpHC=hc.hoChieu||''; o.kpCCCD=cc.cccd||''; o.kpNuoc=cc.diaChi||''; o.kpHan=''; o.kpNhap='';
@@ -1078,7 +1094,8 @@ function kpCanhBao(g){
   if(!v('kpNgaySinh')) w.push('⚠️ Chưa có ngày sinh'); else if(!kpDate(v('kpNgaySinh'))) w.push('⛔ Ngày sinh không hợp lệ');
   var hom=new Date(); hom.setHours(0,0,0,0);
   if(KP.loai==='NN'){
-    if(!has('dau')) w.push('⛔ Thiếu ảnh hạn lưu trú (dấu nhập cảnh)');
+    if(!has('dau') && !has('ev')) w.push('⛔ Thiếu ảnh hạn lưu trú (dấu nhập cảnh) hoặc visa điện tử');
+    if(has('ev') && g.ev.denNgay && !KP.sua.kpHan) w.push('✅ Hạn lưu trú lấy theo visa điện tử: đến '+g.ev.denNgay);
     if(!has('hc') && !has('ev')) w.push('⛔ Thiếu ảnh hộ chiếu hoặc visa điện tử');
     if(!v('kpHC')) w.push('⛔ Chưa có số hộ chiếu');
     var h=v('kpHan'), hd=kpDate(h);
