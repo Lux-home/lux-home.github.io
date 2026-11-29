@@ -68,7 +68,7 @@ function handle_(a, p) {
   if (a === 'tdsave')    return tdSave_(p);
   if (a === 'tdmail')    return tdMailCfg_(p);
   // nhân viên (token app phụ) — chỉ xem / gửi đề xuất, Admin duyệt
-  if (!role && p.tok && ['khlist', 'khpropose', 'khmyreqs', 'khexportget'].indexOf(a) >= 0) return staffRoute_(a, p);
+  if (!role && p.tok && ['khlist', 'khpropose', 'khmyreqs', 'khexportget', 'khoutlist'].indexOf(a) >= 0) return staffRoute_(a, p);
   if (!role) return { ok: false, err: 'badpw' };
 
   // ---- đọc (mọi vai trò đã đăng nhập) ----

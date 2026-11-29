@@ -191,7 +191,7 @@ function render(){
     +'<select id="ff"><option value="">Tất cả</option><option value="warn"'+(FF==='warn'?' selected':'')+'>⚠️ Sắp/quá hạn</option><option value="empty"'+(FF==='empty'?' selected':'')+'>Dòng trống</option><option value="nn"'+(FF==='nn'?' selected':'')+'>Khách NN</option><option value="vn"'+(FF==='vn'?' selected':'')+'>Khách VN</option></select></div>'
     +(STAFF?'<div class="warn" style="background:#e8f4fb;color:#0e5f84">👤 '+esc(WHO?WHO.ten:'Nhân viên')+' — mọi chỉnh sửa, OUT và xuất file được gửi thành <b>đề xuất</b>, Admin duyệt mới có hiệu lực.</div>':'')
     +'<div class="bar"><button class="btn gh sm" onclick="load()">🔄 Tải lại</button>'
-    +(STAFF?'<button class="btn gh sm" onclick="exportX()">📨 Yêu cầu xuất Excel</button><button class="btn sm" onclick="VIEW=\'mine\';render()">📨 Đề xuất của tôi</button>'
+    +(STAFF?'<button class="btn gh sm" onclick="exportX()">📨 Yêu cầu xuất Excel</button><button class="btn sm" onclick="VIEW=\'mine\';render()">📨 Đề xuất của tôi</button><button class="btn gh sm" onclick="VIEW=\'out\';render()">📋 Khách đã trả phòng</button>'
            :'<button class="btn sm" id="propBtn" onclick="VIEW=\'props\';render()" style="background:#b91c1c">🔔 Đề xuất chờ duyệt'+(PROPN?' ('+PROPN+')':'')+'</button><button class="btn gh sm" onclick="exportX()">⬇️ Xuất Excel</button><button class="btn gh sm" onclick="VIEW=\'out\';render()">📋 Khách đã trả phòng</button>')
     +'</div>'
     +'<div class="sum" id="sum"></div><div id="list"></div><p class="hint">Dữ liệu đọc lúc '+esc(AT)+'. '+(STAFF?'Đề xuất của bạn được Admin xem và duyệt.':'Bấm Lưu là xong ngay; máy chủ tự ghi vào file QUAN LY KHACH HANG.xlsm ở chế độ nền (có bản sao lưu) — xem nút trạng thái góc trên. <b>Đừng mở file trong Excel và sửa cùng lúc.</b>')+'</p>';
@@ -444,10 +444,11 @@ function exportX(){
 /* ---------- ĐỀ XUẤT ---------- */
 var LAB={}; FIELDS.forEach(function(f){ LAB[f[0]]=f[1]; });
 function tf(t){ var d=new Date(t); return ('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2)+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
-function typeLab(o){ return o.type==='unitout'?'🏁 Đề xuất CHECK-OUT cả phòng':o.type==='out'?'🚪 Đề xuất check-out khách lẻ':o.type==='export'?'⬇️ Yêu cầu xuất Excel':o.type==='add'?'🛎️ Bổ sung khách check-in':'✏️ Đề xuất sửa'; }
+function typeLab(o){ return o.type==='thuhoi'?'↩️ Đề xuất thu hồi khách đã out':o.type==='unitout'?'🏁 Đề xuất CHECK-OUT cả phòng':o.type==='out'?'🚪 Đề xuất check-out khách lẻ':o.type==='export'?'⬇️ Yêu cầu xuất Excel':o.type==='add'?'🛎️ Bổ sung khách check-in':'✏️ Đề xuất sửa'; }
 function stLab(o){ return o.status==='cho'?'<span class="tag t-amb">⏳ Chờ duyệt</span>':o.status==='duyet'?'<span class="tag t-ok">✓ Đã duyệt</span>':o.status==='tuchoi'?'<span class="tag t-red">✕ Từ chối</span>':o.status==='huy'?'<span class="tag t-amb">↩️ Đã huỷ lệnh</span>':'<span class="tag t-red">⚠️ Lỗi ghi file</span>'; }
 function propBody(o){
   var h='';
+  if(o.type==='thuhoi'){ h+='<div class="muted">Căn <b>'+esc(o.ma||'')+'</b> · '+(o.guests||[]).length+' khách</div><div style="font-size:.86rem;margin-top:4px">'+(o.guests||[]).map(function(g){ return '• <b>'+esc(g.ten)+'</b>'; }).join('<br>')+'</div><div style="font-size:.86rem;margin-top:4px">Ghi lại khách vào căn như trước khi out · catalog trả về tình trạng cũ'+(o.note?' · 📝 '+esc(o.note):'')+'</div>'; return h+(o.reason?'<div style="font-size:.84rem;color:var(--red)">Lý do từ chối: '+esc(o.reason)+'</div>':'')+(o.err?'<div style="font-size:.84rem;color:var(--red)">'+esc(o.err)+'</div>':''); }
   if(o.type==='unitout'){ h+='<div class="muted">Căn <b>'+esc(o.ma||'')+'</b> · '+(o.guests||[]).length+' khách</div><div style="font-size:.86rem;margin-top:4px">'+(o.guests||[]).map(function(g){ return '• <b>'+esc(g.ten)+'</b>'; }).join('<br>')+'</div><div style="font-size:.86rem;margin-top:4px">Xoá trắng dòng chính (tô đỏ), xoá các dòng khách phụ · catalog → Đang có sẵn'+(o.note?' · 📝 '+esc(o.note):'')+'</div>'; return h+(o.reason?'<div style="font-size:.84rem;color:var(--red)">Lý do từ chối: '+esc(o.reason)+'</div>':'')+(o.err?'<div style="font-size:.84rem;color:var(--red)">'+esc(o.err)+'</div>':''); }
   if(o.type==='add'){ var a=o.add||{}; h+='<div class="muted">Căn <b>'+esc(a.ma||'')+'</b>'+(a.file?' · HĐ '+esc(a.file):'')+'</div><div style="font-size:.86rem;margin-top:4px">'+(a.guests||[]).map(function(g){ return '• <b>'+esc(g.ten)+'</b> '+esc([g.qt,g.hc||g.cccd,g.bd&&('vào '+g.bd)].filter(Boolean).join(' · ')); }).join('<br>')+'</div>'+(o.kq?'<div style="font-size:.84rem;margin-top:4px;color:'+(/Đạt/.test(o.kq)?'#15803d':'#b91c1c')+'">💳 Thanh toán đợt 1: '+esc(o.kq)+'</div>':''); }
   else if(o.type!=='export') h+='<div class="muted">'+esc((o.expect||{}).ma||'')+' · <b>'+esc((o.expect||{}).ten||'(dòng trống)')+'</b> · dòng '+o.row+'</div>';
@@ -541,13 +542,20 @@ function renderOut(){
         return '<div class="olist"><b>🚪 '+esc(gr.ma)+'</b> <span class="muted">— OUT '+esc(gr.at)+(gr.by?' · '+esc(gr.by):'')+' · '+gr.rows.length+' khách</span>'
           +gr.rows.map(function(x){ return '<div style="font-size:.86rem;margin-top:4px">• <b>'+esc(x[3])+'</b> <span class="muted">'+esc([x[5],x[8]||x[7],'HĐ '+(x[10]||'?')+' → '+(x[11]||'?')].filter(Boolean).join(' · '))+'</span>'+(x[23]?' <span class="tag t-ok">↩️ đã thu hồi '+esc(x[23])+'</span>':'')+'</div>'; }).join('')
           +(gr.note?'<div style="font-size:.84rem">📝 '+esc(gr.note)+'</div>':'')
-          +(!STAFF&&con.length?'<button class="btn" style="margin-top:8px;background:#0e7490" onclick="undoOut('+gi+')">↩️ Thu hồi'+(con.length>1?' '+con.length+' khách':'')+' — đưa lại vào căn '+esc(gr.ma)+'</button>'+(full?'':'<div class="hint" style="margin-top:4px">Bản ghi cũ: thu hồi được tên, giấy tờ, ngày HĐ, lưu trú, cọc, tiền phòng, liên hệ — chỉ số điện và kỳ tính tiền cần nhập lại.</div>'):'')
+          +(con.length?'<button class="btn" style="margin-top:8px;background:#0e7490" onclick="undoOut('+gi+')">'+(STAFF?'📨 Đề xuất thu hồi':'↩️ Thu hồi')+(con.length>1?' '+con.length+' khách':'')+' — đưa lại vào căn '+esc(gr.ma)+'</button>'+(full?'':'<div class="hint" style="margin-top:4px">Bản ghi cũ: thu hồi được tên, giấy tờ, ngày HĐ, lưu trú, cọc, tiền phòng, liên hệ — chỉ số điện và kỳ tính tiền cần nhập lại.</div>'):'')
           +'</div>'; }).join('')
       :'<p class="muted">Chưa có khách nào OUT qua app.</p>');
   }).catch(function(){ $('main').innerHTML+='<div class="warn">Không kết nối được máy chủ.</div>'; });
 }
 function undoOut(gi){
   var gr=OUTG[gi]; if(!gr) return; var con=gr.rows.filter(function(x){ return !x[23]; });
+  if(STAFF){
+    var ly=prompt('Đề xuất THU HỒI '+con.length+' khách về căn '+gr.ma+' (out nhầm)?\n\n'+con.map(function(x){ return '• '+x[3]; }).join('\n')+'\n\nGhi chú cho Admin (lý do):','Out nhầm'); if(ly===null) return;
+    api('khpropose',{type:'thuhoi', rows:con.map(function(x){ return x[x.length-1]; }), ma:gr.ma, guests:con.map(function(x){ return x[3]; }), note:ly},true).then(function(d){
+      if(!d||!d.ok) return toast(errMsg(d),5000); toast('📨 Đã gửi đề xuất thu hồi — chờ Admin duyệt',4000);
+    }).catch(function(){ toast('Không kết nối được máy chủ — chưa gửi',5000); });
+    return;
+  }
   if(!confirm('Thu hồi '+con.length+' khách về căn '+gr.ma+'?\n\n'+con.map(function(x){ return '• '+x[3]; }).join('\n')+'\n\nKhách được ghi lại vào file Quản lý khách hàng (dòng trống của căn, thiếu thì chèn thêm dòng). Catalog trả về tình trạng trước khi check-out.')) return;
   busy(true,'Đang thu hồi và ghi vào file…');
   api('khoutundo',{pw:pw(),rows:con.map(function(x){ return x[x.length-1]; })},true).then(function(d){

@@ -26,9 +26,10 @@ function kpAll_() {
   return out.sort((a, b) => b.t - a.t);
 }
 function kpSave_(o) { const c = Object.assign({}, o); delete c.id; PropertiesService.getScriptProperties().setProperty(o.id, JSON.stringify(c)); }
-function kpLabel_(o) { return o.type === 'unitout' ? 'Đề xuất CHECK-OUT cả phòng' : o.type === 'out' ? 'Đề xuất check-out khách lẻ' : o.type === 'export' ? 'Yêu cầu xuất Excel' : o.type === 'add' ? 'Đề xuất bổ sung khách check-in' : 'Đề xuất sửa khách'; }
+function kpLabel_(o) { return o.type === 'thuhoi' ? 'Đề xuất THU HỒI khách đã out' : o.type === 'unitout' ? 'Đề xuất CHECK-OUT cả phòng' : o.type === 'out' ? 'Đề xuất check-out khách lẻ' : o.type === 'export' ? 'Yêu cầu xuất Excel' : o.type === 'add' ? 'Đề xuất bổ sung khách check-in' : 'Đề xuất sửa khách'; }
 function kpDetail_(o) {
   if (o.type === 'export') return 'Xuất file QUAN LY KHACH HANG';
+  if (o.type === 'thuhoi') return (o.ma || '') + ' · ' + (o.guests || []).map(g => g.ten).join(', ') + (o.note ? ' · ghi chú: ' + o.note : '');
   if (o.type === 'unitout') return (o.ma || '') + ' · ' + (o.guests || []).map(g => g.ten).join(', ') + (o.note ? ' · ghi chú: ' + o.note : '');
   if (o.type === 'add') return (o.add.ma || '') + ' · ' + (o.add.guests || []).map(g => g.ten).join(', ') + (o.add.file ? ' · HĐ ' + o.add.file : '') + (o.kq ? ' · thanh toán: ' + o.kq : '');
   const g = o.expect || {};
@@ -49,10 +50,14 @@ function staffRoute_(a, p) {
     if (khPending_().length) withLock_(() => khApply_());
     return Object.assign(khList_(), { staff: true, who: who, pend: kpPendingByRow_() });
   }
+  if (a === 'khoutlist') return khOutList_();          // nhân viên xem khách đã trả phòng (để đề xuất thu hồi)
   if (a === 'khpropose') {
-    const type = ['save', 'out', 'export', 'unitout'].indexOf(p.type) >= 0 ? p.type : 'save';
+    const type = ['save', 'out', 'export', 'unitout', 'thuhoi'].indexOf(p.type) >= 0 ? p.type : 'save';
     const o = { t: Date.now(), status: 'cho', who: { ma: who.ma, ten: who.ten }, type: type };
-    if (type === 'unitout') {
+    if (type === 'thuhoi') {
+      o.rows = [].concat(p.rows || []).map(Number).filter(n => n >= 2).slice(0, 20); if (!o.rows.length) return { ok: false, err: 'nothing' };
+      o.ma = String(p.ma || '').toUpperCase().trim(); o.guests = [].concat(p.guests || []).map(t => ({ ten: String(t).slice(0, 80) })).slice(0, 12); o.note = String(p.note || '').slice(0, 300);
+    } else if (type === 'unitout') {
       o.ma = String(p.ma || '').toUpperCase().trim(); if (!o.ma) return { ok: false, err: 'nothing' };
       o.guests = (p.guests || []).map(khSnap_).slice(0, 12); o.note = String(p.note || '').slice(0, 300); o.row = +p.row || 0;
     } else if (type !== 'export') {
@@ -106,6 +111,14 @@ function kpDecide_(p) {
   }
   if (o.type === 'export') {
     o.status = 'duyet'; kpSave_(o);
+  } else if (o.type === 'thuhoi') {
+    const r = khOutUndo_({ rows: o.rows });
+    o.decidedAt = Date.now();
+    if (r && r.ok) { o.status = 'duyet'; o.err = r.catalog && r.catalog.length ? 'Catalog: ' + r.catalog.join(', ') : ''; }
+    else { o.status = 'loi'; o.err = (r && (r.msg || r.err)) || 'Không thu hồi được'; }
+    kpSave_(o);
+    try { nkAppend_('ADMIN', 'Admin', 'Duyệt: ' + kpLabel_(o), (o.who ? o.who.ten + ' · ' : '') + kpDetail_(o) + (o.status === 'loi' ? ' · LỖI: ' + o.err : ''), 'khach.html', ''); } catch (e) {}
+    return { ok: true, status: o.status, err: o.err };
   } else if (p.queueOnly) {
     // DUYỆT NHANH: chỉ xếp hàng (≈1 giây) — app tự ghi file ở nền (khapply), duyệt nhiều lệnh liền thì ghi chung 1 lần
     const q = o.type === 'add' ? khQueue_(Object.assign({}, o.add, { by: 'NV ' + (o.who ? o.who.ten : '') }))

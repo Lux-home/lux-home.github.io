@@ -35,6 +35,15 @@
   .chips{display:flex;flex-direction:column;gap:6px}
   .chips span{display:flex;align-items:center;gap:8px;font-size:.86rem;font-weight:600;color:var(--c2);background:var(--tint);border-radius:10px;padding:8px 12px}
   .ft{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.8rem;color:var(--muted);border-top:1px dashed var(--line);padding-top:10px}
+  @media (max-width:640px){
+    .grid{gap:10px}
+    .item{padding:12px 12px 12px 16px;gap:8px;border-radius:16px}
+    .ic{width:44px;height:44px;font-size:1.4rem;border-radius:12px}
+    .hd{gap:10px} .pill{font-size:.6rem;padding:2px 8px;margin-bottom:2px} .nm{font-size:1rem} .en{display:none}
+    .chips{flex-direction:row;flex-wrap:wrap;gap:5px}
+    .chips span{font-size:.74rem;padding:4px 9px;border-radius:999px}
+    .ft{padding-top:8px;font-size:.72rem} .ft b.go{padding:6px 12px;font-size:.8rem}
+  }
   .ft b.go{font-size:.85rem;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--c1),var(--c2));border-radius:999px;padding:7px 14px;white-space:nowrap}
   @media (prefers-color-scheme:dark){ .item{--tint:rgba(34,197,94,.14)} .item.out{--tint:rgba(248,113,113,.14)} .item.sua{--tint:rgba(245,158,11,.14)} }
 </style>
@@ -55,7 +64,7 @@
   <a class="item out" id="lnkKhach" href="khach.html?m=out">
     <div class="hd"><div class="ic">🏁</div>
       <div><span class="pill">CHECK-OUT</span><div class="nm">Check-out khách</div><div class="en">Check-out</div></div></div>
-    <div class="chips"><span>🚪 Check-out khách lẻ</span><span>🏁 Check-out cả phòng</span><span>🏷️ Out cả phòng → catalog tự "Đang có sẵn"</span><span>↩️ Thu hồi khi out nhầm</span></div>
+    <div class="chips"><span>🚪 Check-out khách lẻ</span><span>🏁 Check-out cả phòng</span></div>
     <div class="ft"><span>Nhân viên đề xuất · Admin duyệt <b id="propBadge" style="display:none;background:#b91c1c;color:#fff;border-radius:999px;padding:1px 8px;margin-left:4px"></b></span><b class="go">Mở check-out ›</b></div>
   </a>
   <a class="item sua" id="lnkSua" href="khach.html?m=sua">
