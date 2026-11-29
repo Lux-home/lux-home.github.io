@@ -148,7 +148,7 @@ function showLogin(msg){
 var TOK=(function(){ try{ var u=new URLSearchParams(location.search).get('tok'); if(u){ localStorage.setItem('nv_tok',u); return u; } if(!localStorage.getItem('luxAdminPw') && !localStorage.getItem('ck_pw')) return localStorage.getItem('nv_tok')||''; }catch(e){} return ''; })(), STAFF=!!TOK, PEND={}, WHO=null, PROPN=0;
 function devAuth(){ var dev='',ua=navigator.userAgent||''; try{dev=localStorage.getItem('nv_devid')||'';}catch(e){}
   return {tok:TOK, dev:dev, devname:(/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android':(navigator.platform||'Máy'))}; }
-// mọi lệnh gửi máy chủ đi qua đây: chủ = mật khẩu Admin, nhân viên = token app phụ
+// mọi lệnh gửi máy chủ đi qua đây: Admin = mật khẩu Admin, nhân viên = token app phụ
 function api(a,params,post,ka){ return luxApi(a, Object.assign({}, params||{}, STAFF?devAuth():{pw:pw()}), post, ka); }
 if(STAFF){ var _bk=document.querySelector('.top a.back'); if(_bk){ _bk.href='checkinout.html?tok='+encodeURIComponent(TOK); } }
 
@@ -187,12 +187,12 @@ function render(){
   $('main').innerHTML='<div class="bar"><input id="q" placeholder="🔎 Tìm phòng, tên, hộ chiếu, CCCD, SĐT…" value="'+esc(FQ)+'">'
     +'<select id="ft"><option value="">Mọi tòa</option>'+tl.map(function(t){return '<option'+(t===FT?' selected':'')+'>'+esc(t)+'</option>';}).join('')+'</select>'
     +'<select id="ff"><option value="">Tất cả</option><option value="warn"'+(FF==='warn'?' selected':'')+'>⚠️ Sắp/quá hạn</option><option value="empty"'+(FF==='empty'?' selected':'')+'>Dòng trống</option><option value="nn"'+(FF==='nn'?' selected':'')+'>Khách NN</option><option value="vn"'+(FF==='vn'?' selected':'')+'>Khách VN</option></select></div>'
-    +(STAFF?'<div class="warn" style="background:#e8f4fb;color:#0e5f84">👤 '+esc(WHO?WHO.ten:'Nhân viên')+' — mọi chỉnh sửa, OUT và xuất file được gửi thành <b>đề xuất</b>, chủ duyệt mới có hiệu lực.</div>':'')
+    +(STAFF?'<div class="warn" style="background:#e8f4fb;color:#0e5f84">👤 '+esc(WHO?WHO.ten:'Nhân viên')+' — mọi chỉnh sửa, OUT và xuất file được gửi thành <b>đề xuất</b>, Admin duyệt mới có hiệu lực.</div>':'')
     +'<div class="bar"><button class="btn gh sm" onclick="load()">🔄 Tải lại</button>'
     +(STAFF?'<button class="btn gh sm" onclick="exportX()">📨 Yêu cầu xuất Excel</button><button class="btn sm" onclick="VIEW=\'mine\';render()">📨 Đề xuất của tôi</button>'
            :'<button class="btn sm" id="propBtn" onclick="VIEW=\'props\';render()" style="background:#b91c1c">🔔 Đề xuất chờ duyệt'+(PROPN?' ('+PROPN+')':'')+'</button><button class="btn gh sm" onclick="exportX()">⬇️ Xuất Excel</button><button class="btn gh sm" onclick="VIEW=\'out\';render()">📋 Khách đã trả phòng</button>')
     +'</div>'
-    +'<div class="sum" id="sum"></div><div id="list"></div><p class="hint">Dữ liệu đọc lúc '+esc(AT)+'. '+(STAFF?'Đề xuất của bạn được chủ xem và duyệt.':'Bấm Lưu là xong ngay; máy chủ tự ghi vào file QUAN LY KHACH HANG.xlsm ở chế độ nền (có bản sao lưu) — xem nút trạng thái góc trên. <b>Đừng mở file trong Excel và sửa cùng lúc.</b>')+'</p>';
+    +'<div class="sum" id="sum"></div><div id="list"></div><p class="hint">Dữ liệu đọc lúc '+esc(AT)+'. '+(STAFF?'Đề xuất của bạn được Admin xem và duyệt.':'Bấm Lưu là xong ngay; máy chủ tự ghi vào file QUAN LY KHACH HANG.xlsm ở chế độ nền (có bản sao lưu) — xem nút trạng thái góc trên. <b>Đừng mở file trong Excel và sửa cùng lúc.</b>')+'</p>';
   $('q').oninput=function(){FQ=this.value;list();}; $('ft').onchange=function(){FT=this.value;list();}; $('ff').onchange=function(){FF=this.value;list();};
   list();
 }
@@ -306,7 +306,7 @@ function saveG(){
     var before={}; Object.keys(ch).forEach(function(k){ before[k]=INIT[k]||''; });
     api('khpropose',{type:'save',row:r.row,expect:{ma:r.ma,ten:r.ten},fields:ch,before:before},true).then(function(d){
       if(!d||!d.ok){ b.disabled=false; markChanges(); return toast(errMsg(d),5000); }
-      PEND[r.row]=(PEND[r.row]||0)+1; toast('📨 Đã gửi đề xuất — chờ chủ duyệt',3500); closeSheet(true); list();
+      PEND[r.row]=(PEND[r.row]||0)+1; toast('📨 Đã gửi đề xuất — chờ Admin duyệt',3500); closeSheet(true); list();
     }).catch(function(){ b.disabled=false; markChanges(); toast('Không kết nối được máy chủ — chưa gửi',5000); });
     return;
   }
@@ -378,7 +378,7 @@ function doUnitOut(){
   if(STAFF){
     api('khpropose',{type:'unitout',ma:ma,row:first?first.row:0,guests:snap,note:note},true).then(function(d){
       if(!d||!d.ok) return toast(errMsg(d),5000);
-      if(first) PEND[first.row]=(PEND[first.row]||0)+1; closeSheet(true); list(); toast('📨 Đã gửi đề xuất check-out căn '+ma+' — chờ chủ duyệt',4000);
+      if(first) PEND[first.row]=(PEND[first.row]||0)+1; closeSheet(true); list(); toast('📨 Đã gửi đề xuất check-out căn '+ma+' — chờ Admin duyệt',4000);
     }).catch(function(){ toast('Không kết nối được máy chủ — chưa gửi',5000); });
     return;
   }
@@ -399,7 +399,7 @@ function doOut(){
   if(STAFF){
     api('khpropose',{type:'out',row:r.row,expect:{ma:r.ma,ten:r.ten},guest:snap,note:note,openUnit:op},true).then(function(d){
       if(!d||!d.ok) return toast(errMsg(d),5000);
-      PEND[r.row]=(PEND[r.row]||0)+1; closeSheet(true); list(); toast('📨 Đã gửi đề xuất xoá khách '+snap.ten+' — chờ chủ duyệt',4000);
+      PEND[r.row]=(PEND[r.row]||0)+1; closeSheet(true); list(); toast('📨 Đã gửi đề xuất xoá khách '+snap.ten+' — chờ Admin duyệt',4000);
     }).catch(function(){ toast('Không kết nối được máy chủ — chưa gửi',5000); });
     return;
   }
@@ -417,7 +417,7 @@ function doOut(){
 /* ---------- XUẤT EXCEL & DS ĐÃ OUT ---------- */
 function exportX(){
   if(STAFF){
-    if(!confirm('Gửi yêu cầu xuất file Excel cho chủ duyệt?')) return;
+    if(!confirm('Gửi yêu cầu xuất file Excel cho Admin duyệt?')) return;
     api('khpropose',{type:'export'},true).then(function(d){ if(!d||!d.ok) return toast(errMsg(d)); toast('📨 Đã gửi yêu cầu xuất file — khi được duyệt, tải ở mục "Đề xuất của tôi"',5000); })
       .catch(function(){ toast('Không kết nối được máy chủ'); });
     return;
@@ -525,7 +525,7 @@ function renderOut(){
     OUTG=[]; var idx={};
     R.forEach(function(x){ var k=x[21]?('G'+x[21]):('T'+x[0]+'|'+x[2]); if(!(k in idx)){ idx[k]=OUTG.length; OUTG.push({ ma:x[2], at:x[0], by:x[1], note:x[20], rows:[] }); } OUTG[idx[k]].rows.push(x); });
     $('main').innerHTML='<div class="bar"><button class="btn gh sm" onclick="VIEW=\'list\';render()">← Danh sách khách</button></div>'
-      +'<p class="hint">Khách đã OUT / check-out qua app (mới nhất trước). Check-out nhầm → bấm <b>↩️ Thu hồi</b> để đưa khách lại vào đúng căn trong file Quản lý khách hàng'+(STAFF?' (chỉ chủ thu hồi được)':'')+'.</p>'
+      +'<p class="hint">Khách đã OUT / check-out qua app (mới nhất trước). Check-out nhầm → bấm <b>↩️ Thu hồi</b> để đưa khách lại vào đúng căn trong file Quản lý khách hàng'+(STAFF?' (chỉ Admin thu hồi được)':'')+'.</p>'
       +(OUTG.length?OUTG.map(function(gr,gi){
         var con=gr.rows.filter(function(x){ return !x[23]; }), full=gr.rows.every(function(x){ return x[22]; });
         return '<div class="olist"><b>🚪 '+esc(gr.ma)+'</b> <span class="muted">— OUT '+esc(gr.at)+(gr.by?' · '+esc(gr.by):'')+' · '+gr.rows.length+' khách</span>'

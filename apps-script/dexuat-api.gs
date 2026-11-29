@@ -1,7 +1,7 @@
 /**
  * LUXHOME — ĐỀ XUẤT CỦA NHÂN VIÊN (cùng dự án với canho-api.gs / khach-api.gs / nhatky-api.gs)
  * Nhân viên (app phụ, có quyền Check in - Check out) được xem danh sách khách, nhưng mọi
- * SỬA / OUT / XUẤT FILE chỉ là ĐỀ XUẤT. Chủ (Admin) duyệt thì mới ghi vào file / mới được tải file.
+ * SỬA / OUT / XUẤT FILE chỉ là ĐỀ XUẤT. Admin duyệt thì mới ghi vào file / mới được tải file.
  * Mọi đề xuất + quyết định đều ghi vào Nhật ký nhân viên.
  */
 const KP_PREFIX = 'khp_';
@@ -89,7 +89,7 @@ function staffRoute_(a, p) {
   return { ok: false, err: 'noperm' };
 }
 
-/* ---------- chủ (Admin) ---------- */
+/* ---------- Admin ---------- */
 function kpList_() {
   const all = kpAll_();
   return { ok: true, pending: all.filter(o => o.status === 'cho'), recent: all.filter(o => o.status !== 'cho').slice(0, 30) };
@@ -101,7 +101,7 @@ function kpDecide_(p) {
   o.decidedAt = Date.now();
   if (!p.approve) {
     o.status = 'tuchoi'; o.reason = String(p.reason || '').slice(0, 300); kpSave_(o);
-    try { nkAppend_('CHỦ', 'Chủ', 'Từ chối: ' + kpLabel_(o), (o.who ? o.who.ten + ' · ' : '') + kpDetail_(o) + (o.reason ? ' · lý do: ' + o.reason : ''), 'khach.html', ''); } catch (e) {}
+    try { nkAppend_('ADMIN', 'Admin', 'Từ chối: ' + kpLabel_(o), (o.who ? o.who.ten + ' · ' : '') + kpDetail_(o) + (o.reason ? ' · lý do: ' + o.reason : ''), 'khach.html', ''); } catch (e) {}
     return { ok: true, status: o.status };
   }
   if (o.type === 'export') {
@@ -115,7 +115,7 @@ function kpDecide_(p) {
       : { type: 'save', row: o.row, expect: o.expect, fields: o.fields });
     if (!q.ok) return { ok: false, err: 'queue', msg: 'Không đưa được vào hàng chờ' };
     o.status = 'duyet'; o.qt = q.t; o.err = ''; kpSave_(o);
-    try { nkAppend_('CHỦ', 'Chủ', 'Duyệt: ' + kpLabel_(o), (o.who ? o.who.ten + ' · ' : '') + kpDetail_(o), 'khach.html', ''); } catch (e) {}
+    try { nkAppend_('ADMIN', 'Admin', 'Duyệt: ' + kpLabel_(o), (o.who ? o.who.ten + ' · ' : '') + kpDetail_(o), 'khach.html', ''); } catch (e) {}
     return { ok: true, status: o.status, queued: true };
   } else {
     // đưa vào hàng chờ ghi file và ghi ngay
@@ -132,10 +132,10 @@ function kpDecide_(p) {
     if (e) { o.status = 'loi'; o.err = e.msg; kpSave_(o); }
     else if (!r || !r.ok) { o.err = 'Đã duyệt — đang chờ ghi vào file (sẽ tự ghi ở lần kế tiếp)'; kpSave_(o); }
   }
-  try { nkAppend_('CHỦ', 'Chủ', 'Duyệt: ' + kpLabel_(o), (o.who ? o.who.ten + ' · ' : '') + kpDetail_(o) + (o.status === 'loi' ? ' · LỖI: ' + o.err : ''), 'khach.html', ''); } catch (e) {}
+  try { nkAppend_('ADMIN', 'Admin', 'Duyệt: ' + kpLabel_(o), (o.who ? o.who.ten + ' · ' : '') + kpDetail_(o) + (o.status === 'loi' ? ' · LỖI: ' + o.err : ''), 'khach.html', ''); } catch (e) {}
   return { ok: true, status: o.status, err: o.err || '' };
 }
-/** Chủ duyệt / từ chối CẢ LÔ đề xuất bổ sung khách (nhân viên nạp từ file DS Check-in) — ghi file 1 lần */
+/** Admin duyệt / từ chối CẢ LÔ đề xuất bổ sung khách (nhân viên nạp từ file DS Check-in) — ghi file 1 lần */
 function kpDecideLo_(p) {
   const lo = String(p.lo || ''); if (!lo) return { ok: false, err: 'nothing' };
   const ds = kpAll_().filter(o => o.status === 'cho' && o.type === 'add' && o.lo === lo && (!p.ids || p.ids.indexOf(o.id) >= 0));
@@ -144,7 +144,7 @@ function kpDecideLo_(p) {
   if (!p.approve) {
     const reason = String(p.reason || '').slice(0, 300);
     ds.forEach(o => { o.status = 'tuchoi'; o.reason = reason; o.decidedAt = now; kpSave_(o); });
-    try { nkAppend_('CHỦ', 'Chủ', 'Từ chối lô DS Check-in', nv + ' · ' + src + ' · ' + ds.length + ' căn' + (reason ? ' · lý do: ' + reason : ''), 'khach.html', ''); } catch (e) {}
+    try { nkAppend_('ADMIN', 'Admin', 'Từ chối lô DS Check-in', nv + ' · ' + src + ' · ' + ds.length + ' căn' + (reason ? ' · lý do: ' + reason : ''), 'khach.html', ''); } catch (e) {}
     return { ok: true, n: ds.length };
   }
   const theoT = {};
@@ -161,10 +161,10 @@ function kpDecideLo_(p) {
   ((r && r.added) || []).forEach(a => { const o = theoT[a.t]; if (o) { o.rows = a.rows; kpSave_(o); } });
   ds.forEach(o => { if (o.status === 'duyet') ok++; else loi++; });
   if (!r || !r.ok) ds.forEach(o => { if (o.status === 'duyet') { o.err = 'Đã duyệt — đang chờ ghi vào file (sẽ tự ghi ở lần kế tiếp)'; kpSave_(o); } });
-  try { nkAppend_('CHỦ', 'Chủ', 'Duyệt lô DS Check-in', nv + ' · ' + src + ' · ghi ' + ok + '/' + ds.length + ' căn' + (loi ? ' · ' + loi + ' lỗi' : ''), 'khach.html', ''); } catch (e) {}
+  try { nkAppend_('ADMIN', 'Admin', 'Duyệt lô DS Check-in', nv + ' · ' + src + ' · ghi ' + ok + '/' + ds.length + ' căn' + (loi ? ' · ' + loi + ' lỗi' : ''), 'khach.html', ''); } catch (e) {}
   return { ok: true, n: ds.length, ghi: ok, loi: loi, errs: ds.filter(o => o.status === 'loi').map(o => (o.add.ma || '') + ': ' + o.err), pending: !r || !r.ok };
 }
-/** Chủ: tóm tắt mọi việc đang chờ (chuông thông báo trên app) */
+/** Admin: tóm tắt mọi việc đang chờ (chuông thông báo trên app) */
 function tbSum_(p) {
   const de = kpAll_().filter(o => o.status === 'cho').map(o => ({ t: o.t, who: o.who ? o.who.ten : '', lb: kpLabel_(o), dt: String(kpDetail_(o) || '').slice(0, 160), lo: o.lo || '', src: o.src || '' }));
   let hd = { cho: 0, ghi: 0, rows: [] };
@@ -177,7 +177,7 @@ function tbSum_(p) {
   } catch (e) {}
   return { ok: true, de: de, hd: hd, at: Date.now() };
 }
-/** Chủ: HUỶ LỆNH đã duyệt — trả file Quản lý khách hàng về như trước khi duyệt */
+/** Admin: HUỶ LỆNH đã duyệt — trả file Quản lý khách hàng về như trước khi duyệt */
 function kpUndo_(p) {
   const o = kpAll_().find(x => x.id === p.id);
   if (!o) return { ok: false, err: 'notfound' };
@@ -204,7 +204,7 @@ function kpUndo_(p) {
   if ((!r || !r.ok) && !daThuHoi) return { ok: false, err: 'undo', msg: (r && (r.msg || r.err)) || 'Không huỷ được' };
   if (daThuHoi) r = { ok: true, catalog: [], note: 'đã thu hồi trước đó' };
   o.status = 'huy'; o.huyAt = Date.now(); kpSave_(o);
-  try { nkAppend_('CHỦ', 'Chủ', 'Huỷ lệnh đã duyệt: ' + kpLabel_(o), (o.who ? o.who.ten + ' · ' : '') + kpDetail_(o), 'khach.html', ''); } catch (e) {}
+  try { nkAppend_('ADMIN', 'Admin', 'Huỷ lệnh đã duyệt: ' + kpLabel_(o), (o.who ? o.who.ten + ' · ' : '') + kpDetail_(o), 'khach.html', ''); } catch (e) {}
   return { ok: true, catalog: r.catalog || [], note: r.note || '' };
 }
 /** khApply_ gọi: lệnh ghi lỗi → đề xuất tương ứng chuyển trạng thái "Lỗi ghi file" */

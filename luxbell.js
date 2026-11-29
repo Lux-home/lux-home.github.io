@@ -1,4 +1,4 @@
-/* LUXHOME · CHUÔNG THÔNG BÁO việc chờ duyệt (góc trên bên phải) — chỉ hiện trên máy của CHỦ
+/* LUXHOME · CHUÔNG THÔNG BÁO việc chờ duyệt (góc trên bên phải) — chỉ hiện trên máy của ADMIN
    Nguồn: đề xuất của nhân viên (máy chủ Quản lý căn hộ), đợt check-in chờ duyệt (máy chủ Check-in),
    máy nhân viên chờ duyệt (máy chủ Lưu trú). */
 (function () {
@@ -87,15 +87,15 @@
     var SEEN = {}; try { SEEN = JSON.parse(ls('lx_seen') || '{}'); } catch (e) {}
     var NV = { items: [], at: 0, moi: {} };
     var LAB = { save: '✏️ Sửa thông tin khách', out: '🗑 Xoá khách khỏi căn', unitout: '🏁 Check-out cả căn', add: '🛎️ Bổ sung khách', export: '⬇️ Xuất Excel' };
-    var STL = { duyet: ['✅ Đã duyệt', '#15803d'], tuchoi: ['✕ Từ chối', '#b91c1c'], loi: ['⚠️ Lỗi ghi file', '#b45309'], huy: ['↩️ Chủ đã huỷ lệnh', '#b45309'],
-      'ĐÃ DUYỆT': ['✅ Đã duyệt', '#15803d'], 'ĐÃ CẬP NHẬT FILE': ['✅ Đã duyệt · đã ghi file', '#15803d'], 'TRẢ LẠI': ['↩️ Chủ trả lại', '#b91c1c'], 'ĐÃ NHẬP EXCEL': ['✅ Đã nhập Excel', '#15803d'] };
+    var STL = { duyet: ['✅ Đã duyệt', '#15803d'], tuchoi: ['✕ Từ chối', '#b91c1c'], loi: ['⚠️ Lỗi ghi file', '#b45309'], huy: ['↩️ Admin đã huỷ lệnh', '#b45309'],
+      'ĐÃ DUYỆT': ['✅ Đã duyệt', '#15803d'], 'ĐÃ CẬP NHẬT FILE': ['✅ Đã duyệt · đã ghi file', '#15803d'], 'TRẢ LẠI': ['↩️ Admin trả lại', '#b91c1c'], 'ĐÃ NHẬP EXCEL': ['✅ Đã nhập Excel', '#15803d'] };
     var chuaXem = function () { return NV.items.filter(function (x) { return !SEEN[x.k]; }).length; };
     tong = chuaXem;
     ve = function () {
       var n = chuaXem(), c = bell.querySelector('.c');
       c.textContent = n > 99 ? '99+' : n; c.style.display = n ? 'block' : 'none';
       var h = '<h4>🔔 Yêu cầu của tôi đã được xử lý<button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></h4>';
-      if (!NV.items.length) h += '<div class="lxE">' + (NV.at ? 'Chưa có yêu cầu nào được chủ xử lý' : '⏳ Đang tải…') + '</div>';
+      if (!NV.items.length) h += '<div class="lxE">' + (NV.at ? 'Chưa có yêu cầu nào được Admin xử lý' : '⏳ Đang tải…') + '</div>';
       NV.items.slice(0, 25).forEach(function (x) {
         var st = STL[x.st] || [x.st, '#5f727a'];
         h += '<a class="lxS" href="' + x.href + '"><div class="t"><i style="background:' + st[1] + '22">' + x.ic + '</i><span>' + esc(x.lb) + '</span>'

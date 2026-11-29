@@ -14,9 +14,9 @@ function hdRoot_() {
   P.setProperty('hd_root', f.getId());
   return f;
 }
-/** Ai đang gọi: chủ (mật khẩu Admin hoặc mật khẩu duyệt check-in) / nhân viên (token app phụ). */
+/** Ai đang gọi: Admin (mật khẩu Admin hoặc mật khẩu duyệt check-in) / nhân viên (token app phụ). */
 function hdAuth_(p, need) {
-  if (roleOf_(p.pw) === 'admin') return { ok: true, owner: true, ma: 'CHỦ', ten: 'Chủ' };
+  if (roleOf_(p.pw) === 'admin') return { ok: true, owner: true, ma: 'ADMIN', ten: 'Admin' };
   if (p.ckpw) {
     const cache = CacheService.getScriptCache(), key = 'ck_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(p.ckpw)));
     let ok = cache.get(key);
@@ -28,7 +28,7 @@ function hdAuth_(p, need) {
       } catch (e) { ok = '0'; }
       cache.put(key, ok, ok === '1' ? 1800 : 60);
     }
-    if (ok === '1') return { ok: true, owner: true, ma: 'CHỦ', ten: 'Chủ' };
+    if (ok === '1') return { ok: true, owner: true, ma: 'ADMIN', ten: 'Admin' };
   }
   if (p.tok) {
     const w = nvWho_(p.tok, p.dev, p.devname);
@@ -49,7 +49,7 @@ function hdSession_(p) {
   const f = hdChild_(hdChild_(hdChild_(hdRoot_(), toa), lv2), lv3);
   const ex = f.getFilesByName(name);
   let tt = '', dup = null;
-  try { const rr = tdRecord_(name, String(p.room || (phong + '-' + toa)).toUpperCase(), toa, lv2, p.start || '', who.owner ? 'Chủ' : who.ten); tt = rr.st; dup = rr.dup; } catch (e) {}
+  try { const rr = tdRecord_(name, String(p.room || (phong + '-' + toa)).toUpperCase(), toa, lv2, p.start || '', who.owner ? 'Admin' : who.ten); tt = rr.st; dup = rr.dup; } catch (e) {}
   while (ex.hasNext()) { const x = ex.next(); if (!x.isTrashed() && (!p.size || x.getSize() === +p.size)) return { ok: true, exists: true, id: x.getId(), path: toa + ' / ' + lv2 + ' / ' + lv3, tt: tt, dup: dup }; }
   const res = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true', {
     method: 'post', contentType: 'application/json; charset=UTF-8', muteHttpExceptions: true,
@@ -108,7 +108,7 @@ function hdGet_(p) {
 
 /* ======================= THEO DÕI THANH TOÁN ĐỢT 1 CỦA HỢP ĐỒNG =======================
  * Mỗi hợp đồng nạp ở "Hợp đồng checkin PDF" được ghi vào bảng "LUXHOME - THEO DÕI THANH TOÁN ĐỢT 1"
- * với trạng thái "Chưa kiểm tra". Khi chủ chạy mục 3 "Kiểm tra thanh toán đợt 1 khi checkin",
+ * với trạng thái "Chưa kiểm tra". Khi Admin chạy mục 3 "Kiểm tra thanh toán đợt 1 khi checkin",
  * kết quả từng phòng được ghi lại: Đạt / Chưa đúng (kèm lý do) / Tạm đạt theo bill (chưa có sao kê).
  */
 const TD_NAME = 'LUXHOME - THEO DÕI THANH TOÁN ĐỢT 1';
@@ -148,7 +148,7 @@ function tdList_(p) {
     file: r[0], room: r[1], toa: r[2], thang: r[3], start: r[4], at: r[5], by: r[6], st: r[7] || 'Chưa kiểm tra', detail: r[8], checked: r[9], qlkh: r[10] || '' })) : [];
   return { ok: true, rows: rows.reverse(), url: SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('td_sheet')).getUrl() };
 }
-/** Chủ gửi kết quả kiểm tra: results = [{room, ngay, ok, detail, sk}] */
+/** Admin gửi kết quả kiểm tra: results = [{room, ngay, ok, detail, sk}] */
 function tdSave_(p) {
   const who = hdAuth_(p, ['checkin', 'checkinout', 'hopdong']);     // nhân viên cũng chạy được bước 3 (đối chiếu sao kê)
   if (!who) return { ok: false, err: 'noperm' };
@@ -255,7 +255,7 @@ function tdSendReport_(force) {
 }
 
 
-/* ===== Hợp đồng nhân viên nạp hằng ngày: lưu dữ liệu đã đọc (khách, tiền, bill) để chủ kiểm tra sau khi có sao kê ===== */
+/* ===== Hợp đồng nhân viên nạp hằng ngày: lưu dữ liệu đã đọc (khách, tiền, bill) để Admin kiểm tra sau khi có sao kê ===== */
 function tdSaveData_(p) {
   const who = hdAuth_(p, ['checkin', 'checkinout', 'hopdong']);
   if (!who) return { ok: false, err: 'noperm' };
@@ -270,7 +270,7 @@ function tdSaveData_(p) {
   }
   const room = String(p.room || '').toUpperCase(), toa = (room.split('-')[1] || '');
   const now = new Date(Date.now()), thang = 'Tháng ' + (+Utilities.formatDate(now, 'Asia/Ho_Chi_Minh', 'M')) + '-' + Utilities.formatDate(now, 'Asia/Ho_Chi_Minh', 'yyyy');
-  sh.appendRow(["'" + file, "'" + room, "'" + toa, "'" + thang, "'" + (p.start || ''), tdNow_(), who.owner ? 'Chủ' : who.ten, 'Chưa kiểm tra', '', '', '', data]);
+  sh.appendRow(["'" + file, "'" + room, "'" + toa, "'" + thang, "'" + (p.start || ''), tdNow_(), who.owner ? 'Admin' : who.ten, 'Chưa kiểm tra', '', '', '', data]);
   return { ok: true, added: true };
 }
 /* ---- ĐỢT KIỂM TRA (bước 3): mỗi lần bấm Kiểm tra lưu 1 dòng → xuất Excel lại được theo từng đợt ---- */
@@ -284,7 +284,7 @@ function tdDotSave_(p) {
   const kq = [].concat(p.kq || []); if (!kq.length) return { ok: false, err: 'need' };
   const id = 'D' + Date.now(), dat = kq.filter(x => x.ok).length, js = JSON.stringify(kq);
   if (js.length > 48000) return { ok: false, err: 'big', msg: 'Đợt kiểm tra quá lớn để lưu' };
-  tdDotSheet_().appendRow([id, tdNow_(), who.owner ? 'Chủ' : who.ten, "'" + String(p.sk || '').slice(0, 300), kq.length, dat, kq.length - dat, js]);
+  tdDotSheet_().appendRow([id, tdNow_(), who.owner ? 'Admin' : who.ten, "'" + String(p.sk || '').slice(0, 300), kq.length, dat, kq.length - dat, js]);
   return { ok: true, id: id };
 }
 function tdDotList_(p) {
@@ -304,15 +304,15 @@ function tdDotGet_(p) {
   if (m > 1) ts.getRange(2, 1, m - 1, TD_HDR.length).getDisplayValues().forEach(x => { if (files[x[0]] && x[11]) data[x[0]] = x[11]; });
   return { ok: true, dot: { id: r[0], at: r[1], by: r[2], sk: r[3] }, kq: kq, data: data };
 }
-/** Xoá hợp đồng khỏi danh sách chờ (nhân viên / chủ): đánh dấu "Đã xoá" + bỏ dữ liệu — file PDF gốc trong kho vẫn giữ */
+/** Xoá hợp đồng khỏi danh sách chờ (nhân viên / Admin): đánh dấu "Đã xoá" + bỏ dữ liệu — file PDF gốc trong kho vẫn giữ */
 function tdDel_(p) {
   const who = hdAuth_(p, ['checkin', 'checkinout', 'hopdong']);
   if (!who) return { ok: false, err: 'noperm' };
   const files = [].concat(p.files || []).map(String).filter(Boolean); if (!files.length) return { ok: false, err: 'need' };
   const sh = tdSheet_(), n = sh.getLastRow(); if (n < 2) return { ok: true, n: 0 };
   const v = sh.getRange(2, 1, n - 1, 1).getDisplayValues(); let k = 0;
-  v.forEach((r, i) => { if (files.indexOf(r[0]) >= 0) { sh.getRange(i + 2, 8).setValue('Đã xoá'); sh.getRange(i + 2, 9).setValue('Xoá bởi ' + (who.owner ? 'Chủ' : who.ten) + ' lúc ' + tdNow_()); sh.getRange(i + 2, 12).setValue(''); k++; } });
-  try { nkAppend_(who.ma || 'CHỦ', who.ten || 'Chủ', 'Xoá hợp đồng khỏi danh sách check-in', files.length + ' hợp đồng: ' + files.slice(0, 8).join(', ') + (files.length > 8 ? '…' : ''), 'checkin.html', p.devname); } catch (e) {}
+  v.forEach((r, i) => { if (files.indexOf(r[0]) >= 0) { sh.getRange(i + 2, 8).setValue('Đã xoá'); sh.getRange(i + 2, 9).setValue('Xoá bởi ' + (who.owner ? 'Admin' : who.ten) + ' lúc ' + tdNow_()); sh.getRange(i + 2, 12).setValue(''); k++; } });
+  try { nkAppend_(who.ma || 'ADMIN', who.ten || 'Admin', 'Xoá hợp đồng khỏi danh sách check-in', files.length + ' hợp đồng: ' + files.slice(0, 8).join(', ') + (files.length > 8 ? '…' : ''), 'checkin.html', p.devname); } catch (e) {}
   return { ok: true, n: k };
 }
 /** Các hợp đồng còn chờ kiểm tra (chưa Đạt hoặc chưa bổ sung file QLKH), có dữ liệu — 150 ngày gần nhất */
@@ -327,7 +327,7 @@ function tdPending_(p) {
   return { ok: true, rows: rows };
 }
 
-/* ===== LƯU TRÚ: ĐẾM SỐ LẦN NHẮC + GHI CHÚ TÌNH TRẠNG KHÁCH (dùng chung chủ & nhân viên) ===== */
+/* ===== LƯU TRÚ: ĐẾM SỐ LẦN NHẮC + GHI CHÚ TÌNH TRẠNG KHÁCH (dùng chung Admin & nhân viên) ===== */
 const LT_HDR = ['Khoá', 'Mã căn', 'Tên khách', 'Nhắc hạn lưu trú', 'Nhắc hết HĐ', 'Lần nhắc cuối', 'Người nhắc cuối', 'Tình trạng', 'Ghi chú', 'Ghi chú bởi', 'Ghi chú lúc', 'Lịch sử nhắc'];
 function ltSheet_() {
   const ss = tdSheet_().getParent(); let sh = ss.getSheetByName('NHẮC LƯU TRÚ');
@@ -350,12 +350,12 @@ function ltList_(p) {
   if (n > 1) sh.getRange(2, 1, n - 1, 11).getDisplayValues().forEach(r => {
     items[r[0]] = { tt: +r[3] || 0, hd: +r[4] || 0, last: r[5], by: r[6], st: r[7], note: r[8], nby: r[9], nat: r[10] };
   });
-  return { ok: true, items: items, me: who.owner ? 'Chủ' : who.ten };
+  return { ok: true, items: items, me: who.owner ? 'Admin' : who.ten };
 }
 function ltNhac_(p) {
   const who = ltAuth_(p); if (!who) return { ok: false, err: 'noperm' };
   return withLock_(() => {
-    const sh = ltSheet_(), key = ltKey_(p.ma, p.ten), now = tdNow_(), by = who.owner ? 'Chủ' : who.ten;
+    const sh = ltSheet_(), key = ltKey_(p.ma, p.ten), now = tdNow_(), by = who.owner ? 'Admin' : who.ten;
     let r = ltRow_(sh, key);
     if (!r) { sh.appendRow([key, "'" + String(p.ma || '').toUpperCase(), "'" + String(p.ten || ''), 0, 0, '', '', '', '', '', '', '[]']); r = sh.getLastRow(); }
     const v = sh.getRange(r, 1, 1, 12).getValues()[0], col = p.kind === 'hd' ? 5 : 4;
@@ -371,12 +371,12 @@ function ltNhac_(p) {
 function ltNote_(p) {
   const who = ltAuth_(p); if (!who) return { ok: false, err: 'noperm' };
   return withLock_(() => {
-    const sh = ltSheet_(), key = ltKey_(p.ma, p.ten), now = tdNow_(), by = who.owner ? 'Chủ' : who.ten;
+    const sh = ltSheet_(), key = ltKey_(p.ma, p.ten), now = tdNow_(), by = who.owner ? 'Admin' : who.ten;
     let r = ltRow_(sh, key);
     if (!r) { sh.appendRow([key, "'" + String(p.ma || '').toUpperCase(), "'" + String(p.ten || ''), 0, 0, '', '', '', '', '', '', '[]']); r = sh.getLastRow(); }
     const st = String(p.st || '').slice(0, 60), note = String(p.note || '').slice(0, 500);
     sh.getRange(r, 8, 1, 4).setValues([[st, note, st || note ? by : '', st || note ? "'" + now : '']]);
-    try { nkAppend_(who.ma || 'CHỦ', who.ten || 'Chủ', 'Ghi chú lưu trú', String(p.ma || '') + ' · ' + String(p.ten || '') + ' · ' + (st || '(xoá)') + (note ? ' — ' + note : ''), 'luutru.html', p.devname); } catch (e) {}
+    try { nkAppend_(who.ma || 'ADMIN', who.ten || 'Admin', 'Ghi chú lưu trú', String(p.ma || '') + ' · ' + String(p.ten || '') + ' · ' + (st || '(xoá)') + (note ? ' — ' + note : ''), 'luutru.html', p.devname); } catch (e) {}
     const x = sh.getRange(r, 1, 1, 11).getDisplayValues()[0];
     return { ok: true, key: key, item: { tt: +x[3] || 0, hd: +x[4] || 0, last: x[5], by: x[6], st: x[7], note: x[8], nby: x[9], nat: x[10] } };
   });

@@ -435,7 +435,7 @@ function khQueue_(p) {
   if (p.type === 'add') {
     const guests = (p.guests || []).map(g => { const f = {}; (p.full ? K_EDIT : K_ADD).forEach(k => { if (g[k] != null && String(g[k]).trim() !== '') f[k] = String(g[k]).trim(); }); return f; }).filter(f => f.ten);
     if (!p.ma || !guests.length) return { ok: false, err: 'nothing', msg: 'Chưa có mã phòng hoặc khách' };
-    const item = { t: Date.now(), type: 'add', ma: String(p.ma).toUpperCase().trim(), guests: guests, force: !!p.force, file: String(p.file || '').slice(0, 200), by: p.by || 'Chủ', mode: p.mode || '' };
+    const item = { t: Date.now(), type: 'add', ma: String(p.ma).toUpperCase().trim(), guests: guests, force: !!p.force, file: String(p.file || '').slice(0, 200), by: p.by || 'Admin', mode: p.mode || '' };
     const key = KQ_PREFIX + item.t + '_' + Math.random().toString(36).slice(2, 7);
     PropertiesService.getScriptProperties().setProperty(key, JSON.stringify(item));
     return { ok: true, id: key, t: item.t, pending: khPending_().length };
@@ -524,7 +524,7 @@ function khApply_() {
   });
   const res = { ok: true, applied: done.length, failed: items.length - done.length, deleted: delList.length, backupId: c.backupId || null, errors: errs.slice(0, 30) };
   if (adds.length) { const r2 = khApplyAdds_(adds); res.applied += r2.applied; res.failed += r2.failed; res.added = r2.added; res.errors = r2.errors; res.runErrors = r2.runErrors; }
-  // đề xuất đã duyệt (ghi nền) mà ghi file lỗi → đánh dấu lỗi trên đề xuất để chủ thấy
+  // đề xuất đã duyệt (ghi nền) mà ghi file lỗi → đánh dấu lỗi trên đề xuất để Admin thấy
   try {
     const ts = {}; items.forEach(i => { ts[i.t] = 1; });
     const bad = errs.filter(e => ts[e.t]).concat(res.runErrors || []);
@@ -582,7 +582,7 @@ function khApplyAdds_(adds) {
   }
   return { ok: true, applied: done, failed: failed, added: added, errors: errs.slice(0, 30), runErrors: runErr };
 }
-/** App check-in: bổ sung khách của hợp đồng vào file. Chủ → ghi ngay; nhân viên → đề xuất chờ duyệt. */
+/** App check-in: bổ sung khách của hợp đồng vào file. Admin → ghi ngay; nhân viên → đề xuất chờ duyệt. */
 function khAddRoute_(p) {
   const who = hdAuth_(p, ['checkin', 'checkinout']);
   if (!who) return { ok: false, err: 'noperm' };
@@ -590,13 +590,13 @@ function khAddRoute_(p) {
   if (!who.owner) {
     if (!(p.guests || []).length || !p.ma) return { ok: false, err: 'nothing' };
     const o = { t: Date.now(), status: 'cho', who: { ma: who.ma, ten: who.ten }, type: 'add', add: add, kq: String(p.kq || '').slice(0, 300) };
-    if (p.lo) { o.lo = String(p.lo).slice(0, 80); o.src = String(p.src || '').slice(0, 120); }     // lô nạp từ file DS Check-in → chủ duyệt cả lô
+    if (p.lo) { o.lo = String(p.lo).slice(0, 80); o.src = String(p.src || '').slice(0, 120); }     // lô nạp từ file DS Check-in → Admin duyệt cả lô
     o.id = KP_PREFIX + o.t + '_' + Math.random().toString(36).slice(2, 7);
     kpSave_(o);
     if (!p.lo || p.loFirst) { try { nkAppend_(who.ma, who.ten, p.lo ? 'Gửi lô DS Check-in chờ duyệt' : kpLabel_(o), p.lo ? (o.src + ' · ' + (p.loN || '') + ' căn') : kpDetail_(o), 'checkin.html', p.devname); } catch (e) {} }
     return { ok: true, proposed: true, id: o.id };
   }
-  add.by = 'Chủ';
+  add.by = 'Admin';
   const q = khQueue_(add); if (!q.ok) return q;
   if (p.queueOnly) return { ok: true, queued: true, t: q.t };     // nạp nhiều căn: xếp hàng hết rồi gọi khaddrun ghi 1 lần
   let r; try { r = withLock_(() => khApply_()); } catch (e) { return { ok: false, err: 'apply', msg: String(e.message || e) }; }
@@ -604,7 +604,7 @@ function khAddRoute_(p) {
   if (a) return { ok: true, rows: a.rows, upd: a.upd || [] };
   return { ok: false, err: 'add', dup: !!(e && e.dup), msg: e ? e.msg : 'Chưa ghi được — thử lại' };
 }
-/** Chủ: ghi tất cả khách đang xếp hàng vào file trong 1 lần (1 lần tải / ghi file) */
+/** Admin: ghi tất cả khách đang xếp hàng vào file trong 1 lần (1 lần tải / ghi file) */
 function khAddRun_(p) {
   const who = hdAuth_(p, []);
   if (!who || !who.owner) return { ok: false, err: 'noperm' };
@@ -664,7 +664,7 @@ function khOutUndoCan_(ma) {
   Logger.log('Thu hồi dòng sổ OUT: ' + rows.join(', '));
   return khOutUndo_({ rows: rows });
 }
-/** Chủ: THU HỒI khách đã OUT / check-out nhầm — đưa lại vào file Quản lý khách hàng (đúng căn), đổi lại catalog như trước. p.rows = số dòng trong sổ OUT. */
+/** Admin: THU HỒI khách đã OUT / check-out nhầm — đưa lại vào file Quản lý khách hàng (đúng căn), đổi lại catalog như trước. p.rows = số dòng trong sổ OUT. */
 function khOutUndo_(p) {
   const id = PropertiesService.getScriptProperties().getProperty('kh_outlog'); if (!id) return { ok: false, err: 'nothing' };
   const sh = SpreadsheetApp.openById(id).getSheets()[0], W = Math.max(25, sh.getLastColumn());
@@ -682,7 +682,7 @@ function khOutUndo_(p) {
   });
   if (!used.length) return { ok: false, err: 'done', msg: 'Các khách này đã được thu hồi trước đó' };
   const ts = {};
-  Object.keys(by).forEach(ma => { const q = khQueue_({ type: 'add', ma: ma, guests: by[ma], force: true, mode: 'ghide', full: true, by: 'Chủ (thu hồi)' }); if (q.ok) ts[q.t] = ma; });
+  Object.keys(by).forEach(ma => { const q = khQueue_({ type: 'add', ma: ma, guests: by[ma], force: true, mode: 'ghide', full: true, by: 'Admin (thu hồi)' }); if (q.ok) ts[q.t] = ma; });
   let r; try { r = withLock_(() => khApply_()); } catch (e) { return { ok: false, err: 'apply', msg: String(e.message || e) }; }
   if (!r || !r.ok) return { ok: false, err: 'apply', msg: (r && (r.msg || r.err)) || 'Không ghi được file' };
   const okMa = {}; (r.added || []).forEach(a => { if (ts[a.t]) okMa[ts[a.t]] = a.rows; });
@@ -693,7 +693,7 @@ function khOutUndo_(p) {
     if (!prevSt[ma]) return;
     try { const t = unitTable_(), i = findUnit_(t, ma.replace(/-/g, '')); if (i >= 0 && t.C.tt >= 0) t.sh.getRange(i + 1, t.C.tt + 1).setValue(prevSt[ma]); } catch (e) {}
   });
-  try { nkAppend_('CHỦ', 'Chủ', 'Thu hồi khách đã OUT', Object.keys(okMa).map(ma => ma + ' (' + by[ma].map(g => g.ten).join(', ') + ')').join(' · '), 'khach.html', ''); } catch (e) {}
+  try { nkAppend_('ADMIN', 'Admin', 'Thu hồi khách đã OUT', Object.keys(okMa).map(ma => ma + ' (' + by[ma].map(g => g.ten).join(', ') + ')').join(' · '), 'khach.html', ''); } catch (e) {}
   return { ok: true, units: okMa, n: Object.keys(okMa).reduce((a, ma) => a + by[ma].length, 0), errs: errs, catalog: Object.keys(okMa).filter(ma => prevSt[ma]).map(ma => ma + ' → ' + prevSt[ma]) };
 }
 

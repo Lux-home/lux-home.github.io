@@ -67,7 +67,7 @@ function handle_(a, p) {
   if (a === 'khaddrun')  return khAddRun_(p);
   if (a === 'tdsave')    return tdSave_(p);
   if (a === 'tdmail')    return tdMailCfg_(p);
-  // nhân viên (token app phụ) — chỉ xem / gửi đề xuất, chủ duyệt
+  // nhân viên (token app phụ) — chỉ xem / gửi đề xuất, Admin duyệt
   if (!role && p.tok && ['khlist', 'khpropose', 'khmyreqs', 'khexportget'].indexOf(a) >= 0) return staffRoute_(a, p);
   if (!role) return { ok: false, err: 'badpw' };
 
@@ -360,7 +360,7 @@ function files_(ma) {
 }
 
 /* ======================= GHI CĂN HỘ ======================= */
-/** Nhân viên + chủ: chỉ đổi TÌNH TRẠNG + NGÀY TRỐNG (ngày dự kiến có) của 1 căn — không đụng giá, ảnh, mô tả. */
+/** Nhân viên + Admin: chỉ đổi TÌNH TRẠNG + NGÀY TRỐNG (ngày dự kiến có) của 1 căn — không đụng giá, ảnh, mô tả. */
 function setAvail_(p) {
   const who = hdAuth_(p, ['quanlycanho', 'canho', 'catalog']);
   if (!who) return { ok: false, err: 'noperm', msg: 'Không có quyền đổi tình trạng căn' };

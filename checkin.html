@@ -130,13 +130,13 @@
 </div>
 
 <div class="wrap">
-  <!-- Màn đăng nhập chủ (mật khẩu duyệt) -->
+  <!-- Màn đăng nhập Admin (mật khẩu duyệt) -->
   <div id="gate" class="card gate" style="display:none">
     <div class="lb">Mật khẩu duyệt</div>
     <input type="password" id="gpw" placeholder="Nhập mật khẩu duyệt" autocomplete="current-password">
     <button class="btn big" style="margin-top:10px" onclick="dangNhap()">Vào</button>
     <div class="err" id="gerr"></div>
-    <p class="hint">Chỉ chủ nhà có mật khẩu này. Nhân viên mở module từ app <b>LUXHOME-NV</b>.</p>
+    <p class="hint">Chỉ Admin có mật khẩu này. Nhân viên mở module từ app <b>LUXHOME-NV</b>.</p>
   </div>
 
   <div id="msg" class="card muted" style="display:none"></div>
@@ -205,9 +205,9 @@
         <div class="lb">Kiểm tra trước khi gửi</div>
         <div class="sum" id="pSum"></div>
         <div id="pList"></div>
-        <div class="lb" style="margin-top:14px">Ghi chú cho chủ (nếu có)</div>
+        <div class="lb" style="margin-top:14px">Ghi chú cho Admin (nếu có)</div>
         <input type="text" id="pNote" placeholder="VD: khách T103 chuyển phòng, đã thu đủ cọc…">
-        <button class="btn big ok" style="margin-top:10px" id="btnGui" onclick="guiDuyet()">📤 Gửi chủ duyệt</button>
+        <button class="btn big ok" style="margin-top:10px" id="btnGui" onclick="guiDuyet()">📤 Gửi Admin duyệt</button>
       </div>
     <!-- KHÁCH PHỤ -->
       <div id="v_phu" class="napP" style="display:none">
@@ -237,8 +237,8 @@
             <label class="kpL"><span>Ngày nhập cảnh</span><input type="text" id="kpNhap" inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy" autocomplete="off" oninput="kpGoNgay(this)" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);font:inherit;margin-top:3px"></label>
           </div>
           <div id="kpWarn" style="margin-top:10px"></div>
-          <input type="text" id="kpNote" placeholder="Ghi chú cho chủ (nếu có)" style="margin-top:10px">
-          <button class="btn big ok" style="margin-top:10px" id="kpGuiBtn" onclick="kpGui()">📤 Gửi chủ duyệt</button>
+          <input type="text" id="kpNote" placeholder="Ghi chú cho Admin (nếu có)" style="margin-top:10px">
+          <button class="btn big ok" style="margin-top:10px" id="kpGuiBtn" onclick="kpGui()">📤 Gửi Admin duyệt</button>
           <button class="btn o" style="margin-top:8px" onclick="kpMoi()">🧹 Làm lại từ đầu</button>
         </div>
       </div>
@@ -255,13 +255,13 @@
       <div id="ttBox"></div>
     </div>
 
-    <!-- THỐNG KÊ (chỉ chủ) -->
+    <!-- THỐNG KÊ (chỉ Admin) -->
     <div id="v_tk" style="display:none">
       <label class="hint" style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><input type="checkbox" id="tkTT" onchange="tkDoiTT()"> Tính cả các đợt đang chờ duyệt</label>
       <div id="tkBox"></div>
     </div>
 
-    <!-- ĐỔI MẬT KHẨU (chỉ chủ) -->
+    <!-- ĐỔI MẬT KHẨU (chỉ Admin) -->
     <div id="v_pw" style="display:none">
       <div class="card">
         <div class="lb">Mật khẩu hiện tại</div>
@@ -305,13 +305,13 @@ var DATE_COLS=[5,11,12,13,20,28], NUM_COLS=[14,15,16,17,18,19,25,26,27], PCT_COL
 function laBoSung(r){ return /b[ổo]\s*sung/i.test(r[4]||''); }
 function laChinh(r){ return !!r[1] && !laBoSung(r); }
 
-// Nhân viên: mở từ LUXHOME-NV (?tok=…). Chủ: mở từ app chính → mật khẩu duyệt.
+// Nhân viên: mở từ LUXHOME-NV (?tok=…). Admin: mở từ app chính → mật khẩu duyệt.
 var QS=new URLSearchParams(location.search);
 var TOK=(function(){ try{ var u=new URLSearchParams(location.search).get('tok'); if(u){ localStorage.setItem('nv_tok',u); return u; } if(!localStorage.getItem('luxAdminPw') && !localStorage.getItem('ck_pw')) return localStorage.getItem('nv_tok')||''; }catch(e){} return ''; })();
 var PW=''; try{ if(!TOK) PW=localStorage.getItem('ck_pw')||''; }catch(e){}
 var ME=null, curTab='', PARSED=[], CURDOT=null;
 if(TOK) document.getElementById('backLink').href='checkinout.html?tok='+encodeURIComponent(TOK);
-// mục 3 (đối chiếu sao kê) chỉ dành cho chủ — máy chủ check-in chỉ cho chủ xem thống kê thanh toán
+// mục 3 (đối chiếu sao kê) chỉ dành cho Admin — máy chủ check-in chỉ cho Admin xem thống kê thanh toán
 if(TOK){ var _b3=document.getElementById('napXuat'); if(_b3) _b3.style.display='none'; }
 var MODE=QS.get('mode')||'';
 if(MODE==='tt'){
@@ -364,13 +364,13 @@ function start(){
     }
     ME=d;
     if(MODE==='tt'){
-      document.getElementById('who').textContent = d.owner ? '👑 Chủ nhà' : ('👤 '+d.ten);
-      if(!d.owner){ showMsg('🔒 Chỉ chủ nhà dùng được chức năng kiểm tra thanh toán.'); return; }
+      document.getElementById('who').textContent = d.owner ? '👑 Admin' : ('👤 '+d.ten);
+      if(!d.owner){ showMsg('🔒 Chỉ Admin dùng được chức năng kiểm tra thanh toán.'); return; }
       document.getElementById('tabs').style.display='none'; show('app');
       ['v_gui','v_list','v_dot','v_pw','v_tk'].forEach(function(x){ var e=document.getElementById(x); if(e) e.style.display='none'; });
       document.getElementById('v_tt').style.display='block'; ttMo(); return;
     }
-    document.getElementById('who').textContent = d.owner ? '👑 Chủ nhà · quyền duyệt' : ('👤 '+d.ten+' · Mã NV '+d.ma);
+    document.getElementById('who').textContent = d.owner ? '👑 Admin · quyền duyệt' : ('👤 '+d.ten+' · Mã NV '+d.ma);
     var tabs = d.owner ? [['gui','📥','Nạp khách'],['cho','⏳','Chờ duyệt'],['ls','📚','Lịch sử'],['tk','📊','Thống kê'],['pw','🔑','Mật khẩu']]
                        : [['gui','📥','Nạp khách'],['cua','📋','Đợt của tôi']];
     document.getElementById('tabs').innerHTML = tabs.map(function(t){ return '<button class="tab" data-k="'+t[0]+'" onclick="moTab(\''+t[0]+'\')"><i>'+t[1]+'</i>'+t[2]+(t[0]==='cho'?'<span class="n" id="nCho" style="display:none"></span>':'')+'</button>'; }).join('');
@@ -385,7 +385,7 @@ function dangNhap(){
 }
 document.getElementById('gpw').addEventListener('keydown',function(e){ if(e.key==='Enter') dangNhap(); });
 
-// ===== Đổi mật khẩu duyệt (chủ) =====
+// ===== Đổi mật khẩu duyệt (Admin) =====
 function doiMatKhau(){
   var cu=document.getElementById('pwCu').value.trim(), m1=document.getElementById('pwMoi').value.trim(), m2=document.getElementById('pwMoi2').value.trim();
   var er=document.getElementById('pwErr'); er.textContent='';
@@ -652,19 +652,21 @@ function locNgay(){
 function guiDuyet(){
   if(!PARSED.length) return;
   var nE=PARSED.filter(function(r){return kiemTra(r).e.length;}).length;
-  if(nE && !confirm('Có '+nE+' dòng đang lỗi (⛔). Vẫn gửi để chủ xem?')) return;
+  if(nE && !confirm('Có '+nE+' dòng đang lỗi (⛔). Vẫn gửi để Admin xem?')) return;
   var b=document.getElementById('btnGui'); b.disabled=true; b.textContent='Đang gửi…';
   apiPost({act:'submit', rows:PARSED, files:hdGiay(), bills:hdBills(), note:document.getElementById('pNote').value})
     .then(function(d){
-      b.disabled=false; b.textContent='📤 Gửi chủ duyệt';
+      b.disabled=false; b.textContent='📤 Gửi Admin duyệt';
       if(!d||!d.ok){ toast('❌ '+((d&&d.err)||'Gửi không được')); return; }
-      toast('✅ Đã gửi '+d.so+' khách · mã đợt '+d.id);
       xoaDan(); document.getElementById('pNote').value='';
-      moTab(ME.owner?'cho':'cua');
-    }).catch(function(){ b.disabled=false; b.textContent='📤 Gửi chủ duyệt'; toast('❌ Mất kết nối, thử lại'); });
+      if(ME.owner){ adminTuDuyet(d.id, d.so); return; }
+      toast('✅ Đã gửi '+d.so+' khách · mã đợt '+d.id);
+      moTab('cua');
+    }).catch(function(){ b.disabled=false; b.textContent='📤 Gửi Admin duyệt'; toast('❌ Mất kết nối, thử lại'); });
 }
 
 // ===== Danh sách đợt =====
+function admTen(t){ return /^(chủ|chủ nhà|admin)$/i.test(String(t||'').trim())?'Admin':t; }
 function stCls(s){ return s==='CHỜ DUYỆT'?'cho':(s==='ĐÃ DUYỆT'||s==='ĐÃ CẬP NHẬT FILE')?'duyet':s==='TRẢ LẠI'?'tra':s==='ĐÃ NHẬP EXCEL'?'nhap':'huy'; }
 var DOTS=[];
 function demCho(){
@@ -683,9 +685,9 @@ function taiDanhSach(){
     if(!list.length){ el.innerHTML='<div class="card muted">'+(curTab==='cho'?'✨ Không có đợt nào chờ duyệt.':'Chưa có đợt nào.')+'</div>'; return; }
     el.innerHTML=list.map(function(x){
       return '<div class="card dot" onclick="moDot(\''+esc(x.id)+'\')"><div><div class="t">'+esc(x.id)+' · '+x.so+' khách'+(x.kind?'<span class="kpTag">👥 Khách phụ</span>':'')+(/⛔/.test(x.warn||'')?'<span class="kpTag" style="background:var(--badbg);color:var(--bad)">⛔ cảnh báo</span>':'')+'</div>'+
-        '<div class="mt">'+esc(x.ngay)+' · '+esc(x.ten)+(x.ngayNhap?' · nhập Excel '+esc(x.ngayNhap):'')+'</div>'+
+        '<div class="mt">'+esc(x.ngay)+' · '+esc(admTen(x.ten))+(x.ngayNhap?' · nhập Excel '+esc(x.ngayNhap):'')+'</div>'+
         (x.note?'<div class="mt">📝 '+esc(x.note)+'</div>':'')+
-        (x.dnote?'<div class="mt"><b>Chủ:</b> '+esc(x.dnote)+'</div>':'')+
+        (x.dnote?'<div class="mt"><b>Admin:</b> '+esc(x.dnote)+'</div>':'')+
         '</div><span class="st '+stCls(x.st)+'">'+esc(x.st)+'</span></div>';
     }).join('');
   }).catch(function(){ el.innerHTML='<p class="muted">Mất kết nối.</p>'; });
@@ -706,10 +708,10 @@ function moDot(id){
     d.rows.forEach(function(r,i){ if(loai.indexOf(r.dong)>=0) OFF.add(i); });
     var x=d.dot;
     document.getElementById('dHead').innerHTML='<div class="dot"><div><div class="t">'+esc(x.id)+'</div>'+
-      '<div class="mt">Gửi '+esc(x.ngay)+' · '+esc(x.ten)+' ('+esc(x.ma)+')'+(x.ngayDuyet?' · xử lý '+esc(x.ngayDuyet):'')+(x.ngayNhap?' · nhập Excel '+esc(x.ngayNhap):'')+'</div></div>'+
+      '<div class="mt">Gửi '+esc(x.ngay)+' · '+esc(admTen(x.ten))+(admTen(x.ten)==='Admin'?'':' ('+esc(x.ma)+')')+(x.ngayDuyet?' · xử lý '+esc(x.ngayDuyet):'')+(x.ngayNhap?' · nhập Excel '+esc(x.ngayNhap):'')+'</div></div>'+
       '<span class="st '+stCls(x.st)+'">'+esc(x.st)+'</span></div>'+
       (x.note?'<div class="note">📝 <b>Người gửi:</b> '+esc(x.note)+'</div>':'')+
-      (x.dnote?'<div class="note">👑 <b>Chủ:</b> '+esc(x.dnote)+'</div>':'')+
+      (x.dnote?'<div class="note">👑 <b>Admin:</b> '+esc(x.dnote)+'</div>':'')+
       kpFilesHtml(x)+
       (x.baocao?'<details class="note" style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">📄 Báo cáo ghi vào file QUAN LY KHACH HANG</summary><pre style="white-space:pre-wrap;font:inherit;font-size:.8rem;margin:6px 0 0">'+esc(x.baocao)+'</pre></details>':'');
     veDot();
@@ -750,10 +752,24 @@ function xemTruoc(){
       document.getElementById('pv').innerHTML=veBaoCao(r);
     }).catch(function(){ b.disabled=false; b.textContent='👁 Xem trước'; toast('❌ Mất kết nối'); });
 }
+/* Admin tự gửi → không cần chờ duyệt: tự duyệt & ghi file ở nền, chỉ lưu lịch sử */
+function adminTuDuyet(id, so){
+  toast('✅ Admin nhập '+so+' khách — tự duyệt, đang ghi vào file ở nền…',5000);
+  moTab('ls');
+  apiPost({act:'approve', id:id, remove:[], note:'Admin tự nhập — không cần duyệt'})
+    .then(function(r){ toast(r&&r.ok?'✅ Đã ghi '+r.so+' khách vào file Quản lý khách hàng':'⚠️ Chưa ghi được vào file: '+((r&&r.err)||'lỗi')+' — mở Lịch sử để duyệt lại',7000); if(curTab==='ls'||curTab==='cho') moTab(curTab); })
+    .catch(function(){ toast('⚠️ Mất kết nối khi ghi — mở Lịch sử kiểm tra đợt '+id,7000); });
+}
 function duyet(){
   var d=CURDOT, remove=dongLoai();
   var con=d.rows.length-remove.length;
   if(!confirm('Duyệt '+con+' khách'+(remove.length?' (loại '+remove.length+' dòng)':'')+' và ghi vào file QUAN LY KHACH HANG trên Drive?\n\nNhớ đóng file này trên máy tính trước.')) return;
+  // ghi ở nền: về danh sách ngay, báo khi ghi xong
+  toast('✅ Đã duyệt — đang ghi '+con+' khách vào file ở nền…',4000);
+  apiPost({act:'approve', id:d.dot.id, remove:remove, note:document.getElementById('aNote').value})
+    .then(function(r){ toast(r&&r.ok?'✅ Đã ghi '+r.so+' khách vào file':'❌ Ghi file lỗi: '+((r&&r.err)||'Lỗi')+' — mở lại đợt để duyệt lại',7000); if(curTab==='cho'||curTab==='ls') moTab(curTab); })
+    .catch(function(){ toast('❌ Mất kết nối — mở lại đợt để kiểm tra trạng thái',7000); });
+  moTab('cho'); return;
   var b=document.getElementById('bDuyet'); b.disabled=true; b.textContent='Đang ghi vào file…';
   apiPost({act:'approve', id:d.dot.id, remove:remove, note:document.getElementById('aNote').value})
     .then(function(r){
@@ -910,7 +926,7 @@ function kpPhanLoai(text, qr){
 }
 function kpDate(s){ var m=String(s||'').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); if(!m) return null; var d=new Date(+m[3],+m[2]-1,+m[1]); return d.getDate()===+m[1]&&d.getMonth()===+m[2]-1?d:null; }
 
-// ===== Khách phụ: gửi khách bổ sung cùng phòng (ảnh giấy tờ → app tự điền → chủ duyệt) =====
+// ===== Khách phụ: gửi khách bổ sung cùng phòng (ảnh giấy tờ → app tự điền → Admin duyệt) =====
 var KP = { loai:'NN', phong:null, files:[], sua:{} };
 var KP_LOAI = { hc:'Hộ chiếu', ev:'Visa điện tử', visa:'Visa dán', dau:'Dấu nhập cảnh / hạn lưu trú', cccd:'CCCD / Căn cước', khac:'Khác' };
 var KP_F = ['kpTen','kpNgaySinh','kpGioi','kpHC','kpCCCD','kpNuoc','kpHan','kpNhap'];
@@ -1092,7 +1108,7 @@ function kpGui(){
   var v=function(id){ return document.getElementById(id).value.trim(); };
   if(!v('kpTen')){ toast('Chưa có họ tên khách'); return; }
   var nR=KP.warn.filter(function(x){ return x.charAt(0)==='⛔'; }).length;
-  if(nR && !confirm('Có '+nR+' cảnh báo đỏ:\n\n'+KP.warn.filter(function(x){ return x.charAt(0)==='⛔'; }).join('\n')+'\n\nVẫn gửi để chủ quyết định?')) return;
+  if(nR && !confirm('Có '+nR+' cảnh báo đỏ:\n\n'+KP.warn.filter(function(x){ return x.charAt(0)==='⛔'; }).join('\n')+'\n\nVẫn gửi để Admin quyết định?')) return;
   var room=(KP.phong&&KP.phong.room)||v('kpPhong').toUpperCase(), p=room.indexOf('-');
   var nn=KP.loai==='NN', ten=v('kpTen'); if(nn) ten=ten.toUpperCase();
   var r=[]; for(var i=0;i<NCOL;i++) r.push('');
@@ -1102,11 +1118,12 @@ function kpGui(){
   var files=KP.files.filter(function(f){ return f.id; }).map(function(f){ return { id:f.id, loai:KP_LOAI[f.loai]||f.loai, ten:f.ten }; });
   var b=document.getElementById('kpGuiBtn'); b.disabled=true; b.textContent='Đang gửi…';
   apiPost({ act:'submit', kind:'phu', rows:[r], files:files, warn:KP.warn, note:v('kpNote') }).then(function(d){
-    b.disabled=false; b.textContent='📤 Gửi chủ duyệt';
+    b.disabled=false; b.textContent='📤 Gửi Admin duyệt';
     if(!d||!d.ok){ toast('❌ '+((d&&d.err)||'Gửi không được')); return; }
-    toast('✅ Đã gửi khách phụ · mã đợt '+d.id);
-    kpMoi(); moTab(ME.owner?'cho':'cua');
-  }).catch(function(){ b.disabled=false; b.textContent='📤 Gửi chủ duyệt'; toast('❌ Mất kết nối, thử lại'); });
+    kpMoi();
+    if(ME.owner){ adminTuDuyet(d.id, 1); return; }
+    toast('✅ Đã gửi khách phụ · mã đợt '+d.id); moTab('cua');
+  }).catch(function(){ b.disabled=false; b.textContent='📤 Gửi Admin duyệt'; toast('❌ Mất kết nối, thử lại'); });
 }
 function kpMoi(){
   KP.files=[]; KP.sua={}; KP.phong=null;
@@ -1280,7 +1297,7 @@ function hdCanhBao(h){
   if(/^Đạt$/.test(tst)) w.push('✅ Thanh toán đợt 1 đã kiểm tra: Đạt');
   else if(/^Chưa đúng/.test(tst)) w.push('⚠️ THANH TOÁN ĐỢT 1 CHƯA ĐÚNG'+(h.kq?': '+h.kq.loi.join(' · '):(td&&td.detail?': '+td.detail:''))+' — xem bước 3');
   else if(/^Tạm đạt/.test(tst)) w.push('⚠️ Thanh toán đợt 1 mới tạm đạt theo bill — chưa đối chiếu sao kê (bước 2)');
-  else w.push('⏳ CHỜ KIỂM TRA thanh toán đợt 1 — chủ kiểm tra khi có sao kê (bước 2 + nút Kiểm tra danh sách checkin)');
+  else w.push('⏳ CHỜ KIỂM TRA thanh toán đợt 1 — Admin kiểm tra khi có sao kê (bước 2 + nút Kiểm tra danh sách checkin)');
   if(h.coPL3===false) w.push('⚠️ Không thấy Phụ lục 03 (bảng đơn giá) — kiểm tra tiền phòng, cọc, điện, nước');
   if(h.coPL4===false) w.push('⚠️ Không thấy Phụ lục 04 (thanh toán đợt 1) — kiểm tra tiền phòng đợt 1, tổng đợt 1');
   if(!kpDate(h.start)) w.push('⛔ Chưa có ngày bắt đầu HĐ');
@@ -1341,7 +1358,7 @@ function hdTaiPdfJs(){
 }
 function hdChon(list){
   var files=[].slice.call(list||[]); document.getElementById('hdFile').value='';
-  var loi=[], lan=Date.now(), nguoi=(window.ME&&ME.owner)?'Chủ':((window.ME&&ME.ten)||'');
+  var loi=[], lan=Date.now(), nguoi=(window.ME&&ME.owner)?'Admin':((window.ME&&ME.ten)||'');
   files.forEach(function(f){
     if(!/\.pdf$/i.test(f.name) && f.type!=='application/pdf'){ loi.push('⛔ "'+f.name+'" không phải file PDF — mục Hợp đồng checkin PDF chỉ nhận hợp đồng dạng PDF'+(/\.xls/i.test(f.name)?' (không nhận file Excel)':/\.(jpe?g|png|heic)$/i.test(f.name)?' (ảnh giấy tờ hãy dùng mục Bổ sung khách ở thêm)':'')); return; }
     if(!hdTenFile(f.name).room) loi.push('⚠️ Tên file "'+f.name+'" sai định dạng — cần dạng P301_T121_17.11-16.2.27_-_MôiGiới.pdf; app vẫn đọc nhưng phải gõ tay mã phòng và ngày HĐ.');
@@ -1514,7 +1531,7 @@ function hdForm(h,i){
       (x.nn?'<div class="kpG">'+hdOK(i,j,'han','Hạn lưu trú',1)+hdOK(i,j,'nhap','Ngày nhập cảnh',1)+'</div>':'')+
     '</div>';
   }).join('');
-  var giay=(h.giay||[]).length?'<div class="hint">📎 Đã lưu '+h.giay.length+' trang giấy tờ (hộ chiếu/dấu nhập cảnh) để chủ xem khi duyệt.</div>':'';
+  var giay=(h.giay||[]).length?'<div class="hint">📎 Đã lưu '+h.giay.length+' trang giấy tờ (hộ chiếu/dấu nhập cảnh) để Admin xem khi duyệt.</div>':'';
   return g+k+giay+'<div id="hdW'+i+'">'+hdVeCB(h)+'</div>'+
     '<button class="btn big ok" style="margin-top:10px" onclick="hdThem('+i+')">'+(h.daThem?'🔄 Cập nhật lại trong danh sách gửi':'➕ Đưa vào danh sách gửi')+'</button>';
 }
@@ -1591,7 +1608,7 @@ function hdLuu(h, room, start){
     }).then(function(){ h.luu={st:'ok',path:r.path}; hdVe(); });
   }).catch(function(e){ h.luu={st:'loi',err:String(e&&e.message||e)}; hdVe(); });
 }
-// Đọc xong → tự đưa vào danh sách gửi check-in (hợp đồng có lỗi đỏ thì để chủ/nhân viên xem rồi bấm tay)
+// Đọc xong → tự đưa vào danh sách gửi check-in (hợp đồng có lỗi đỏ thì để Admin/nhân viên xem rồi bấm tay)
 function hdTuDua(h){
   if(h.st!=='xong'||h.daThem) return;
   var i=HD.indexOf(h); if(i<0) return;
@@ -1630,7 +1647,7 @@ function tdMailTai(x){ var el=document.getElementById('tdMail'); if(!el) return;
 function tdMailVe(msg){
   var el=document.getElementById('tdMail'), chip=function(t,i,k){ return '<span style="display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:3px 6px 3px 10px;margin:0 6px 6px 0;font-weight:700">'+esc(t)+'<button style="background:none;border:0;color:#b91c1c;font-weight:800;cursor:pointer" onclick="tdMailBo(\''+k+'\','+i+')">✕</button></span>'; };
   if(TDM.follow){ el.innerHTML='<p class="hint" style="margin-top:0">Gửi cùng người nhận và cùng giờ với <b>email cảnh báo hạn lưu trú / visa</b> (đổi ở app Lưu trú → Cài đặt → Email cảnh báo). Không có hợp đồng nào cần báo thì không gửi.</p>'
-    +(TDM.linked?'':'<div class="kpW y">⚠️ Máy chủ chưa liên kết được với email Lưu trú — đang tạm gửi cho chủ</div>')
+    +(TDM.linked?'':'<div class="kpW y">⚠️ Máy chủ chưa liên kết được với email Lưu trú — đang tạm gửi cho Admin</div>')
     +'<div class="lb">Người nhận</div><div>'+TDM.emails.map(esc).join('<br>')+'</div><div class="lb" style="margin-top:6px">Giờ gửi</div><div>'+TDM.times.map(function(t){ return '🕐 '+esc(t); }).join(' · ')+'</div>'
     +(TDM.trigger?'':'<div class="kpW y">⚠️ Lịch gửi tự động chưa bật trên máy chủ</div>')
     +'<button class="btn o" style="margin-top:8px" onclick="tdMailLuu(1)">📨 Gửi thử ngay</button> <button class="btn o" style="margin-top:8px" onclick="TDM.follow=false;tdMailLuu()">Dùng danh sách riêng</button> <span id="tdMMsg" class="hint">'+esc(msg||'')+'</span>'; return; }
@@ -1648,7 +1665,7 @@ function tdMailLuu(test){ var m=document.getElementById('tdMMsg'); if(m) m.textC
   luxApi('tdmail',tdAuth(TDM.follow?{follow:1,test:test?1:0}:{follow:0,emails:TDM.emails,times:TDM.times,test:test?1:0}),true).then(function(d){ if(d&&d.ok){ TDM=d; tdMailVe(test?d.sent:'✓ Đã lưu'); } else if(m) m.textContent='Lỗi: '+((d&&d.err)||''); }).catch(function(){ if(m) m.textContent='Không kết nối được'; }); }
 /* ===== BỔ SUNG KHÁCH CHECK-IN: bước 2 (sao kê) + bước 3 (đối chiếu, nút bổ sung file QLKH) ===== */
 var BK={ daKiem:false };
-// lưu dữ liệu đã đọc của hợp đồng lên máy chủ → chủ kiểm tra sau (kể cả hợp đồng nhân viên nạp ở máy khác)
+// lưu dữ liệu đã đọc của hợp đồng lên máy chủ → Admin kiểm tra sau (kể cả hợp đồng nhân viên nạp ở máy khác)
 function bkDL(h){
   var o={}; Object.keys(h).forEach(function(k){ if(/^(f|fobj|url|kq|qlkh|qlkhRows|qlkhChk|fromSv|id|st|xong|tong_|err|chon|huy|moSua)$/.test(k)) return; o[k]=h[k]; });
   return JSON.stringify(o, function(k,v){ return typeof v==='string' && v.length>3000 ? undefined : v; });
@@ -1725,10 +1742,10 @@ function bkVe(){
     nhan = mau==='xanh' ? '✅ ĐẠT YÊU CẦU — thanh toán đợt 1 khớp sao kê, đủ dữ liệu' : q.ttOk===false ? '⛔ KHÔNG ĐẠT — thanh toán đợt 1 chưa đúng'+(thieu.length?' · thiếu dữ liệu':'') : thieu.length ? '⛔ KHÔNG ĐẠT — THIẾU DỮ LIỆU (thanh toán đã khớp)' : '⚠️ Tạm khớp theo ảnh chuyển khoản — chưa đối chiếu sao kê';
     var btn;
     if(h.qlkh==='ok') btn='<div class="kpW g">📁 Đã bổ sung vào file Quản lý khách hàng'+(h.qlkhRows?' (dòng '+h.qlkhRows.join(', ')+')':'')+'</div>';
-    else if(h.qlkh==='pend') btn='<div class="kpW y">📨 Đã gửi đề xuất bổ sung — chờ chủ duyệt</div>';
+    else if(h.qlkh==='pend') btn='<div class="kpW y">📨 Đã gửi đề xuất bổ sung — chờ Admin duyệt</div>';
     else if(h.qlkh==='dang') btn='<button class="btn" disabled>⏳ Đang ghi vào file…</button>';
     else btn='<button class="btn'+(mau==='xanh'?' ok':'')+'"'+(mau==='xanh'?'':' style="background:linear-gradient(135deg,#ef4444,#b91c1c)"')+' onclick="bkAdd('+h.id+')">'
-      +(TOK?(mau==='xanh'?'✅ Đạt yêu cầu — 📨 Gửi chủ duyệt bổ sung vào file':'⚠️ Chưa đạt — vẫn 📨 gửi chủ duyệt'):mau==='xanh'?'✅ Đạt yêu cầu — Bổ sung vào file Quản lý khách hàng':'⚠️ Chưa đạt — vẫn nạp vào file Quản lý khách hàng')+'</button>';
+      +(TOK?(mau==='xanh'?'✅ Đạt yêu cầu — 📨 Gửi Admin duyệt bổ sung vào file':'⚠️ Chưa đạt — vẫn 📨 gửi Admin duyệt'):mau==='xanh'?'✅ Đạt yêu cầu — Bổ sung vào file Quản lý khách hàng':'⚠️ Chưa đạt — vẫn nạp vào file Quản lý khách hàng')+'</button>';
     btn='<button class="btn o" style="margin-top:10px;width:100%" onclick="hdXem('+h.id+')">👁 Xem lại hợp đồng</button>'+btn;
     return '<div class="bkC '+mau+'"><div class="t">🚪 '+esc(h.room)+' · '+esc((h.khach[0]||{}).ten||'')+(h.khach.length>1?' +'+(h.khach.length-1)+' khách':'')+'</div>'
       +(h.nap?'<div class="l muted">📥 Nạp '+esc(h.nap.at)+(h.nap.by?' bởi '+esc(h.nap.by):'')+'</div>':'')
@@ -1766,7 +1783,7 @@ function bkAdd(id, force){
   h.qlkh='dang'; bkVe();
   bkGhi(h, force).then(function(r){
     bkVe(); tdTai();
-    if(r.ok){ toast(r.proposed?'📨 Đã gửi đề xuất bổ sung '+h.room+' — chờ chủ duyệt':'✅ Đã bổ sung '+r.n+' khách '+h.room+' vào file Quản lý khách hàng (dòng '+r.rows.join(', ')+')',5000); return; }
+    if(r.ok){ toast(r.proposed?'📨 Đã gửi đề xuất bổ sung '+h.room+' — chờ Admin duyệt':'✅ Đã bổ sung '+r.n+' khách '+h.room+' vào file Quản lý khách hàng (dòng '+r.rows.join(', ')+')',5000); return; }
     if(!force && (r.dup || /chưa OUT|đã được bổ sung|TRÙNG/.test(r.msg))){ if(confirm(r.msg+'\n\n'+(r.dup?'Ghi đè thông tin mới lên dòng khách cũ?':'Vẫn bổ sung vào file?'))) bkAdd(id, true); return; }
     toast('⛔ '+r.msg,7000);
   });
@@ -1803,7 +1820,7 @@ function tfLan(t){ var d=new Date(t); return kp2(d.getDate())+'/'+kp2(d.getMonth
 function bkXuat(){
   var ds=bkHD().filter(function(h){ return h.kq; });
   if(!ds.length){ toast('Chưa có kết quả kiểm tra'); return; }
-  bkXuatFile(ds, BK.lan||Date.now(), (window.ME&&ME.owner)?'Chủ':((window.ME&&ME.ten)||''), (TT.skFiles||[]).map(function(f){ return f.name; }).join(', '));
+  bkXuatFile(ds, BK.lan||Date.now(), (window.ME&&ME.owner)?'Admin':((window.ME&&ME.ten)||''), (TT.skFiles||[]).map(function(f){ return f.name; }).join(', '));
 }
 /* lưu đợt kiểm tra lên máy chủ (xuất lại được ở nút 4) */
 function bkLuuDot(){
@@ -1883,7 +1900,7 @@ function bkNapVe(){
   var w=document.getElementById('bkB4'), el=document.getElementById('bkNap'), el5=document.getElementById('bkFile');
   if(!w||!el) return;
   w.style.display='block';
-  if(el5 && !document.getElementById('dsBox')) el5.innerHTML='<div class="hdC" style="margin-top:8px"><b>📂 Nạp file DS Check-in đã kiểm tra (Excel)</b><p class="hint" style="margin:4px 0 8px">File mẫu DS Check-in (mỗi tháng 1 sheet, cột A → AC). App gom khách theo từng căn rồi '+(TOK?'gửi <b>chủ duyệt</b> — chủ duyệt xong mới ghi vào file QUAN LY KHACH HANG.':'ghi vào file QUAN LY KHACH HANG.')+'</p>'
+  if(el5 && !document.getElementById('dsBox')) el5.innerHTML='<div class="hdC" style="margin-top:8px"><b>📂 Nạp file DS Check-in đã kiểm tra (Excel)</b><p class="hint" style="margin:4px 0 8px">File mẫu DS Check-in (mỗi tháng 1 sheet, cột A → AC). App gom khách theo từng căn rồi '+(TOK?'gửi <b>Admin duyệt</b> — Admin duyệt xong mới ghi vào file QUAN LY KHACH HANG.':'ghi vào file QUAN LY KHACH HANG.')+'</p>'
     +'<input type="file" id="dsFile" accept=".xlsx,.xlsm,.xls" style="display:none" onchange="dsChon(this.files[0]);this.value=\'\'">'
     +'<button class="btn" onclick="document.getElementById(\'dsFile\').click()">📂 Chọn file DS Check-in</button><div id="dsBox"></div></div>';
   dsVe();
@@ -1894,7 +1911,7 @@ function bkNapVe(){
     +(all.length?'<div style="max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-bottom:8px"><table style="width:100%;border-collapse:collapse;font-size:.84rem"><thead><tr style="background:#f0fdf4;position:sticky;top:0"><th style="padding:6px;text-align:left">Căn</th><th style="padding:6px;text-align:left">Khách đạt yêu cầu</th><th style="padding:6px;text-align:left">Vào</th><th style="padding:6px;text-align:right">Đã nhận / cần</th><th style="padding:6px;text-align:left">File QLKH</th></tr></thead><tbody>'
       +all.map(function(h){ var q=h.kq; return '<tr style="border-top:1px solid var(--line)"><td style="padding:6px"><b>'+esc(h.room)+'</b></td><td style="padding:6px">'+esc((h.khach||[]).map(function(k){ return k.ten; }).join(', '))+'</td><td style="padding:6px">'+esc(h.start||'')+'</td><td style="padding:6px;text-align:right">'+f(q.nhan)+' / '+f(q.can)+'</td><td style="padding:6px">'+(h.qlkh==='ok'?'<span style="color:#15803d">✓ đã ghi</span>':h.qlkh==='pend'?'📨 chờ duyệt':'<span class="muted">chưa ghi</span>')+'</td></tr>'; }).join('')
       +'</tbody></table></div>':'')
-    +'<button class="btn big ok" '+(ds.length&&!BK.dangNap?'':'disabled style="opacity:.45;cursor:not-allowed"')+' onclick="bkNapTatCa()">'+(BK.dangNap?'⏳ '+BK.dangNap:TOK?'📨 GỬI '+ds.length+' HỢP ĐỒNG ĐẠT CHO CHỦ DUYỆT':'📁 NẠP DANH SÁCH ĐÃ KIỂM TRA ('+ds.length+')')+'</button>';
+    +'<button class="btn big ok" '+(ds.length&&!BK.dangNap?'':'disabled style="opacity:.45;cursor:not-allowed"')+' onclick="bkNapTatCa()">'+(BK.dangNap?'⏳ '+BK.dangNap:TOK?'📨 GỬI '+ds.length+' HỢP ĐỒNG ĐẠT CHO ADMIN DUYỆT':'📁 NẠP DANH SÁCH ĐÃ KIỂM TRA ('+ds.length+')')+'</button>';
 }
 /* ----- Nạp file DS Check-in (.xlsx) đã kiểm tra → ghi vào file QUAN LY KHACH HANG ----- */
 var DS={ wb:null, ten:'', sheet:'', nhom:[], chon:{}, kq:{}, dang:'', ghide:true };
@@ -1952,23 +1969,23 @@ function dsVe(){
     +(TOK?'':'<label class="hint" style="display:flex;gap:6px;align-items:center;margin:0 0 6px"><input type="checkbox" '+(DS.ghide?'checked':'')+' onchange="DS.ghide=this.checked"> Khách đã có trong file (trùng tên) → <b>tự ghi đè</b> thông tin mới. Bỏ chọn = chỉ báo lại để bạn quyết từng căn.</label>')
     +'<div style="max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 8px">'+DS.nhom.map(function(x,i){
       var nb='padding:3px 8px;font-size:.78rem';
-      var k=DS.kq[i], tt=k?(k.gui?'<span style="color:#b45309;font-weight:700">📨 đã gửi — chờ chủ duyệt</span>':k.ok?'<span style="color:#15803d;font-weight:700">✓ '+(k.upd&&k.upd.length?'ghi đè dòng '+esc(k.upd.join(', '))+(k.rows.length>k.upd.length?' · thêm dòng '+esc(k.rows.filter(function(r){ return k.upd.indexOf(r)<0; }).join(', ')):''):'đã ghi dòng '+esc(k.rows.join(', ')))+'</span>'
+      var k=DS.kq[i], tt=k?(k.gui?'<span style="color:#b45309;font-weight:700">📨 đã gửi — chờ Admin duyệt</span>':k.ok?'<span style="color:#15803d;font-weight:700">✓ '+(k.upd&&k.upd.length?'ghi đè dòng '+esc(k.upd.join(', '))+(k.rows.length>k.upd.length?' · thêm dòng '+esc(k.rows.filter(function(r){ return k.upd.indexOf(r)<0; }).join(', ')):''):'đã ghi dòng '+esc(k.rows.join(', ')))+'</span>'
         :k.dang?'<span class="muted">⏳ đang ghi…</span>'
         :k.boqua?'<span class="muted">⏭ đã bỏ qua (khách trùng)</span>'
         :'<span style="color:'+(k.dup?'#b45309':'#b91c1c')+'">'+(k.dup?'⚠️ ':'⛔ ')+esc(k.msg)+'</span>'
           +(k.dup?' <button class="btn o" style="'+nb+'" onclick="dsGhi(['+i+'],false,\'ghide\')">✏️ Ghi đè</button> <button class="btn o" style="'+nb+'" onclick="DS.kq['+i+']={boqua:true};DS.chon['+i+']=false;dsVe()">Bỏ qua</button>'
             :(/chưa OUT/.test(k.msg)?' <button class="btn o" style="'+nb+'" onclick="dsGhi(['+i+'],true)">Vẫn ghi</button>':''))):'';
       return '<label style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px solid var(--line);font-size:.86rem"><input type="checkbox" '+(sel[i]?'checked':'')+' '+(k&&k.ok?'disabled':'')+' onchange="DS.chon['+i+']=this.checked;dsVe()"><span><b>'+esc(x.ma)+'</b> · '+esc(x.khach.map(function(q){ return q.ten; }).join(', '))+(x.bd?' · vào '+esc(x.bd):'')+(tt?'<br>'+tt:'')+'</span></label>'; }).join('')+'</div>'
-    +'<button class="btn big ok" style="margin-top:8px" '+(n&&!DS.dang?'':'disabled style="margin-top:8px;opacity:.45;cursor:not-allowed"')+' onclick="dsGhi()">'+(DS.dang?'⏳ '+DS.dang:TOK?'📨 Gửi '+n+' căn cho chủ duyệt':'📁 Ghi '+n+' căn vào file QUAN LY KHACH HANG')+'</button>';
+    +'<button class="btn big ok" style="margin-top:8px" '+(n&&!DS.dang?'':'disabled style="margin-top:8px;opacity:.45;cursor:not-allowed"')+' onclick="dsGhi()">'+(DS.dang?'⏳ '+DS.dang:TOK?'📨 Gửi '+n+' căn cho Admin duyệt':'📁 Ghi '+n+' căn vào file QUAN LY KHACH HANG')+'</button>';
 }
-/* Nhân viên: gửi cả lô (mỗi căn 1 đề xuất cùng mã lô) → chủ duyệt cả lô ở mục Đề xuất chờ duyệt */
+/* Nhân viên: gửi cả lô (mỗi căn 1 đề xuất cùng mã lô) → Admin duyệt cả lô ở mục Đề xuất chờ duyệt */
 function dsGui(){
   var ds=DS.nhom.map(function(x,i){ return i; }).filter(function(i){ return DS.chon[i] && !(DS.kq[i]&&(DS.kq[i].ok||DS.kq[i].gui)); });
   if(!ds.length) return;
-  if(!confirm('Gửi '+ds.length+' căn từ sheet '+DS.sheet+' cho chủ duyệt?')) return;
+  if(!confirm('Gửi '+ds.length+' căn từ sheet '+DS.sheet+' cho Admin duyệt?')) return;
   var lo='LO'+Date.now().toString(36)+Math.random().toString(36).slice(2,5), src=DS.ten+' · '+DS.sheet.trim(), j=0, ok=0;
   var tiep=function(){
-    if(j>=ds.length){ DS.dang=''; dsVe(); toast((ok<ds.length?'⚠️ ':'✅ ')+'Đã gửi '+ok+'/'+ds.length+' căn — chờ chủ duyệt',7000); return; }
+    if(j>=ds.length){ DS.dang=''; dsVe(); toast((ok<ds.length?'⚠️ ':'✅ ')+'Đã gửi '+ok+'/'+ds.length+' căn — chờ Admin duyệt',7000); return; }
     var i=ds[j++], x=DS.nhom[i]; DS.kq[i]={ dang:true }; DS.dang='Đang gửi '+j+'/'+ds.length+'…'; dsVe();
     luxApi('khadd', tdAuth({ ma:x.ma, guests:x.khach, file:x.key, mode:'ghide', lo:lo, src:src, loN:ds.length, loFirst:j===1?1:0, kq:'Đã kiểm tra (file DS Check-in)' }), true).then(function(d){
       if(d&&d.ok&&d.proposed){ DS.kq[i]={ gui:true }; ok++; } else DS.kq[i]={ msg:(d&&(d.msg||d.err))||'Lỗi máy chủ' };
@@ -2009,13 +2026,13 @@ function dsGhi(chiSo, force, mode){
 }
 function bkNapTatCa(){
   var ds=bkDat(); if(!ds.length) return;
-  if(!confirm((TOK?'Gửi chủ duyệt ':'Ghi ')+ds.length+' hợp đồng ĐẠT'+(TOK?'':' vào file QUAN LY KHACH HANG')+'?\n\n'+ds.map(function(h){ return '• '+h.room+' — '+h.khach.map(function(k){ return k.ten; }).join(', '); }).join('\n'))) return;
+  if(!confirm((TOK?'Gửi Admin duyệt ':'Ghi ')+ds.length+' hợp đồng ĐẠT'+(TOK?'':' vào file QUAN LY KHACH HANG')+'?\n\n'+ds.map(function(h){ return '• '+h.room+' — '+h.khach.map(function(k){ return k.ten; }).join(', '); }).join('\n'))) return;
   var i=0, ok=0, loi=[];
   var tiep=function(){
     if(i>=ds.length){
       BK.dangNap=''; bkVe(); tdTai();
       if(loi.length) alert('Đã ghi '+ok+'/'+ds.length+' hợp đồng.\n\nChưa ghi được:\n'+loi.join('\n')+'\n\n(Căn còn khách cũ chưa OUT: OUT trước rồi bấm nút trên thẻ đó.)');
-      else toast(TOK?'📨 Đã gửi '+ok+' hợp đồng — chờ chủ duyệt':'✅ Đã ghi '+ok+' hợp đồng vào file Quản lý khách hàng',5000);
+      else toast(TOK?'📨 Đã gửi '+ok+' hợp đồng — chờ Admin duyệt':'✅ Đã ghi '+ok+' hợp đồng vào file Quản lý khách hàng',5000);
       return;
     }
     var h=ds[i++]; BK.dangNap='Đang ghi '+i+'/'+ds.length+': '+h.room+'…'; h.qlkh='dang'; bkVe();
@@ -2023,7 +2040,7 @@ function bkNapTatCa(){
   };
   tiep();
 }
-// mục 3 tính xong → ghi kết quả từng phòng vào bảng theo dõi (chỉ chủ)
+// mục 3 tính xong → ghi kết quả từng phòng vào bảng theo dõi (chỉ Admin)
 var TD_SIG='';
 function tdGui(KQ){
   if(!window.luxApi||!KQ||!KQ.length) return;
@@ -2057,7 +2074,7 @@ function napChon(n){
   if(n==='le') kpMo();
 }
 
-// ===== Thống kê & xuất DS Check-in theo tháng (chủ) =====
+// ===== Thống kê & xuất DS Check-in theo tháng (Admin) =====
 var TK={ rows:null, chon:{}, tt:'' };
 function tkSo(v){ var n=Number(String(v==null?'':v).replace(/[^\d.\-]/g,'')); return isFinite(n)?n:0; }
 function tkThang(d){ var m=String(d||'').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m?m[3]+'-'+m[2]:''; }
@@ -2423,7 +2440,7 @@ function ttTapCon(items, target){
 // Nội dung chuyển khoản: tiền cọc / tiền thuê (không dấu, chữ hoa; có cả tiếng Anh, Nga)
 var TT_COC=/(^|[^A-Z])(COC|DAT COC|TIEN COC|DEPOSIT|BOOK|BOOKING|GIU PHONG|GIU CHO|DAT CHO|ZALOG|PREDOPLAT)([^A-Z]|$)|ЗАЛОГ|ДЕПОЗИТ|БРОН|ПРЕДОПЛАТ/,
     TT_THUE=/(^|[^A-Z])(TIEN NHA|TIEN PHONG|TIEN THUE|THUE NHA|THUE PHONG|THANH TOAN|RENT|RENTAL|PAYMENT|ARENDA|OPLATA|THANG)([^A-Z]|$)|АРЕНД|ОПЛАТ|КВАРТИР/;
-/** Kiểm tra thanh toán đợt 1 — quy tắc của chủ:
+/** Kiểm tra thanh toán đợt 1 — quy tắc của Admin:
  *  1. Tiền thuê đợt 1 X = giá thuê × (y − x + 1)/30 (x = ngày check-in, y = ngày kết thúc đợt 1), làm tròn đến nghìn gần nhất (như hợp đồng)
  *  2. Tổng các đợt tiền cọc (nội dung ghi cọc/book…) = tiền cọc hợp đồng Y
  *  3. Tổng khách đã chuyển = X + Y
