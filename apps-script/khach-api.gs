@@ -557,7 +557,9 @@ function khApplyAdds_(adds) {
       const toa = blk[0].toa || (it.ma.split('-')[1] || '');
       const moi = it.guests.filter((g, i) => !khop[i]);
       const slots = blk.filter(x => !x.ten).map(x => x.row), need = moi.length - slots.length;
+      const KHACH_PHU = ['ten', 'ns', 'qt', 'gt', 'cccd', 'hc', 'dc', 'lt'];   // khách phụ: chỉ thông tin khách + hạn lưu trú (HĐ, giá… đã có ở khách chính)
       const ghi = (r, g) => {
+        if (r !== blk[0].row) { const o = {}; KHACH_PHU.forEach(k => { if (g[k] != null && g[k] !== '') o[k] = g[k]; }); g = o; }
         const sp = editSpec_(g);
         sp.setV.D = it.ma; sp.kinds.D = 'text'; sp.setV.C = toa; sp.kinds.C = 'text';
         const x = S.edit(r, {}, sp.setV, sp.kinds, { colFill: { E: 'none' }, skipFormula: true });

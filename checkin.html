@@ -1953,6 +1953,7 @@ function dsDoc(){
     var khach={}; ['ten','ns','qt','gt','cccd','hc','dc','bd','kt','lt','coc','tp','sn','dck','nuoc','bt','ttnp','sale','lh','sdt'].forEach(function(k){ var v=g(k); if(v!=='') khach[k]=v; });
     khach.ten=String(khach.ten).replace(/\s*\(b[ổo]\s*sung\)\s*/i,'').trim();
     var chinh=!!String(g('can')).trim();
+    if(!chinh){ var kp={}; ['ten','ns','qt','gt','cccd','hc','dc','lt'].forEach(function(k){ if(khach[k]) kp[k]=khach[k]; }); khach=kp; }   // khách phụ: chỉ thông tin khách + hạn lưu trú
     if(!cur || cur.ma!==ma || (chinh && cur.khach.length && cur.coChinh)){ cur={ ma:ma, khach:[], coChinh:false, bd:'' }; DS.nhom.push(cur); }
     if(chinh){ cur.coChinh=true; if(!cur.bd) cur.bd=khach.bd||''; }
     cur.khach.push(khach);
