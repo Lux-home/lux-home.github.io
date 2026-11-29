@@ -17,7 +17,7 @@ function hdPerm_(p) {
   const c = hdPermCfg_(), out = { ok: true, on: !!c.on, list: c.list || [], me: { ok: hdUpOk_(who), ma: who.ma, ten: who.ten } };
   if (who.owner) {
     const seen = {}, staff = [];
-    const add = (ma, ten) => { ma = String(ma || '').trim(); if (!ma || /^ADMIN$/i.test(ma) || seen[ma.toUpperCase()]) return; seen[ma.toUpperCase()] = 1; staff.push({ ma: ma, ten: String(ten || '').trim() }); };
+    const add = (ma, ten) => { ma = String(ma || '').trim(); if (!ma || /^(ADMIN|CHỦ|CHU)$/i.test(ma) || seen[ma.toUpperCase()]) return; seen[ma.toUpperCase()] = 1; staff.push({ ma: ma, ten: String(ten || '').trim() }); };
     (c.list || []).forEach(x => add(x.ma, x.ten));
     try { const sh = nkSheet_(), n = sh.getLastRow(); if (n > 1) sh.getRange(2, 2, n - 1, 2).getDisplayValues().reverse().forEach(r => add(r[0], r[1])); } catch (e) {}
     out.staff = staff.sort((a, b) => a.ten.localeCompare(b.ten));

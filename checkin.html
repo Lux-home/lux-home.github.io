@@ -1379,7 +1379,7 @@ function hdTaiPdfJs(){
 var HDP={ on:false, list:[], staff:[], me:{ ok:true }, mo:false };
 function hdPermTai(){
   if(!window.luxApi) return;
-  luxApi('hdperm', tdAuth({}), true).then(function(d){ if(!d||!d.ok) return; HDP.on=d.on; HDP.list=d.list||[]; HDP.staff=d.staff||[]; HDP.me=d.me||{ok:true}; hdPermVe(); }).catch(function(){});
+  luxApi('hdperm', tdAuth({}), true).then(function(d){ if(!d||!d.ok) return; HDP.on=d.on; HDP.list=d.list||[]; HDP.staff=(d.staff||[]).filter(function(x){ return !/^(ADMIN|CHỦ|CHU)$/i.test(String(x.ma).trim()); }); HDP.me=d.me||{ok:true}; hdPermVe(); }).catch(function(){});
 }
 function hdPermVe(){
   var no=document.getElementById('hdUpNo'), bt=document.getElementById('hdUpBtn'), el=document.getElementById('hdPerm');
