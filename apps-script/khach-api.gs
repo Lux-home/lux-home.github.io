@@ -462,7 +462,23 @@ function xlsmSession_() {
     s = s.slice(0, sdB) + body + s.slice(sdE); dirty = true;
     return stat;
   }
-  return { chuanHoa: chuanHoa, edit: edit, commit: commit, scanShifted: scanShifted, blockExtras: blockExtras, delRows: delRows, insRows: insRows, findBlock: findBlock, promote: promote };
+  /** Cột tiền ghi tắt (vd 150 = 150.000): số > 0 và < 1000 → nhân 1000. */
+  function nhanNghin(cols) {
+    const out = [];
+    s = s.replace(/<row\b[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g, rx => {
+      const n = +(rx.match(/ r="(\d+)"/) || [])[1]; if (!(n > 8)) return rx;
+      const cs = parseRow(rx); let x = rx;
+      cols.forEach(L => {
+        const c = cs[colNum_(L)]; if (!c || /<f[ >]/.test(c.xml) || !(c.t === '' || c.t === 'n')) return;
+        const v = +cellVal(c); if (!(v > 0 && v < 1000)) return;
+        x = x.replace(c.xml, () => c.xml.replace(/<v>[^<]*<\/v>/, '<v>' + Math.round(v * 1000) + '</v>')); out.push(L + n + ': ' + v + '→' + Math.round(v * 1000));
+      });
+      return x;
+    });
+    if (out.length) dirty = true;
+    return out;
+  }
+  return { nhanNghin: nhanNghin, chuanHoa: chuanHoa, edit: edit, commit: commit, scanShifted: scanShifted, blockExtras: blockExtras, delRows: delRows, insRows: insRows, findBlock: findBlock, promote: promote };
 }
 /** Sửa 1 dòng và ghi ngay (dùng cho hàm thử). */
 function xlsmEditRow_(rowNum, expect, setV, kinds, opt) {
@@ -1170,4 +1186,16 @@ function chuanHoaChay_(thu) {
     if (cpId) { try { DriveApp.getFileById(cpId).setTrashed(true); } catch (e) {} }
     KH_TARGET = QLKH_ID; KH_TEST = false; lock.releaseLock();
   }
+}
+
+/** Cột nước (S) và phí dịch vụ (T): 150/200/250 → 150.000/200.000/250.000 (có sao lưu trước). */
+function nhanNghinNuocDV() {
+  const lock = LockService.getScriptLock(); lock.waitLock(60000);
+  if (khPending_().length) { lock.releaseLock(); Logger.log('Đang có thay đổi chờ ghi — chạy lại sau'); return; }
+  try {
+    Logger.log('Đã sao lưu: ' + maybeBackup_('TRUOC_NHAN_NGHIN', true));
+    const S = xlsmSession_(), r = S.nhanNghin(['S', 'T']);
+    Logger.log('Đã sửa ' + r.length + ' ô: ' + r.join(' | '));
+    Logger.log('Ghi file: ' + JSON.stringify(S.commit()));
+  } finally { lock.releaseLock(); }
 }
