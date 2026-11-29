@@ -95,6 +95,10 @@
       <span>🧾 Nhật ký bill đã nạp (tháng này)</span>
       <button id="logClear" style="font-size:.72rem;font-weight:700;color:var(--red);background:none;border:0;cursor:pointer">Xóa nhật ký</button>
     </div>
+    <div id="searchBox" style="display:none;margin-top:10px">
+      <input id="toaSearch" type="search" inputmode="text" autocomplete="off" placeholder="🔎 Gõ mã toà để lọc (VD: T14 hoặc 14) · hoặc số phòng / tên khách" style="width:100%;box-sizing:border-box;padding:12px 14px;font-size:1rem;border:1px solid var(--line);border-radius:12px">
+      <div id="searchInfo" class="hint" style="margin-top:6px"></div>
+    </div>
     <div id="list"></div>
   </div>
   <div id="toast" style="display:none;position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1f2d33;color:#fff;padding:10px 16px;border-radius:10px;font-size:.84rem;font-weight:700;z-index:60;max-width:92%;box-shadow:0 6px 24px rgba(0,0,0,.3)"></div>
@@ -404,6 +408,18 @@ function renderList(thang){
   var list=document.getElementById('list'); list.innerHTML='';
   var items=Object.keys(BL).map(function(R){ return BL[R]; }).sort(function(a,b){ return cmpRoom(a.room,b.room); });
   document.getElementById('logHead').style.display = items.length ? 'flex' : 'none';
+  document.getElementById('searchBox').style.display = items.length ? 'block' : 'none';
+  var q=(document.getElementById('toaSearch').value||'').toUpperCase().replace(/\s+/g,'');
+  var all=items.length;
+  if(q){
+    var mT=q.match(/^T?(\d+)$/);
+    items=items.filter(function(e){
+      if(mT) return roomKey(e.room)[0]===parseInt(mT[1],10);             // gõ T14 hoặc 14 → đúng toà T14
+      var c=findByRoom(e.room), ten=c&&c.ten?String(c.ten).toUpperCase().replace(/\s+/g,''):'';
+      return String(e.room||'').toUpperCase().replace(/\s+/g,'').indexOf(q)>=0 || ten.indexOf(q)>=0;
+    });
+  }
+  document.getElementById('searchInfo').textContent = q ? ('Đang lọc "'+q+'": '+items.length+' / '+all+' bill') : '';
   items.forEach(function(e){ list.appendChild(logCard(e, thang)); });
 }
 function logCard(e, thang){
@@ -494,6 +510,7 @@ document.getElementById('tReset').onclick=function(){
 document.getElementById('btnReport').onclick=toggleReport;
 document.getElementById('btnTpl').onclick=toggleTpl;
 document.getElementById('logClear').onclick=function(){ clearLog(document.getElementById('thang').value.trim()); };
+document.getElementById('toaSearch').addEventListener('input',function(){ renderList(document.getElementById('thang').value.trim()); });
 document.getElementById('thang').addEventListener('change',function(){ var t=this.value.trim(); logLoad(t); renderList(t); if(reportOpen) renderReport(); });
 loadData();   // tự mở ngay, không cần đăng nhập
 // Service worker: tự tải lại khi có bản mới (tránh kẹt bản cũ trong bộ nhớ đệm)
