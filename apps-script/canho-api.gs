@@ -45,7 +45,9 @@ function handle_(a, p) {
   const role = roleOf_(p.pw);
   if (a === 'ping') return { ok: true, v: 1 };
   if (a === 'login') return role ? { ok: true, role: role } : { ok: false, err: 'badpw' };
-  if (a === 'nvlog') return nvLog_(p);   // nhân viên ghi nhật ký (xác minh bằng token app phụ)
+  if (a === 'nvlog') return nvLog_(p);
+  if (a === 'blget') return blGet_(p);   // bill bị báo lỗi (trang Gửi hóa đơn)
+  if (a === 'blset') return blSet_(p);   // nhân viên ghi nhật ký (xác minh bằng token app phụ)
   // kho hợp đồng: tự xác thực (Admin / mật khẩu duyệt check-in / token nhân viên)
   if (a === 'hdsession') return hdSession_(p);
   if (a === 'hdlist')    return hdList_(p);

@@ -30,6 +30,17 @@
   .row.sent{background:rgba(18,161,80,.30);border-color:var(--green)}
   .row.unsent{background:rgba(192,57,43,.26);border-color:var(--red)}
   .row.flag{background:rgba(183,121,31,.30);border-color:var(--amber)}
+  .row.err{background:rgba(142,68,173,.30);border:2px solid #8e44ad;box-shadow:0 0 0 3px rgba(142,68,173,.25)}
+  .errb{font-weight:800;color:#fff;background:#8e44ad;font-size:.74rem;padding:2px 8px;border-radius:999px}
+  .errnote{display:block;margin-top:4px;color:#6c2b8a;font-weight:700;font-size:.82rem;background:rgba(142,68,173,.12);border-radius:8px;padding:6px 8px}
+  .ebtn{color:#8e44ad;border-color:#8e44ad;background:transparent}
+  .ebtn.on{background:#8e44ad;color:#fff}
+  .sum{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .chip{flex:1;min-width:86px;text-align:center;padding:8px 6px;border-radius:12px;border:2px solid var(--line);background:var(--bg);cursor:pointer;font-weight:800;font-size:.8rem;line-height:1.25}
+  .chip b{display:block;font-size:1.35rem}
+  .chip.on{outline:3px solid var(--cyan)}
+  .errform{width:100%;margin-top:8px}
+  .errform textarea{min-height:60px}
   .row.vacant{background:rgba(192,57,43,.34);border:2px solid var(--red)}
   .sentb{font-weight:800;color:var(--green);font-size:.74rem}
   .unsentb{font-weight:800;color:var(--red);font-size:.74rem}
@@ -95,6 +106,8 @@
       <span>🧾 Nhật ký bill đã nạp (tháng này)</span>
       <button id="logClear" style="font-size:.72rem;font-weight:700;color:var(--red);background:none;border:0;cursor:pointer">Xóa nhật ký</button>
     </div>
+    <div id="billSum" class="sum" style="display:none"></div>
+    <div id="errList"></div>
     <div id="searchBox" style="display:none;margin-top:10px">
       <input id="toaSearch" type="search" inputmode="text" autocomplete="off" placeholder="🔎 Gõ mã toà để lọc (VD: T14 hoặc 14) · hoặc số phòng / tên khách" style="width:100%;box-sizing:border-box;padding:12px 14px;font-size:1rem;border:1px solid var(--line);border-radius:12px">
       <div id="searchInfo" class="hint" style="margin-top:6px"></div>
@@ -198,7 +211,7 @@ function loadData(){
       DUPREP=d.dupRep||[]; renderDupWarn();
       var dt=new Date(); document.getElementById('thang').value=('0'+(dt.getMonth()+1)).slice(-2)+'-'+dt.getFullYear();
       setChoice(LS('bill_choice')||'def');
-      var _t=document.getElementById('thang').value.trim(); logLoad(_t); renderList(_t);
+      var _t=document.getElementById('thang').value.trim(); logLoad(_t); renderList(_t); errLoad(_t);
       if(NVTOK){ var _bt=document.getElementById('btnTpl'); if(_bt) _bt.style.display='none'; var _tw=document.getElementById('tplWrap'); if(_tw) _tw.style.display='none'; }
       document.getElementById('status').textContent=''; }
     else if(NVTOK){ document.getElementById('status').innerHTML='<div style="text-align:center;padding:24px 12px"><div style="font-size:2.2rem">🔒</div><b>Không có quyền Gửi hóa đơn</b><br><span style="color:#888">Tài khoản chưa được cấp quyền này hoặc đã bị khoá. Liên hệ quản lý.</span><br><a href="nv.html" style="color:#0e7ba8;font-weight:700;display:inline-block;margin-top:8px">← Về trang nhân viên</a></div>'; }
@@ -262,10 +275,27 @@ function matchedTenant(text, room){
 document.getElementById('file').addEventListener('change',function(e){
   var fs=Array.prototype.slice.call(e.target.files); e.target.value='';
   var thang=document.getElementById('thang').value.trim()||'';
-  fs.forEach(function(file){ handle(file,thang); });
+  fs.forEach(function(file){ QUEUE.push({file:file, thang:thang}); });
+  QTOTAL+=fs.length; pump();
 });
-function handle(file,thang){
+/* Hàng đợi: nạp 4 ảnh cùng lúc, xong ảnh nào nạp tiếp ảnh sau → chọn bao nhiêu ảnh cũng được, máy chủ không bị nghẽn */
+var QUEUE=[], QRUN=0, QMAX=4, QTOTAL=0, QDONE=0;
+function pump(){
+  while(QRUN<QMAX && QUEUE.length){
+    var j=QUEUE.shift(); QRUN++;
+    (function(){ var fin=false; handle(j.file, j.thang, function(){ if(fin) return; fin=true; QRUN--; QDONE++; qStatus(); pump(); }); })();
+  }
+  qStatus();
+}
+function qStatus(){
+  var st=document.getElementById('status');
+  if(QDONE>=QTOTAL){ if(QTOTAL) st.textContent='✓ Đã nạp xong '+QTOTAL+' ảnh'; QTOTAL=0; QDONE=0; setTimeout(function(){ if(!QTOTAL) st.textContent=''; },3000); return; }
+  st.textContent='⏳ Đang nạp '+QDONE+' / '+QTOTAL+' ảnh (4 ảnh cùng lúc)…';
+}
+function handle(file,thang,done){
+  done=done||function(){};
   var r=new FileReader();
+  r.onerror=done;
   r.onload=function(){
     var im=new Image();
     im.onload=function(){
@@ -273,14 +303,14 @@ function handle(file,thang){
       var fw=Math.round(w*sc),fh=Math.round(h*sc);
       var cv=document.createElement('canvas');cv.width=fw;cv.height=fh;cv.getContext('2d').drawImage(im,0,0,fw,fh);
       var fullData=cv.toDataURL('image/jpeg',0.8);
-      up(file.name, fullData, thang);
+      up(file.name, fullData, thang, done);
     };
-    im.onerror=function(){ up(file.name, r.result, thang); };
+    im.onerror=function(){ up(file.name, r.result, thang, done); };
     im.src=r.result;
   };
   r.readAsDataURL(file);
 }
-function up(fname, fullData, thang){
+function up(fname, fullData, thang, done){
   var room = roomFromName(fname);          // mã phòng lấy từ TÊN FILE (nhanh, không OCR)
   if(room){
     var vac = isVacant(room);
@@ -289,14 +319,14 @@ function up(fname, fullData, thang){
     box._thang=thang; box._full=fullData; box._room=room; box._resolved=true; box._vacant=vac;
     if(c) box._c=c;
     renderCard(box);
-    doUpload(box, room, thang, fullData, false);   // tên file đã có mã → tắt OCR
+    box._end=done; doUpload(box, room, thang, fullData, false);   // tên file đã có mã → tắt OCR
     return;
   }
   // Tên file không có mã phòng đã biết → nhờ MÁY CHỦ đọc (OCR)
   var box2=addRow(fullData, null, 'đang đọc mã phòng…', null, null, thang, true);
   box2._thang=thang; box2._full=fullData;
   var uid='x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  doUpload(box2, uid, thang, fullData, true);
+  box2._end=done; doUpload(box2, uid, thang, fullData, true);
 }
 function doUpload(box, key, thang, fullData, ocrFlag){
   if(window.luxNvLog&&NVTOK) luxNvLog('Tải ảnh hóa đơn', (ocrFlag?'(máy đọc mã phòng từ ảnh)':'Phòng '+key)+' · tháng '+thang, NVTOK);
@@ -306,8 +336,9 @@ function doUpload(box, key, thang, fullData, ocrFlag){
   }catch(e){}
   pollLink(box, key, thang, !!ocrFlag, 0);
 }
+function endBox(box){ if(box._end){ var f=box._end; box._end=null; f(); } }
 function pollLink(box, key, thang, ocrFlag, n){
-  if(n>30){ if(box._loading){ box._loading=false; renderCard(box); } tryFinalize(box); return; }
+  if(n>30){ if(box._loading){ box._loading=false; renderCard(box); } tryFinalize(box); endBox(box); return; }
   callExec(EXEC+'?getbill=1&'+authQ()+'&room='+enc(key)+'&thang='+enc(thang)+'&callback=cb&t='+Date.now(), function(d){
     var link=(d&&d.ok)?(d.link||''):'';
     var room=(d&&d.ok)?(d.room||''):'';
@@ -320,8 +351,8 @@ function pollLink(box, key, thang, ocrFlag, n){
       box._loading=false; renderCard(box);
     }
     tryFinalize(box);
-    if(box._done) return;
-    if(box._link && (!ocrFlag || box._resolved) && !box._c && !box._vacant) return;  // mã phòng lạ → để lại thẻ cảnh báo
+    if(box._done){ endBox(box); return; }
+    if(box._link && (!ocrFlag || box._resolved) && !box._c && !box._vacant){ endBox(box); return; }  // mã phòng lạ → để lại thẻ cảnh báo
     setTimeout(function(){ pollLink(box, key, thang, ocrFlag, n+1); }, 1200);
   }, function(){ setTimeout(function(){ pollLink(box, key, thang, ocrFlag, n+1); }, 1200); });
 }
@@ -334,6 +365,7 @@ function tryFinalize(box){
     box._done=true;
     var rm = box._c ? box._c.phong : box._room;
     var dup=addLog(box._thang, rm, box._link, box._btext, box._vacant);
+    if(ERRS[roomUp(rm)]){ errSet(box._thang, rm, false); toast('🟣 Đã nạp bill mới cho phòng '+rm+' — bỏ đánh dấu lỗi'); }
     if(box.parentNode) box.parentNode.removeChild(box);
     renderList(box._thang);
     if(reportOpen) renderReport();
@@ -393,6 +425,57 @@ function guardSend(e, thang, room){
   }
   return true;
 }
+/* ===== BILL BỊ BÁO LỖI — lưu trên máy chủ, mọi máy (chủ + nhân viên) cùng thấy ===== */
+var ERRS={};          // { ROOM: {room, note, by, t} } của tháng đang xem
+var ERR_EDIT='';      // phòng đang mở ô ghi chú lỗi
+var FILTER='';        // '' | 'wait' | 'sent' | 'err'
+function errAuth(o){ o=o||{}; if(NVTOK){ o.tok=NVTOK; o.dev=devId(); o.devname=devName(); } else { o.pw=PW; } return o; }
+function errLoad(thang){
+  if(!window.luxApi||!thang) return;
+  window.luxApi('blget', errAuth({thang:thang})).then(function(d){
+    if(d&&d.ok&&document.getElementById('thang').value.trim()===thang){ ERRS=d.map||{}; renderList(thang); }
+  }).catch(function(){});
+}
+function errSet(thang, room, on, note){
+  var R=roomUp(room);
+  if(on) ERRS[R]={room:room, note:note||'', by:(NVTOK?'Nhân viên':'Chủ'), t:Date.now()}; else delete ERRS[R];
+  ERR_EDIT=''; renderList(thang);
+  if(window.luxNvLog&&NVTOK) luxNvLog(on?'Báo lỗi bill':'Bỏ lỗi bill', 'Phòng '+room+' · tháng '+thang+(on&&note?' · '+note:''), NVTOK);
+  if(!window.luxApi){ toast('⚠️ Không kết nối máy chủ — lỗi chỉ lưu tạm'); return; }
+  window.luxApi('blset', errAuth({thang:thang, room:room, flag:on?'1':'0', note:note||''}), true).then(function(d){
+    if(d&&d.ok){ ERRS=d.map||ERRS; renderList(thang); } else toast('⚠️ Chưa lưu được lên máy chủ — thử lại');
+  }).catch(function(){ toast('⚠️ Chưa lưu được lên máy chủ — kiểm tra mạng'); });
+}
+setInterval(function(){ if(document.visibilityState==='visible' && !ERR_EDIT) errLoad(document.getElementById('thang').value.trim()); }, 60000);
+function setFilter(f){ FILTER=(FILTER===f)?'':f; renderList(document.getElementById('thang').value.trim()); }
+function renderSum(all, thang){
+  var el=document.getElementById('billSum');
+  if(!all.length && !Object.keys(ERRS).length){ el.style.display='none'; el.innerHTML=''; return; }
+  var sent=0, vac=0, err=Object.keys(ERRS).length, wait=0;
+  all.forEach(function(e){ var R=roomUp(e.room);
+    if(e.vacant) vac++; else if(ERRS[R]) {} else if(isSent(thang,e.room)) sent++; else wait++; });
+  function chip(f,lbl,n,col){ return '<div class="chip'+(FILTER===f?' on':'')+'" style="border-color:'+col+';color:'+col+'" onclick="setFilter(\''+f+'\')"><b>'+n+'</b>'+lbl+'</div>'; }
+  el.style.display='flex';
+  el.innerHTML='<div class="chip'+(FILTER===''?' on':'')+'" onclick="setFilter(\'\')"><b>'+all.length+'</b>Tổng bill đã nạp</div>'
+    +chip('wait','⏳ Chờ gửi',wait,'var(--red)')
+    +chip('sent','✓ Đã gửi',sent,'var(--green)')
+    +chip('err','🟣 Bị báo lỗi',err,'#8e44ad')
+    +(vac?'<div class="chip" style="border-color:var(--red);color:var(--red);cursor:default"><b>'+vac+'</b>🏚️ Phòng trống</div>':'');
+}
+function renderErrList(thang){
+  var el=document.getElementById('errList'), ks=Object.keys(ERRS);
+  if(!ks.length){ el.innerHTML=''; return; }
+  var arr=ks.map(function(R){ return ERRS[R]; }).sort(function(a,b){ return cmpRoom(a.room,b.room); });
+  el.innerHTML='<div style="margin-top:10px;border:2px solid #8e44ad;border-radius:12px;padding:10px 12px;background:rgba(142,68,173,.10)">'
+    +'<div style="font-weight:800;color:#8e44ad">🟣 Danh sách bill bị báo lỗi ('+arr.length+')</div>'
+    +arr.map(function(x){ var has=!!BL[roomUp(x.room)];
+      return '<div style="padding:7px 0;border-top:1px solid rgba(142,68,173,.25);cursor:pointer" onclick="goRoom(\''+esc(x.room).replace(/'/g,'')+'\')">'
+        +'<b>'+esc(x.room)+'</b> <span class="nm">'+esc((findByRoom(x.room)||{}).ten||'')+'</span>'
+        +'<div style="font-size:.84rem;color:#6c2b8a;font-weight:700">📝 '+(x.note?esc(x.note):'<i>(chưa ghi chú)</i>')+'</div>'
+        +'<div class="hint">'+esc(x.by||'')+(x.t?' · '+fmtDT(x.t):'')+(has?'':' · <span style="color:var(--red)">bill chưa nạp trên máy này</span>')+'</div></div>'; }).join('')
+    +'</div>';
+}
+function goRoom(room){ FILTER=''; var s=document.getElementById('toaSearch'); s.value=room; renderList(document.getElementById('thang').value.trim()); s.scrollIntoView({behavior:'smooth',block:'start'}); }
 // Sắp xếp theo mã toà (số sau "T") tăng dần, rồi số phòng tăng dần. VD: 202-T14 < 103-T16 < 103-T17 < 102-T103 < 102-T1717
 function roomKey(r){
   var m=String(r||'').toUpperCase().match(/(\d+)\s*-\s*T\s*(\d+)/);
@@ -409,6 +492,11 @@ function renderList(thang){
   var items=Object.keys(BL).map(function(R){ return BL[R]; }).sort(function(a,b){ return cmpRoom(a.room,b.room); });
   document.getElementById('logHead').style.display = items.length ? 'flex' : 'none';
   document.getElementById('searchBox').style.display = items.length ? 'block' : 'none';
+  renderSum(items, thang); renderErrList(thang);
+  if(FILTER) items=items.filter(function(e){ var R=roomUp(e.room);
+    if(FILTER==='err') return !!ERRS[R];
+    if(e.vacant||ERRS[R]) return false;
+    return FILTER==='sent' ? isSent(thang,e.room) : !isSent(thang,e.room); });
   var q=(document.getElementById('toaSearch').value||'').toUpperCase().replace(/\s+/g,'');
   var all=items.length;
   if(q){
@@ -419,7 +507,8 @@ function renderList(thang){
       return String(e.room||'').toUpperCase().replace(/\s+/g,'').indexOf(q)>=0 || ten.indexOf(q)>=0;
     });
   }
-  document.getElementById('searchInfo').textContent = q ? ('Đang lọc "'+q+'": '+items.length+' / '+all+' bill') : '';
+  var fl={wait:'Chờ gửi',sent:'Đã gửi',err:'Bị báo lỗi'}[FILTER];
+  document.getElementById('searchInfo').textContent = (q||fl) ? ('Đang lọc '+(fl?'['+fl+'] ':'')+(q?'"'+q+'"':'')+': '+items.length+' / '+all+' bill') : '';
   items.forEach(function(e){ list.appendChild(logCard(e, thang)); });
 }
 function logCard(e, thang){
@@ -430,10 +519,12 @@ function logCard(e, thang){
   var mt = (!vacant && btext && hasTenants) ? matchedTenant(btext, room) : null;   // khách của phòng tìm thấy trên bill
   var mismatch = !vacant && !!btext && hasTenants && !mt && !e.ok;      // không thấy ai → nghi sai
   var yellow = !vacant && (!!e.flag || mismatch);
+  var er = ERRS[roomUp(room)] || null;                                  // NHÂN VIÊN / CHỦ BÁO LỖI → tím
   var box=document.createElement('div');
-  box.className='row '+(vacant?'vacant':(yellow?'flag':(sent?'sent':'unsent')));
+  box.className='row '+(er?'err':(vacant?'vacant':(yellow?'flag':(sent?'sent':'unsent'))));
   var info=document.createElement('div'); info.className='info'; info.style.flex='1';
-  var badge = vacant ? ' <span class="unsentb" style="color:var(--red)">🏚️ CĂN HỘ ĐANG TRỐNG</span>'
+  var badge = er ? ' <span class="errb">🟣 BILL LỖI</span>'
+            : vacant ? ' <span class="unsentb" style="color:var(--red)">🏚️ CĂN HỘ ĐANG TRỐNG</span>'
             : yellow ? ' <span class="unsentb" style="color:var(--amber)">⚠️ Nghi sai khách</span>'
             : (sent?' <span class="sentb">'+sentBadge(thang,room)+'</span>':' <span class="unsentb">● Chưa gửi</span>');
   var nameLine = vacant
@@ -443,11 +534,13 @@ function logCard(e, thang){
         : (mt ? '<span class="flagb" style="color:var(--muted)">📄 Bill khớp tên: '+esc(mt.ten)+'</span>' : ''));
   info.innerHTML='<div class="ph">'+esc(room)+(c?' <span class="nm">'+esc(c.ten)+'</span> <span class="qt">'+((c.qt||'').toUpperCase()==='VN'?'VN':'NN')+'</span>':' <span class="nm">'+(vacant?'(phòng trống)':'(không khớp khách)')+'</span>')+badge+'</div>'
     +(link?'<div><a class="vlink" href="'+link+'" target="_blank" rel="noopener">xem bill ↗</a></div>':'')
-    +nameLine;
+    +nameLine
+    +(er?'<span class="errnote">📝 '+(er.note?esc(er.note):'<i>(chưa ghi chú lỗi)</i>')+'<br><span style="font-weight:400;font-size:.74rem">Báo bởi '+esc(er.by||'')+(er.t?' · '+fmtDT(er.t):'')+'</span></span>':'');
   box.appendChild(info);
   var act=document.createElement('div'); act.className='act'; box.appendChild(act);
-  function mk(e){ if(!guardSend(e, thang, room)) return false; markSent(thang, room); if(window.luxNvLog&&NVTOK) luxNvLog('Gửi hóa đơn', 'Phòng '+room+(c?' · '+c.ten:'')+' · tháng '+thang+(c&&c.kenh?' · qua '+c.kenh:''), NVTOK); setTimeout(function(){ renderList(thang); if(reportOpen) renderReport(); },250); return true; }
-  if(vacant){ return box; }                                            // phòng trống: chỉ cảnh báo, không nút gửi
+  function mk(e){ if(ERRS[roomUp(room)] && !confirm('🟣 Bill phòng '+room+' đang bị BÁO LỖI'+(ERRS[roomUp(room)].note?(': '+ERRS[roomUp(room)].note):'')+'.\nVẫn gửi cho khách?')){ if(e){ e.preventDefault(); e.stopPropagation(); } return false; }
+    if(!guardSend(e, thang, room)) return false; markSent(thang, room); if(window.luxNvLog&&NVTOK) luxNvLog('Gửi hóa đơn', 'Phòng '+room+(c?' · '+c.ten:'')+' · tháng '+thang+(c&&c.kenh?' · qua '+c.kenh:''), NVTOK); setTimeout(function(){ renderList(thang); if(reportOpen) renderReport(); },250); return true; }
+  if(vacant){ addErrUI(box, act, thang, room, er); return box; }      // phòng trống: chỉ cảnh báo, không nút gửi
   if(c && c.sdt && c.kenh){
     var msg=buildMsg(c, thang, link);
     if(c.kenh==='wa'){ var a=document.createElement('a'); a.className='wa'; a.href='https://wa.me/'+waNum(c.sdt)+'?text='+encodeURIComponent(msg); a.target='_blank'; a.rel='noopener'; a.textContent='WhatsApp'; a.onclick=mk; act.appendChild(a); }
@@ -455,12 +548,35 @@ function logCard(e, thang){
     else if(c.kenh==='wechat'){ var b=document.createElement('button'); b.className='wc'; b.textContent='WeChat'; b.onclick=function(e){ if(!mk(e)) return; cpy(msg); }; act.appendChild(b); }
   } else if(c && !c.sdt){ var w1=document.createElement('span'); w1.className='warn'; w1.textContent='⚠️ Chưa có SĐT'; act.appendChild(w1); }
   else if(c && !c.kenh){ var w2=document.createElement('span'); w2.className='warn'; w2.textContent='⚠️ Chưa chọn kênh'; act.appendChild(w2); }
-  // Nút: khi đang vàng → xác nhận đúng để bỏ vàng; khi đang bình thường → đánh dấu sai
-  var fb=document.createElement('button'); fb.className='fbtn'+(yellow?' on':'');
-  fb.textContent = yellow ? '✓ Đúng, bỏ cảnh báo' : '⚠️ Đánh dấu sai';
-  fb.onclick=function(){ var R=roomUp(room); if(!BL[R]) return; if(yellow){ BL[R].ok=true; BL[R].flag=false; } else { BL[R].flag=true; BL[R].ok=false; } logSave(thang); renderList(thang); };
-  act.appendChild(fb);
+  // Nghi sai (vàng, máy tự phát hiện) → xác nhận đúng để bỏ vàng
+  if(yellow && !er){
+    var fb=document.createElement('button'); fb.className='fbtn on'; fb.textContent='✓ Đúng, bỏ cảnh báo';
+    fb.onclick=function(){ var R=roomUp(room); if(!BL[R]) return; BL[R].ok=true; BL[R].flag=false; logSave(thang); renderList(thang); };
+    act.appendChild(fb);
+  }
+  addErrUI(box, act, thang, room, er);
   return box;
+}
+// Nút Báo lỗi / Sửa ghi chú / Bỏ lỗi + ô ghi chú lỗi
+function addErrUI(box, act, thang, room, er){
+  var R=roomUp(room);
+  var b=document.createElement('button'); b.className='ebtn'+(er?' on':'');
+  b.textContent = er ? '✏️ Sửa ghi chú lỗi' : '🟣 Báo lỗi';
+  b.onclick=function(){ ERR_EDIT=(ERR_EDIT===R)?'':R; renderList(thang); };
+  act.appendChild(b);
+  if(er){ var c=document.createElement('button'); c.className='ebtn'; c.textContent='✓ Đã sửa, bỏ lỗi';
+    c.onclick=function(){ if(confirm('Bỏ đánh dấu lỗi bill phòng '+room+'?')) errSet(thang, room, false); }; act.appendChild(c); }
+  if(ERR_EDIT===R){
+    var f=document.createElement('div'); f.className='errform';
+    f.innerHTML='<div class="lb" style="margin-top:0;color:#8e44ad">Ghi chú lỗi bill '+esc(room)+'</div>'
+      +'<textarea placeholder="VD: sai chỉ số điện, thiếu tiền nước, nhầm tên khách…"></textarea>'
+      +'<div class="act" style="margin-top:6px"><button class="ebtn on">💾 Lưu lỗi</button><button class="ebtn">Hủy</button></div>';
+    var ta=f.querySelector('textarea'); ta.value=er?(er.note||''):'';
+    var bs=f.querySelectorAll('button');
+    bs[0].onclick=function(){ var n=ta.value.trim(); if(!n){ ta.focus(); toast('Ghi rõ lỗi gì để người sửa biết'); return; } errSet(thang, room, true, n); };
+    bs[1].onclick=function(){ ERR_EDIT=''; renderList(thang); };
+    box.appendChild(f); setTimeout(function(){ try{ ta.focus(); }catch(e){} }, 50);
+  }
 }
 function renderCard(box){
   var c=box._c, info=box._info, act=box._act, thang=box._thang, link=box._link||'';
@@ -511,7 +627,7 @@ document.getElementById('btnReport').onclick=toggleReport;
 document.getElementById('btnTpl').onclick=toggleTpl;
 document.getElementById('logClear').onclick=function(){ clearLog(document.getElementById('thang').value.trim()); };
 document.getElementById('toaSearch').addEventListener('input',function(){ renderList(document.getElementById('thang').value.trim()); });
-document.getElementById('thang').addEventListener('change',function(){ var t=this.value.trim(); logLoad(t); renderList(t); if(reportOpen) renderReport(); });
+document.getElementById('thang').addEventListener('change',function(){ var t=this.value.trim(); ERRS={}; FILTER=''; logLoad(t); renderList(t); errLoad(t); if(reportOpen) renderReport(); });
 loadData();   // tự mở ngay, không cần đăng nhập
 // Service worker: tự tải lại khi có bản mới (tránh kẹt bản cũ trong bộ nhớ đệm)
 if("serviceWorker" in navigator){
