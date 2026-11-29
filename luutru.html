@@ -388,12 +388,14 @@ function ltNutGC(x){
 }
 function ltTai(){
   if(!window.luxApi) return;
-  luxApi('ltlist', ltAuth({}), true).then(function(d){ if(d&&d.ok){ LT.items=d.items||{}; LT.ok=true; if(LT.last) render(LT.last); } }).catch(function(){});
-  luxApi('ltlienhe', ltAuth({}), true).then(function(d){ if(d&&d.ok){ LT.lh=d.map||{}; if(LT.last) render(LT.last); } }).catch(function(){});
+  // hiện ngay từ bộ nhớ máy, rồi cập nhật ngầm
+  try{ var c1=JSON.parse(localStorage.getItem('lt_items')||'null'); if(c1){ LT.items=c1; LT.ok=true; } var c2=JSON.parse(localStorage.getItem('lt_lh')||'null'); if(c2) LT.lh=c2; }catch(e){}
+  luxApi('ltlist', ltAuth({}), true).then(function(d){ if(d&&d.ok){ LT.items=d.items||{}; LT.ok=true; try{localStorage.setItem('lt_items',JSON.stringify(LT.items));}catch(e){} if(LT.last) render(LT.last); } }).catch(function(){});
+  luxApi('ltlienhe', ltAuth({}), true).then(function(d){ if(d&&d.ok){ LT.lh=d.map||{}; try{localStorage.setItem('lt_lh',JSON.stringify(LT.lh));}catch(e){} if(LT.last) render(LT.last); } }).catch(function(){});
 }
 function ltDem(ma,ten,k,kenh){
   if(!LT.ok||!window.luxApi) return;
-  luxApi('ltnhac', ltAuth({ ma:ma, ten:ten, kind:k, kenh:kenh }), true).then(function(d){ if(d&&d.ok){ LT.items[d.key]=d.item; if(LT.last) render(LT.last); } }).catch(function(){});
+  luxApi('ltnhac', ltAuth({ ma:ma, ten:ten, kind:k, kenh:kenh }), true).then(function(d){ if(d&&d.ok){ LT.items[d.key]=d.item; try{localStorage.setItem('lt_items',JSON.stringify(LT.items));}catch(e){} if(LT.last) render(LT.last); } }).catch(function(){});
 }
 var LT_ST=['Đang gia hạn','Đã gia hạn – chờ cập nhật giấy tờ','Khách về nước','Khách đã chuyển đi','Đang gia hạn hợp đồng','Khác'];
 var LTC={ ma:'', ten:'', st:'' };
@@ -415,7 +417,7 @@ function ltLuu(xoa){
   if(!xoa && !note){ toast('Nhập nội dung ghi chú'); return; }
   luxApi('ltnote', ltAuth({ ma:LTC.ma, ten:LTC.ten, st:st, note:note }), true).then(function(d){
     if(!d||!d.ok){ toast('⛔ Không lưu được: '+((d&&(d.msg||d.err))||'')); return; }
-    LT.items[d.key]=d.item; document.getElementById('ltM').style.display='none'; if(LT.last) render(LT.last);
+    LT.items[d.key]=d.item; try{localStorage.setItem('lt_items',JSON.stringify(LT.items));}catch(e){} document.getElementById('ltM').style.display='none'; if(LT.last) render(LT.last);
     toast(xoa?'Đã xoá ghi chú':'✅ Đã lưu ghi chú — mọi máy đều thấy');
   }).catch(function(){ toast('⛔ Không kết nối được máy chủ'); });
 }

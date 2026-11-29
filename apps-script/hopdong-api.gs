@@ -398,6 +398,6 @@ function ltLienHe_(p) {
   };
   rows.forEach(r => { if (blk.length && (r.ma !== blk[0].ma || r.row !== blk[blk.length - 1].row + 1)) xong(); if (r.ma) blk.push(r); else xong(); });
   xong();
-  try { C.put(k, JSON.stringify(map), 600); } catch (e) {}
+  try { C.put(k, JSON.stringify(map), 21600); } catch (e) {}
   return { ok: true, map: map };
 }
