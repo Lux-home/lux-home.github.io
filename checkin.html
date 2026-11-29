@@ -1729,7 +1729,7 @@ function bkHD(){
 function bkVe(){
   var s2=document.getElementById('bkSK'), s3=document.getElementById('bkKQ'); if(!s2||!s3) return;
   {
-    s2.innerHTML=(TT.skFiles.length?TT.skFiles.map(function(f,i){ return '<div class="kpFile"><div class="kpFn">📄 '+esc(f.name)+' — '+f.n+' giao dịch tiền vào</div><button class="btn o" style="width:auto;padding:8px 14px;white-space:nowrap" onclick="skXem('+i+')">👁 Xem sao kê</button><button class="btn o kpX" onclick="ttBoSK('+i+')">✕</button></div>'; }).join(''):'<p class="hint" style="margin:0 0 6px">Chưa tải sao kê — bước 3 tạm đối chiếu theo ảnh chuyển khoản trong hợp đồng.</p>')
+    s2.innerHTML=(TT.skFiles.length?'<p class="hint" style="margin:0 0 6px">💾 Sao kê được lưu trên máy này — tắt app mở lại vẫn còn. Bấm ✕ để xoá từng file.</p>'+TT.skFiles.map(function(f,i){ return '<div class="kpFile"><div class="kpFn">📄 '+esc(f.name)+' — '+f.n+' giao dịch tiền vào</div><button class="btn o" style="width:auto;padding:8px 14px;white-space:nowrap" onclick="skXem('+i+')">👁 Xem sao kê</button><button class="btn o kpX" title="Xoá sao kê này" onclick="ttBoSK('+i+')">✕</button></div>'; }).join('')+(TT.skFiles.length>1?'<button class="btn o" style="width:auto;padding:7px 14px;margin:4px 0 8px;color:#c0392b;border-color:#c0392b" onclick="ttBoHetSK()">🗑 Xoá hết sao kê</button>':''):'<p class="hint" style="margin:0 0 6px">Chưa tải sao kê — bước 3 tạm đối chiếu theo ảnh chuyển khoản trong hợp đồng.</p>')
       +((TT.choMK&&TT.choMK.length)?'<div class="hdC"><b>🔒 File sao kê có mật khẩu</b>'+(TT.saiMK?'<div class="kpW r">⛔ Mật khẩu không đúng, nhập lại</div>':'')
         +'<div class="row2"><input type="password" id="bkMK" placeholder="Mật khẩu file sao kê" autocomplete="off" style="flex:1 1 180px" onkeydown="if(event.key===\'Enter\')bkMoKhoa()"><button class="btn ok" onclick="bkMoKhoa()">🔓 Mở file</button></div>'
         +'<label class="hint" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="bkNho" checked> Nhớ mật khẩu trên máy này</label></div>':'')
@@ -2572,7 +2572,7 @@ function ttSaoKe(list){
       TT.skFiles=TT.skFiles.filter(function(x){ return x.name!==f.name; }).concat([{ name:f.name, n:rows.length }]);
       TT.sk=TT.sk.filter(function(x){ return x.file!==f.name; }).concat(rows);
     }).catch(function(e){ if(e&&e.canMK){ canMK.push(f); if(e.sai) sai=true; } else loi.push('⛔ '+String(e&&e.message||e)); }); }))
-  .then(function(){ TT.choMK=canMK; TT.saiMK=sai; napLoi('ttLoi', loi); napLoi('pdfLoi', loi); ttVe(); bkVe(); if(canMK.length) setTimeout(function(){ var p=document.getElementById('ttMK'); if(p) p.focus(); },50); });
+  .then(function(){ if(files.length>canMK.length) skLuu(); TT.choMK=canMK; TT.saiMK=sai; napLoi('ttLoi', loi); napLoi('pdfLoi', loi); ttVe(); bkVe(); if(canMK.length) setTimeout(function(){ var p=document.getElementById('ttMK'); if(p) p.focus(); },50); });
 }
 function ttMoKhoa(){
   var v=document.getElementById('ttMK').value; if(!v){ toast('Nhập mật khẩu file sao kê'); return; }
@@ -2601,7 +2601,22 @@ function skLoc(){
   document.getElementById('skN').textContent=(q?'Tìm thấy '+ds.length+' / '+SKX.length+' giao dịch':'Tất cả '+SKX.length+' giao dịch')+' · tổng '+tong.toLocaleString('vi-VN')+'đ';
   document.getElementById('skB').innerHTML=ds.slice(0,1500).map(function(x,i){ return '<tr style="border-top:1px solid var(--line)"><td style="padding:6px 8px" class="muted">'+(i+1)+'</td><td style="padding:6px 8px;white-space:nowrap">'+esc(x.ngay)+'</td><td style="padding:6px 8px;text-align:right;font-weight:700;color:#15803d;white-space:nowrap">'+(+x.so||0).toLocaleString('vi-VN')+'</td><td style="padding:6px 8px">'+esc(x.nd)+'</td>'+(coTen?'<td style="padding:6px 8px">'+esc(x.ten||'')+'</td>':'')+'</tr>'; }).join('')||'<tr><td colspan="5" class="muted" style="padding:14px">Không có giao dịch khớp</td></tr>';
 }
-function ttBoSK(i){ var n=TT.skFiles[i].name; TT.skFiles.splice(i,1); TT.sk=TT.sk.filter(function(x){ return x.file!==n; }); ttVe(); bkVe(); }
+function ttBoSK(i){ var f=TT.skFiles[i]; if(!f) return; if(!confirm('Xoá sao kê "'+f.name+'" ('+f.n+' giao dịch) khỏi máy này?')) return;
+  var n=f.name; TT.skFiles.splice(i,1); TT.sk=TT.sk.filter(function(x){ return x.file!==n; }); skLuu(); ttVe(); bkVe(); toast('Đã xoá sao kê '+n); }
+function ttBoHetSK(){ if(!TT.skFiles.length) return; if(!confirm('Xoá TẤT CẢ '+TT.skFiles.length+' file sao kê đã lưu trên máy này?')) return;
+  TT.skFiles=[]; TT.sk=[]; skLuu(); ttVe(); bkVe(); toast('Đã xoá hết sao kê'); }
+/* ===== Lưu sao kê trên MÁY NÀY (IndexedDB) — tắt app mở lại vẫn còn, chỉ mất khi bấm Xoá ===== */
+function skDB(){ return new Promise(function(ok,no){ try{ var r=indexedDB.open('luxhome_saoke',1); r.onupgradeneeded=function(){ r.result.createObjectStore('kv'); }; r.onsuccess=function(){ ok(r.result); }; r.onerror=function(){ no(r.error); }; }catch(e){ no(e); } }); }
+function skLuu(){
+  var data={ files:TT.skFiles, sk:TT.sk.map(function(x){ var o={}; Object.keys(x).forEach(function(k){ if(k.charAt(0)!=='_') o[k]=x[k]; }); return o; }), t:Date.now() };
+  skDB().then(function(db){ var tx=db.transaction('kv','readwrite'); tx.objectStore('kv').put(data,'saoke'); }).catch(function(){ toast('⚠️ Không lưu được sao kê trên máy này'); });
+}
+function skKhoiPhuc(){
+  skDB().then(function(db){ var rq=db.transaction('kv','readonly').objectStore('kv').get('saoke'); rq.onsuccess=function(){ var d=rq.result;
+    if(!d||!d.files||!d.files.length||TT.skFiles.length) return;
+    TT.skFiles=d.files; TT.sk=d.sk||[]; TT.skLuuLuc=d.t;
+    try{ ttVe(); }catch(e){} try{ bkVe(); }catch(e){} }; }).catch(function(){});
+}
 // thêm ảnh bill: đọc → tự nhận phòng theo nội dung CK → lưu
 function ttBill(list){
   var files=[].slice.call(list||[]); document.getElementById('ttBF').value='';
@@ -2661,7 +2676,7 @@ function ttVe(){
   if(!keys.length){ el.innerHTML='<div class="card muted">Chưa có khách nào đã duyệt để kiểm tra.</div>'; return; }
   var h='<div class="card"><div class="lb">1 · Tháng check-in</div><div class="tkM">'+keys.map(function(k){ return '<button class="tkB'+(TT.chon[k]?' on':'')+'" onclick="ttChonT(\''+k+'\')">'+tkTenThang(k).replace('Tháng ','T')+'<small>'+ms[k]+' phòng</small></button>'; }).join('')+'</div></div>';
   h+='<div class="card"><div class="lb">2 · Sao kê ngân hàng (Excel tải từ ngân hàng)</div>'+
-    (TT.skFiles.length?TT.skFiles.map(function(f,i){ return '<div class="kpFile"><div class="kpFn">📄 '+esc(f.name)+' — '+f.n+' giao dịch tiền vào</div><button class="btn o" style="width:auto;padding:8px 14px;white-space:nowrap" onclick="skXem('+i+')">👁 Xem sao kê</button><button class="btn o kpX" onclick="ttBoSK('+i+')">✕</button></div>'; }).join(''):'<p class="hint" style="margin-top:0">Chưa có sao kê — điều kiện 1 (đối chiếu sao kê) sẽ chưa kiểm tra được.</p>')+
+    (TT.skFiles.length?'<p class="hint" style="margin:0 0 6px">💾 Sao kê được lưu trên máy này — tắt app mở lại vẫn còn. Bấm ✕ để xoá từng file.</p>'+TT.skFiles.map(function(f,i){ return '<div class="kpFile"><div class="kpFn">📄 '+esc(f.name)+' — '+f.n+' giao dịch tiền vào</div><button class="btn o" style="width:auto;padding:8px 14px;white-space:nowrap" onclick="skXem('+i+')">👁 Xem sao kê</button><button class="btn o kpX" title="Xoá sao kê này" onclick="ttBoSK('+i+')">✕</button></div>'; }).join('')+(TT.skFiles.length>1?'<button class="btn o" style="width:auto;padding:7px 14px;margin:4px 0 8px;color:#c0392b;border-color:#c0392b" onclick="ttBoHetSK()">🗑 Xoá hết sao kê</button>':''):'<p class="hint" style="margin-top:0">Chưa có sao kê — điều kiện 1 (đối chiếu sao kê) sẽ chưa kiểm tra được.</p>')+
     ((TT.choMK&&TT.choMK.length)?'<div class="hdC"><b>🔒 File sao kê có mật khẩu</b><div class="hint" style="margin-top:2px">'+TT.choMK.map(function(f){ return esc(f.name); }).join('<br>')+'</div>'+
       (TT.saiMK?'<div class="kpW r">⛔ Mật khẩu không đúng, nhập lại</div>':'')+
       '<div class="row2"><input type="password" id="ttMK" placeholder="Mật khẩu file sao kê" autocomplete="off" style="flex:1 1 180px" onkeydown="if(event.key===\'Enter\')ttMoKhoa()"><button class="btn ok" style="flex:0 0 auto" onclick="ttMoKhoa()">🔓 Mở</button></div>'+
@@ -2737,6 +2752,8 @@ function ttXuat(){
   }).catch(function(e){ toast('❌ '+String(e&&e.message||e)); }).then(function(){ b.disabled=false; b.textContent='⬇️ Xuất báo cáo Excel'; });
 }
 
+// mở app: khôi phục sao kê đã lưu trên máy (chỉ máy Admin — nhân viên không có mục sao kê)
+if(!TOK) skKhoiPhuc();
 </script>
 <script src="luxbell.js"></script>
 </body>
