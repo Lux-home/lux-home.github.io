@@ -178,9 +178,11 @@
       <div class="card napP" id="napPdf" style="display:none">
         <div class="lb">Bổ sung khách check-in</div>
         <div class="bkB"><span>1</span>Nạp hợp đồng PDF</div>
+        <div id="hdPerm"></div>
         <div id="pdfLoi"></div>
         <input type="file" id="hdFile" accept="application/pdf,.pdf" multiple style="display:none" onchange="hdChon(this.files)">
-        <button class="btn big" onclick="document.getElementById('hdFile').click()">📑 Chọn hợp đồng PDF (bản quét)</button>
+        <div id="hdUpNo" style="display:none" class="kpW r">🔒 Bạn chưa được Admin cấp quyền <b>nạp hợp đồng PDF</b>. Liên hệ Admin nếu cần.</div>
+        <button class="btn big" id="hdUpBtn" onclick="document.getElementById('hdFile').click()">📑 Chọn hợp đồng PDF (bản quét)</button>
         <p class="hint">Tên file đặt tự do — nếu tên có mã phòng (P202 T23 / 202-T23) và ngày (26.11-25.2.27) thì app tự điền, không có thì gõ vào ô. App tự đọc hộ chiếu/CCCD, dấu nhập cảnh, phụ lục 03 &amp; 04 và ảnh chuyển khoản trong file; nhân viên kiểm tra rồi bấm <b>Đưa vào danh sách gửi</b>. Chọn được nhiều file một lúc.</p>
         <div id="hdList"></div>
         <div class="bkB"><span>2</span>Tải sao kê đối chiếu</div>
@@ -362,7 +364,7 @@ function start(){
       else showMsg('🔒 '+esc((d&&d.err)||'Không có quyền')+'<br><br><a href="nv.html">← Về app nhân viên</a>');
       return;
     }
-    ME=d;
+    ME=d; try{ hdPermTai(); }catch(e){}
     if(MODE==='tt'){
       document.getElementById('who').textContent = d.owner ? '👑 Admin' : ('👤 '+d.ten);
       if(!d.owner){ showMsg('🔒 Chỉ Admin dùng được chức năng kiểm tra thanh toán.'); return; }
@@ -1373,7 +1375,39 @@ function hdTaiPdfJs(){
     document.head.appendChild(s);
   }));
 }
+/* ===== QUYỀN NẠP HỢP ĐỒNG PDF: Admin tick chọn nhân viên được nạp ===== */
+var HDP={ on:false, list:[], staff:[], me:{ ok:true }, mo:false };
+function hdPermTai(){
+  if(!window.luxApi) return;
+  luxApi('hdperm', tdAuth({}), true).then(function(d){ if(!d||!d.ok) return; HDP.on=d.on; HDP.list=d.list||[]; HDP.staff=d.staff||[]; HDP.me=d.me||{ok:true}; hdPermVe(); }).catch(function(){});
+}
+function hdPermVe(){
+  var no=document.getElementById('hdUpNo'), bt=document.getElementById('hdUpBtn'), el=document.getElementById('hdPerm');
+  if(TOK){ if(no) no.style.display=HDP.me.ok?'none':'block'; if(bt) bt.style.display=HDP.me.ok?'':'none'; if(el) el.innerHTML=''; return; }
+  if(!el) return;
+  var chon={}; HDP.list.forEach(function(x){ chon[String(x.ma).toUpperCase()]=1; });
+  var tom = HDP.on ? 'Chỉ: <b>'+(HDP.list.map(function(x){ return esc(x.ten||x.ma); }).join(', ')||'không ai')+'</b>' : 'Mọi nhân viên có quyền check-in';
+  el.innerHTML='<details class="hdC" style="margin:6px 0 10px"'+(HDP.mo?' open':'')+' ontoggle="HDP.mo=this.open"><summary style="cursor:pointer;font-weight:800">🔐 Quyền nạp hợp đồng PDF · <span style="font-weight:600">'+tom+'</span></summary>'
+    +'<label style="display:flex;gap:8px;align-items:center;margin:10px 0 6px;font-weight:700"><input type="checkbox" id="hdpOn" '+(HDP.on?'checked':'')+' onchange="hdPermDoi()"> Chỉ cho nhân viên được tick bên dưới nạp hợp đồng</label>'
+    +'<div id="hdpDs" style="'+(HDP.on?'':'opacity:.45;pointer-events:none;')+'display:flex;flex-direction:column;gap:6px;margin-left:4px">'
+    +(HDP.staff.length?HDP.staff.map(function(x,i){ return '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="hdpNv" data-i="'+i+'" '+(chon[String(x.ma).toUpperCase()]?'checked':'')+'> <b>'+esc(x.ten||x.ma)+'</b> <span class="muted">· mã '+esc(x.ma)+'</span></label>'; }).join(''):'<p class="hint">Chưa thấy nhân viên nào trong nhật ký — thêm bằng mã NV bên dưới.</p>')
+    +'<div class="row2" style="margin-top:4px"><input id="hdpMa" placeholder="Thêm mã NV khác (vd NV05)" style="flex:1 1 140px"><input id="hdpTen" placeholder="Tên" style="flex:1 1 140px"></div></div>'
+    +'<button class="btn ok" style="margin-top:10px" onclick="hdPermLuu()">💾 Lưu quyền nạp hợp đồng</button>'
+    +'<p class="hint" style="margin:6px 0 0">Admin luôn nạp được. Nhân viên không được tick sẽ không thấy nút chọn hợp đồng, và máy chủ cũng chặn.</p></details>';
+}
+function hdPermDoi(){ var on=document.getElementById('hdpOn').checked, d=document.getElementById('hdpDs'); d.style.opacity=on?'1':'.45'; d.style.pointerEvents=on?'':'none'; }
+function hdPermLuu(){
+  var on=document.getElementById('hdpOn').checked, list=[];
+  [].forEach.call(document.querySelectorAll('.hdpNv'),function(c){ if(c.checked){ var x=HDP.staff[+c.getAttribute('data-i')]; if(x) list.push({ ma:x.ma, ten:x.ten }); } });
+  var ma=(document.getElementById('hdpMa').value||'').trim(), ten=(document.getElementById('hdpTen').value||'').trim();
+  if(ma) list.push({ ma:ma, ten:ten });
+  if(on && !list.length && !confirm('Chưa tick nhân viên nào → KHÔNG nhân viên nào nạp được hợp đồng (chỉ Admin). Vẫn lưu?')) return;
+  luxApi('hdpermset', tdAuth({ on:on, list:list }), true).then(function(d){
+    if(d&&d.ok){ toast('✅ Đã lưu quyền nạp hợp đồng PDF'); HDP.mo=true; hdPermTai(); } else toast('⛔ '+((d&&(d.msg||d.err))||'Không lưu được'));
+  }).catch(function(){ toast('Mất kết nối — chưa lưu'); });
+}
 function hdChon(list){
+  if(TOK && HDP.me && HDP.me.ok===false){ toast('🔒 Bạn chưa được Admin cấp quyền nạp hợp đồng PDF'); document.getElementById('hdFile').value=''; return; }
   var files=[].slice.call(list||[]); document.getElementById('hdFile').value='';
   var loi=[], lan=Date.now(), nguoi=(window.ME&&ME.owner)?'Admin':((window.ME&&ME.ten)||'');
   files.forEach(function(f){
@@ -2844,6 +2878,7 @@ function ttXuat(){
 
 // mở app: khôi phục sao kê đã lưu trên máy (chỉ máy Admin — nhân viên không có mục sao kê)
 skKhoiPhuc();
+hdPermTai();
 </script>
 <script src="luxbell.js"></script>
 </body>

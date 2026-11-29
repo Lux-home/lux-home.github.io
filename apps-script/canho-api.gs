@@ -55,6 +55,8 @@ function handle_(a, p) {
   if (a === 'blsent')  return blSentMark_(p);   // nhân viên ghi nhật ký (xác minh bằng token app phụ)
   // kho hợp đồng: tự xác thực (Admin / mật khẩu duyệt check-in / token nhân viên)
   if (a === 'hdsession') return hdSession_(p);
+  if (a === 'hdperm')    return hdPerm_(p);      // quyền nạp hợp đồng PDF (Admin tick chọn nhân viên)
+  if (a === 'hdpermset') return hdPermSet_(p);
   if (a === 'hdlist')    return hdList_(p);
   if (a === 'hdsearch')  return hdSearch_(p);
   if (a === 'hdget')     return hdGet_(p);

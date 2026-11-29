@@ -43,6 +43,7 @@ function hdClean_(s) { return String(s || '').replace(/[\\/:*?"<>|]/g, '').trim(
 function hdSession_(p) {
   const who = hdAuth_(p, ['checkin', 'checkinout', 'hopdong']);
   if (!who) return { ok: false, err: 'noperm', msg: 'Không có quyền lưu hợp đồng' };
+  if (!hdUpOk_(who)) return { ok: false, err: 'noperm', msg: 'Bạn chưa được Admin cấp quyền nạp hợp đồng PDF' };
   const toa = hdClean_(p.toa).toUpperCase(), thang = hdClean_(p.thang), phong = hdClean_(p.phong).toUpperCase(), name = hdClean_(p.name);
   if (!toa || !/^\d{4}-\d{2}$/.test(thang) || !phong || !name) return { ok: false, err: 'need', msg: 'Thiếu tòa / tháng / phòng / tên file' };
   const tm = thang.split('-'), lv2 = 'Tháng ' + (+tm[1]) + '-' + tm[0], lv3 = /^P/.test(phong) ? phong : 'P' + phong;
@@ -259,6 +260,7 @@ function tdSendReport_(force) {
 function tdSaveData_(p) {
   const who = hdAuth_(p, ['checkin', 'checkinout', 'hopdong']);
   if (!who) return { ok: false, err: 'noperm' };
+  if (!hdUpOk_(who)) return { ok: false, err: 'noperm', msg: 'Bạn chưa được Admin cấp quyền nạp hợp đồng PDF' };
   const file = String(p.file || '').trim(), data = String(p.data || '');
   if (!file || !data) return { ok: false, err: 'need' };
   if (data.length > 45000) return { ok: false, err: 'big', msg: 'Dữ liệu hợp đồng quá lớn' };
