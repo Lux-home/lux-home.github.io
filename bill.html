@@ -96,9 +96,11 @@
       </div>
     </div>
 
+    <div id="upWrap">
     <div class="lb">Nạp ảnh hóa đơn</div>
     <label class="drop" for="file"><b>+ Chọn ảnh hóa đơn</b><div class="hint">Chọn nhiều ảnh cùng lúc · app tự đọc mã phòng in trên hóa đơn</div></label>
     <input id="file" type="file" accept="image/*" multiple style="display:none">
+    </div>
     <p class="hint" id="status" style="margin-top:10px"></p>
     <div id="dupwarn"></div>
     <div id="uploading"></div>
@@ -148,9 +150,10 @@ function LS(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localSt
 
 /* ===== Theo dõi đã gửi bill (lưu trên máy) ===== */
 function skey(thang,room){ return 'bs_'+String(thang).replace(/[^0-9A-Za-z-]/g,'')+'_'+String(room).toUpperCase().replace(/[^0-9A-Za-z-]/g,''); }
-function isSent(thang,room){ return !!LS(skey(thang,room)); }
+var SENT={};   // đã gửi theo MÁY CHỦ (chủ + nhân viên dùng chung) { ROOM: {t,n,last,by} }
+function isSent(thang,room){ return !!LS(skey(thang,room)) || !!SENT[roomUp(room)]; }
 // Lưu mốc thời gian: t = lần gửi ĐẦU, n = số lần gửi, last = lần gửi gần nhất
-function sentInfo(thang,room){ var r=LS(skey(thang,room)); if(!r) return null; try{ var o=JSON.parse(r); if(o&&o.t) return o; }catch(e){} var n=parseInt(r,10); return {t:(n||0), n:1, last:(n||0)}; }
+function sentInfo(thang,room){ var sv=SENT[roomUp(room)]; var r=LS(skey(thang,room)); if(!r) return sv||null; try{ var o=JSON.parse(r); if(o&&o.t) return o; }catch(e){} var n=parseInt(r,10); return {t:(n||0), n:1, last:(n||0)}; }
 function markSent(thang,room){
   if(!room) return;
   try{
@@ -159,6 +162,8 @@ function markSent(thang,room){
     else { o={ t:Date.now(), n:1, last:Date.now() }; }       // lần đầu
     LS(skey(thang,room), JSON.stringify(o));
   }catch(e){}
+  var R=roomUp(room), so=SENT[R]; SENT[R]= so ? {t:so.t, n:(so.n||1)+1, last:Date.now()} : {t:Date.now(), n:1, last:Date.now()};
+  if(window.luxApi) window.luxApi('blsent', errAuth({thang:thang, room:room}), true).catch(function(){});
   if(reportOpen) renderReport();
 }
 function fmtDT(ts){ if(!ts) return ''; var d=new Date(ts); function p(x){return ('0'+x).slice(-2);} return p(d.getHours())+':'+p(d.getMinutes())+' '+p(d.getDate())+'/'+p(d.getMonth()+1); }
@@ -212,7 +217,8 @@ function loadData(){
       DUPREP=d.dupRep||[]; renderDupWarn();
       var dt=new Date(); document.getElementById('thang').value=('0'+(dt.getMonth()+1)).slice(-2)+'-'+dt.getFullYear();
       setChoice(LS('bill_choice')||'def');
-      var _t=document.getElementById('thang').value.trim(); logLoad(_t); renderList(_t); errLoad(_t);
+      var _t=document.getElementById('thang').value.trim(); logLoad(_t); renderList(_t); errLoad(_t); blogLoad(_t);
+      if(!IS_ADMIN){ ['upWrap','logClear'].forEach(function(id){ var x=document.getElementById(id); if(x) x.style.display='none'; }); }
       if(NVTOK){ var _bt=document.getElementById('btnTpl'); if(_bt) _bt.style.display='none'; var _tw=document.getElementById('tplWrap'); if(_tw) _tw.style.display='none'; }
       document.getElementById('status').textContent=''; }
     else if(NVTOK){ document.getElementById('status').innerHTML='<div style="text-align:center;padding:24px 12px"><div style="font-size:2.2rem">🔒</div><b>Không có quyền Gửi hóa đơn</b><br><span style="color:#888">Tài khoản chưa được cấp quyền này hoặc đã bị khoá. Liên hệ quản lý.</span><br><a href="nv.html" style="color:#0e7ba8;font-weight:700;display:inline-block;margin-top:8px">← Về trang nhân viên</a></div>'; }
@@ -293,6 +299,7 @@ function matchedTenant(text, room){
    Điện thoại chỉ gửi ảnh; máy chủ đọc mã phòng rồi trả về (nhanh, không ngốn máy). */
 
 document.getElementById('file').addEventListener('change',function(e){
+  if(!IS_ADMIN){ e.target.value=''; toast('Chỉ chủ (admin) được nạp ảnh hóa đơn'); return; }
   var fs=Array.prototype.slice.call(e.target.files); e.target.value='';
   var thang=document.getElementById('thang').value.trim()||'';
   if(!fs.length) return;
@@ -314,7 +321,7 @@ function dupLoad(thang){ try{ DUPS=JSON.parse(LS(dkey(thang))||'[]')||[]; }catch
 function dupSave(thang){ try{ localStorage.setItem(dkey(thang), JSON.stringify(DUPS.slice(-3000))); }catch(e){} }
 function dupAdd(thang, d){ if(d.old){ d.old.btext=''; } DUPS.push(d); dupSave(thang); }
 function dupKeepOld(i){ var t=document.getElementById('thang').value.trim(), d=DUPS[i]; if(!d||!d.old) return;
-  BL[roomUp(d.room)]=d.old; logSave(t); DUPS.splice(i,1); dupSave(t); renderNow(); toast('Đã giữ lại bill CŨ của phòng '+d.room); }
+  BL[roomUp(d.room)]=d.old; d.old.t=Date.now(); logSave(t); blogQueue(d.old); DUPS.splice(i,1); dupSave(t); renderNow(); toast('Đã giữ lại bill CŨ của phòng '+d.room); }
 function dupOk(i){ var t=document.getElementById('thang').value.trim(); DUPS.splice(i,1); dupSave(t); renderNow(); }
 function dupClear(){ var t=document.getElementById('thang').value.trim(); DUPS=[]; dupSave(t); renderNow(); }
 function renderDups(){
@@ -481,10 +488,10 @@ function addLog(thang, room, link, btext, vacant){
   var dup=!!BL[R];
   // mỗi lần (nạp lại) là 1 bill mới → đánh giá lại từ đầu (bỏ cờ cũ) → NẠP MỚI GHI ĐÈ BILL CŨ
   BL[R]={ room:room, link:link||((BL[R]&&BL[R].link)||''), btext: packText(btext||((BL[R]&&BL[R].btext)||'')), vacant:!!vacant, flag:false, ok:false, t:Date.now() };
-  logSave(thang); return dup;
+  logSave(thang); blogQueue(BL[R]); return dup;
 }
 function toggleFlag(thang, room){ var R=roomUp(room); if(BL[R]){ BL[R].flag=!BL[R].flag; logSave(thang); renderList(thang); } }
-function clearLog(thang){ if(!confirm('Xóa nhật ký bill tháng '+thang+' trên máy này?')) return; BL={}; DUPS=[]; dupSave(thang); logSave(thang); renderList(thang); }
+function clearLog(thang){ if(!confirm('Xóa nhật ký bill tháng '+thang+' trên máy này?')) return; BL={}; DUPS=[]; dupSave(thang); BPUSH=[]; blogFlush({clear:1}); logSave(thang); renderList(thang); }
 function toast(msg){ var t=document.getElementById('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(t._tm); t._tm=setTimeout(function(){ t.style.display='none'; }, 4000); }
 
 // Cảnh báo: 1 mã phòng có >1 khách điền cột B (có thể gõ nhầm số vào cột B của khách phụ)
@@ -512,14 +519,16 @@ function guardSend(e, thang, room){
 }
 /* ===== BILL BỊ BÁO LỖI — lưu trên máy chủ, mọi máy (chủ + nhân viên) cùng thấy ===== */
 var ERRS={};          // { ROOM: {room, note, by, t} } của tháng đang xem
-var ERR_EDIT='';      // phòng đang mở ô ghi chú lỗi
+var ERR_EDIT='', ERR_FAIL='';      // phòng đang mở ô ghi chú lỗi
 var FILTER='';        // '' | 'wait' | 'sent' | 'err'
 function errAuth(o){ o=o||{}; if(NVTOK){ o.tok=NVTOK; o.dev=devId(); o.devname=devName(); } else { o.pw=PW; } return o; }
 function errLoad(thang){
   if(!window.luxApi||!thang) return;
   window.luxApi('blget', errAuth({thang:thang})).then(function(d){
-    if(d&&d.ok&&document.getElementById('thang').value.trim()===thang){ ERRS=d.map||{}; renderList(thang); }
-  }).catch(function(){});
+    if(document.getElementById('thang').value.trim()!==thang) return;
+    if(d&&d.ok){ ERR_FAIL=''; ERRS=d.map||{}; } else ERR_FAIL='Không tải được danh sách bill lỗi'+(d&&d.err?' ('+d.err+')':'');
+    renderList(thang);
+  }).catch(function(){ ERR_FAIL='Không tải được danh sách bill lỗi (mạng)'; renderList(thang); });
 }
 function errSet(thang, room, on, note){
   var R=roomUp(room);
@@ -549,7 +558,7 @@ function renderSum(all, thang){
 }
 function renderErrList(thang){
   var el=document.getElementById('errList'), ks=Object.keys(ERRS);
-  if(!ks.length){ el.innerHTML=''; return; }
+  if(!ks.length){ el.innerHTML = ERR_FAIL ? '<div class="hint" style="margin-top:8px;color:#8e44ad">⚠️ '+esc(ERR_FAIL)+' — mở lại app hoặc báo quản lý.</div>' : ''; return; }
   var arr=ks.map(function(R){ return ERRS[R]; }).sort(function(a,b){ return cmpRoom(a.room,b.room); });
   el.innerHTML='<div style="margin-top:10px;border:2px solid #8e44ad;border-radius:12px;padding:10px 12px;background:rgba(142,68,173,.10)">'
     +'<div style="font-weight:800;color:#8e44ad">🟣 Danh sách bill bị báo lỗi ('+arr.length+')</div>'
@@ -561,6 +570,38 @@ function renderErrList(thang){
     +'</div>';
 }
 function goRoom(room){ FILTER=''; var s=document.getElementById('toaSearch'); s.value=room; renderList(document.getElementById('thang').value.trim()); s.scrollIntoView({behavior:'smooth',block:'start'}); }
+/* ===== Nhật ký bill trên MÁY CHỦ: chủ nạp ảnh → đẩy lên; nhân viên đọc về để xem & gửi ===== */
+var IS_ADMIN = !NVTOK;
+var BPUSH=[], _bpT=null;
+function blogQueue(e){ if(!IS_ADMIN||!e) return; BPUSH.push({room:e.room, link:e.link||'', btext:e.btext||'', vacant:!!e.vacant, t:e.t||Date.now()}); clearTimeout(_bpT); _bpT=setTimeout(blogFlush, 3000); }
+function blogFlush(extra){
+  if(!IS_ADMIN||!window.luxApi) return;
+  var items=BPUSH.splice(0, 400), body=errAuth(Object.assign({thang:document.getElementById('thang').value.trim(), items:items}, extra||{}));
+  if(!items.length && !extra) return;
+  window.luxApi('blogput', body, true).then(function(d){
+    if(!(d&&d.ok)){ BPUSH=items.concat(BPUSH); }
+    if(BPUSH.length){ clearTimeout(_bpT); _bpT=setTimeout(blogFlush, 1500); }
+  }).catch(function(){ BPUSH=items.concat(BPUSH); clearTimeout(_bpT); _bpT=setTimeout(blogFlush, 8000); });
+}
+function blogLoad(thang){
+  if(!window.luxApi||!thang) return;
+  window.luxApi('blogget', errAuth({thang:thang})).then(function(d){
+    if(!(d&&d.ok) || document.getElementById('thang').value.trim()!==thang) return;
+    SENT=d.sent||{};
+    var sv=d.bills||{};
+    if(IS_ADMIN){
+      // bill có trên máy này mà máy chủ chưa có → đẩy lên (để nhân viên thấy)
+      Object.keys(BL).forEach(function(R){ var a=BL[R], b=sv[R]; if(!b || (a.t||0)>(b.t||0)) blogQueue(a); });
+      Object.keys(sv).forEach(function(R){ var a=BL[R], b=sv[R]; if(!a || (b.t||0)>(a.t||0)) BL[R]=Object.assign({flag:false,ok:false}, b); });
+      logSave(thang);
+    } else {
+      var nb={}; Object.keys(sv).forEach(function(R){ var o=BL[R]||{}; nb[R]=Object.assign({}, sv[R], {flag:!!o.flag, ok:!!o.ok}); });
+      BL=nb; logSave(thang);
+    }
+    renderList(thang); if(reportOpen) renderReport();
+  }).catch(function(){});
+}
+setInterval(function(){ if(document.visibilityState==='visible' && !ERR_EDIT && !QTOTAL) blogLoad(document.getElementById('thang').value.trim()); }, 60000);
 // Sắp xếp theo mã toà (số sau "T") tăng dần, rồi số phòng tăng dần. VD: 202-T14 < 103-T16 < 103-T17 < 102-T103 < 102-T1717
 function roomKey(r){
   var m=String(r||'').toUpperCase().match(/(\d+)\s*-\s*T\s*(\d+)/);
@@ -712,7 +753,7 @@ document.getElementById('btnReport').onclick=toggleReport;
 document.getElementById('btnTpl').onclick=toggleTpl;
 document.getElementById('logClear').onclick=function(){ clearLog(document.getElementById('thang').value.trim()); };
 document.getElementById('toaSearch').addEventListener('input',function(){ renderList(document.getElementById('thang').value.trim()); });
-document.getElementById('thang').addEventListener('change',function(){ var t=this.value.trim(); ERRS={}; FILTER=''; logLoad(t); renderList(t); errLoad(t); if(reportOpen) renderReport(); });
+document.getElementById('thang').addEventListener('change',function(){ var t=this.value.trim(); ERRS={}; SENT={}; FILTER=''; logLoad(t); renderList(t); errLoad(t); blogLoad(t); if(reportOpen) renderReport(); });
 loadData();   // tự mở ngay, không cần đăng nhập
 // Service worker: tự tải lại khi có bản mới (tránh kẹt bản cũ trong bộ nhớ đệm)
 if("serviceWorker" in navigator){
