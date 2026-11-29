@@ -227,13 +227,32 @@ function findContact(fname){
 function isVacant(room){ return !!VACANT[roomUp(room)]; }
 // Tìm mã phòng ĐÃ BIẾT (có khách hoặc đang trống) trong tên file → đi đường nhanh, bỏ qua OCR
 function roomFromName(fname){
+  // 1) Tên file theo MÃ CĂN HỘ (vd. 102-T17.jpg, 102-T1717.jpg) → lấy ĐÚNG mã, không đoán.
+  //    Trước đây dò "chuỗi con" nên 102-T1717 có thể bị nhận thành 102-T17, 1102-T14 thành 102-T14 → bill đè nhau.
+  var code=codeFromName(fname);
+  if(code) return exactRoom(code) || code;
   var f=String(fname||'').toLowerCase(), best='';
   CONTACTS.forEach(function(c){ var p=String(c.phong||'').toLowerCase(); if(p && f.indexOf(p)>-1 && p.length>best.length) best=c.phong; });
   Object.keys(VACANT).forEach(function(R){ var p=R.toLowerCase(); if(p && f.indexOf(p)>-1 && p.length>best.length) best=R; });
   return best;
 }
+// Mã căn trong tên file: <số phòng>-T<số toà>, tách bạch với chữ số xung quanh
+function codeFromName(fname){
+  var n=String(fname||'').toUpperCase().replace(/\.[A-Z0-9]{2,5}$/,'');
+  var m=n.match(/(?:^|[^0-9A-Z])([0-9]+[A-Z]?)\s*-\s*T\s*([0-9]+[A-Z]?)(?![0-9])/);
+  return m ? (m[1]+'-T'+m[2]) : '';
+}
+// Mã phòng có trong danh sách (khách hoặc phòng trống) TRÙNG KHỚP HOÀN TOÀN
+function exactRoom(code){
+  var R=roomUp(code), hit='';
+  CONTACTS.forEach(function(c){ if(!hit && roomUp(c.phong)===R) hit=c.phong; });
+  if(!hit && VACANT[R]) hit=R;
+  return hit;
+}
+function exactContact(room){ var R=roomUp(room); for(var i=0;i<CONTACTS.length;i++){ if(roomUp(CONTACTS[i].phong)===R) return CONTACTS[i]; } return null; }
 function findByRoom(room){
   if(!room) return null;
+  var ex=exactContact(room); if(ex) return ex;
   var r=String(room).toUpperCase().replace(/\s+/g,''), best=null;
   CONTACTS.forEach(function(c){ var p=String(c.phong||'').toUpperCase().replace(/\s+/g,''); if(p && (p===r || r.indexOf(p)>-1 || p.indexOf(r)>-1)){ if(!best||p.length>String(best.phong).length) best=c; } });
   return best;
@@ -371,7 +390,7 @@ function up(fname, fullData, thang, done){
   var room = roomFromName(fname);          // mã phòng lấy từ TÊN FILE (nhanh, không OCR)
   if(room){
     var vac = isVacant(room);
-    var c = vac ? null : findByRoom(room);
+    var c = vac ? null : exactContact(room);      // tên file có mã → chỉ nhận khách ĐÚNG mã đó, không đoán gần đúng
     var box=addRow(fullData, c, room, null, null, thang, false);
     box._thang=thang; box._full=fullData; box._fname=fname; box._room=room; box._resolved=true; box._vacant=vac;
     if(c) box._c=c;
