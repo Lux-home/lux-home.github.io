@@ -39,11 +39,14 @@
   var D = { de: null, hd: null, dots: null, dev: null, at: 0, cb: null };
   /* CẢNH BÁO HẰNG NGÀY (máy chủ Quản lý căn hộ): hạn lưu trú – visa ≤ 5 ngày / quá hạn + hợp đồng check-in chưa KT thanh toán */
   var CB_API = window.LUX_CANHO_API || 'https://script.google.com/macros/s/AKfycbzaTUFKx22skc9TsRs1dXl8cKMgeBrDCsPBihN3bMtJ9hLvVecgnC7G0925BWYqbQp5gw/exec';
+  /* Chủ nhà đã nhận cảnh báo lưu trú / hợp đồng qua EMAIL hằng ngày → chuông KHÔNG hiện mục này nữa, chỉ còn lệnh duyệt / sửa / check-in-out */
+  var CB_TAT = true;
   function cbTai(qs) {
+    if (CB_TAT) return Promise.resolve();
     return fetch(CB_API + '?a=cbngay' + qs + '&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var d = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); if (d && d.ok) D.cb = d; }).catch(function () {});
   }
-  function cbN() { return D.cb ? (D.cb.luutru || []).length + (D.cb.chuaTT || []).length : 0; }
+  function cbN() { return !CB_TAT && D.cb ? (D.cb.luutru || []).length + (D.cb.chuaTT || []).length : 0; }
   function cbHtml(href2) {
     var c = D.cb; if (!c || !cbN()) return '';
     var lt = c.luutru || [], tt = c.chuaTT || [], h = '';
