@@ -33,10 +33,35 @@
   var bell = document.createElement('button'); bell.id = 'lxBell'; bell.title = 'Việc chờ duyệt'; bell.innerHTML = '🔔<span class="c" style="display:none"></span>';
   var panel = document.createElement('div'); panel.id = 'lxPanel';
   document.body.appendChild(bell); document.body.appendChild(panel);
-  bell.onclick = function (e) { e.stopPropagation(); panel.classList.toggle('on'); if (panel.classList.contains('on')) { ve(); tai(); } };
+  bell.onclick = function (e) { e.stopPropagation(); panel.classList.toggle('on'); if (panel.classList.contains('on')) {
+    AMOI = {}; (D.feed || []).forEach(function (x) { if (!ASEEN[x.id]) AMOI[x.id] = 1; ASEEN[x.id] = 1; }); try { localStorage.setItem('lx_seen_ad', JSON.stringify(ASEEN)); } catch (er) {}
+    ve(); tai(); } };
   document.addEventListener('click', function (e) { if (!panel.contains(e.target) && e.target !== bell) panel.classList.remove('on'); });
 
-  var D = { de: null, hd: null, dots: null, dev: null, at: 0, cb: null };
+  var D = { de: null, hd: null, dots: null, dev: null, at: 0, cb: null, feed: null };
+  /* BẢNG TIN: việc Admin đã duyệt / thông tin đã thay đổi (check-in, check-out, sửa khách, thanh toán…) — Admin và nhân viên đều thấy */
+  var FEED_API = window.LUX_CANHO_API || 'https://script.google.com/macros/s/AKfycbzaTUFKx22skc9TsRs1dXl8cKMgeBrDCsPBihN3bMtJ9hLvVecgnC7G0925BWYqbQp5gw/exec';
+  var FEED_IC = { in: '🛎️', pay: '💰', out: '🚪', save: '✏️', tuchoi: '✕' };
+  function feedTai(qs) {
+    return fetch(FEED_API + '?a=nvfeed' + qs + '&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+      var d = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
+      if (d && d.ok) D.feed = (d.items || []).filter(function (x) { return x.kind !== 'canhbao'; });
+    }).catch(function () {});
+  }
+  var ASEEN = {}; try { ASEEN = JSON.parse(ls('lx_seen_ad') || '{}'); } catch (e) {}
+  var AMOI = {};
+  function feedMoi() { return (D.feed || []).filter(function (x) { return !ASEEN[x.id]; }).length; }
+  function feedHtml() {
+    var f = D.feed || []; if (!f.length) return '';
+    var h = '<div style="padding:12px 16px 4px;font-weight:800;color:#0e7ba8;font-size:.85rem">📢 ĐÃ DUYỆT & THÔNG TIN ĐÃ THAY ĐỔI</div>';
+    f.slice(0, 30).forEach(function (x) {
+      var moi = AMOI[x.id] || !ASEEN[x.id], tc = x.kind === 'tuchoi';
+      h += '<div class="lxS"><div class="t"><i style="background:' + (tc ? '#b91c1c' : '#15803d') + '22">' + (FEED_IC[x.kind] || '📢') + '</i><span style="font-weight:700">' + esc(x.text) + '</span>'
+        + (moi ? '<b style="background:#dc2626">Mới</b>' : '') + '</div><ul><li><b style="color:' + (tc ? '#b91c1c' : '#15803d') + '">' + (tc ? '✕ Từ chối' : '✅ Đã duyệt · đã ghi file') + '</b> · ' + tf(x.t) + '</li>'
+        + (x.by ? '<li>Đề xuất / thực hiện: ' + esc(x.by) + '</li>' : '') + '</ul></div>';
+    });
+    return h;
+  }
   /* CẢNH BÁO HẰNG NGÀY (máy chủ Quản lý căn hộ): hạn lưu trú – visa ≤ 5 ngày / quá hạn + hợp đồng check-in chưa KT thanh toán */
   var CB_API = window.LUX_CANHO_API || 'https://script.google.com/macros/s/AKfycbzaTUFKx22skc9TsRs1dXl8cKMgeBrDCsPBihN3bMtJ9hLvVecgnC7G0925BWYqbQp5gw/exec';
   /* Chủ nhà đã nhận cảnh báo lưu trú / hợp đồng qua EMAIL hằng ngày → chuông KHÔNG hiện mục này nữa, chỉ còn lệnh duyệt / sửa / check-in-out */
@@ -65,12 +90,12 @@
       + (items.length ? '<ul>' + items.join('') + '</ul>' : '') + '<div class="go">' + go + ' ›</div></a>';
   }
   function tong() {
-    return (D.de ? D.de.length : 0) + (D.dots ? D.dots.length : 0) + (D.dev ? D.dev.length : 0) + cbN();
+    return (D.de ? D.de.length : 0) + (D.dots ? D.dots.length : 0) + (D.dev ? D.dev.length : 0) + cbN() + feedMoi();
   }
   function ve() {
     var n = tong(), c = bell.querySelector('.c');
     c.textContent = n > 99 ? '99+' : n; c.style.display = n ? 'block' : 'none';
-    var h = '<h4>🔔 Yêu cầu chờ duyệt<button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></h4>' + cbHtml('checkin.html');
+    var h = '<h4>🔔 Chờ duyệt & đã duyệt<button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></h4>' + cbHtml('checkin.html');
     if (D.de && D.de.length) {
       var lo = {}, le = [];
       D.de.forEach(function (o) { if (o.lo) { (lo[o.lo] = lo[o.lo] || { who: o.who, src: o.src, t: o.t, n: 0 }).n++; } else le.push(o); });
@@ -84,7 +109,9 @@
       'checkin.html?tab=cho', 'Mở Chờ duyệt');
     if (D.dev && D.dev.length) h += sec('📱', '#7c3aed', 'Máy nhân viên chờ duyệt', D.dev.length,
       D.dev.slice(0, 5).map(function (x) { return '<li><b>' + esc(x.nv) + '</b> · ' + esc(x.name || 'máy mới') + '</li>'; }), 'nvadmin.html', 'Mở Phân quyền trợ lý');
-    if (!tong()) h += '<div class="lxE">' + (D.at ? '✅ Không có yêu cầu nào của nhân viên đang chờ' : '⏳ Đang tải…') + '</div>';
+    var cho = (D.de ? D.de.length : 0) + (D.dots ? D.dots.length : 0) + (D.dev ? D.dev.length : 0);
+    if (!cho) h += '<div class="lxE">' + (D.at ? '✅ Không có yêu cầu nào của nhân viên đang chờ' : '⏳ Đang tải…') + '</div>';
+    h += feedHtml();
     h += '<div class="lxF">' + (D.at ? 'Cập nhật lúc ' + tf(D.at) + ' · tự làm mới mỗi phút' : '') + '</div>';
     panel.innerHTML = h;
   }
@@ -95,6 +122,9 @@
     if (PW && window.luxApi) jobs.push(window.luxApi('thongbao', { pw: PW }).then(function (d) { if (d && d.ok) { D.de = d.de || []; } }).catch(function () {}));
     if (CKPW) jobs.push(jsonp(CK + '?list=1&pw=' + encodeURIComponent(CKPW)).then(function (d) { if (d && d.ok) D.dots = (d.dots || []).filter(function (x) { return x.st === 'CHỜ DUYỆT'; }); }).catch(function () {}));
     if (PW || CKPW) jobs.push(cbTai(PW ? '&pw=' + encodeURIComponent(PW) : '&ckpw=' + encodeURIComponent(CKPW)));
+    if (PW || CKPW) jobs.push(feedTai(PW ? '&pw=' + encodeURIComponent(PW) : '&ckpw=' + encodeURIComponent(CKPW)).then(function () {
+      if (!ls('lx_seen_ad_init') && D.feed) { D.feed.forEach(function (x) { ASEEN[x.id] = 1; }); try { localStorage.setItem('lx_seen_ad', JSON.stringify(ASEEN)); localStorage.setItem('lx_seen_ad_init', '1'); } catch (e) {} }
+    }));
     if (MG) jobs.push(jsonp(NV + '?nvadmin=list&pw=' + encodeURIComponent(MG)).then(function (d) {
       if (d && d.ok) { var a = []; (d.list || []).forEach(function (nv) { (nv.devices || []).forEach(function (x) { if (x.status !== 'ok') a.push({ nv: nv.ten || nv.ma || '', name: x.name }); }); }); D.dev = a; } }).catch(function () {}));
     Promise.all(jobs).then(function () {
@@ -145,6 +175,7 @@
       jobs.push(fetch(API + '?a=nvfeed' + q + '&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
         var d = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
         if (d && d.ok) (d.items || []).forEach(function (x) {
+          if (x.kind === 'canhbao') return;
           a.push({ k: 'F' + x.id, t: x.t, st: x.kind === 'tuchoi' ? 'tuchoi' : 'feed', ic: FIC[x.kind] || '📢', lb: x.text, dt: x.by ? 'Đề xuất / thực hiện: ' + x.by : '', ly: '', at: tf(x.t), href: '#' });
         });
       }).catch(function () {}));
