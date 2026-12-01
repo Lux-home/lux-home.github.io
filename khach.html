@@ -64,7 +64,7 @@
   .act .btn{flex:1;max-width:300px}
   .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:70;display:none;align-items:center;justify-content:center;padding:16px}
   .modal.show{display:flex}
-  .modal .box{background:var(--card);width:100%;max-width:440px;border-radius:18px;padding:18px}
+  .modal .box{background:var(--card);width:100%;max-width:440px;border-radius:18px;padding:18px;max-height:calc(100vh - 32px);overflow:auto}
   .modal h3{margin:0 0 8px}
   .chk{display:flex;gap:8px;align-items:flex-start;margin:10px 0;font-size:.92rem} .chk input{width:auto;margin-top:3px}
   .login{max-width:380px;margin:40px auto;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;text-align:center}
@@ -359,9 +359,22 @@ function syncClick(){
 }
 function clearErr(){ closeM(); api('khclearerr',{pw:pw()},true).then(function(){ ERRS=[]; showSync(); load(); }); }
 window.addEventListener('pagehide',function(){ if(PENDING>0&&!APPLYING) api('khapply',{pw:pw()},true,true); });
+// Bảng ĐẦY ĐỦ thông tin khách sắp check-out (tránh chọn nhầm người)
+function outInfo(r,same){
+  var tr=FIELDS.filter(function(f){ return f[3]<=2 && String(r[f[0]]==null?'':r[f[0]]).trim()!==''; }).map(function(f){
+    var v=r[f[0]]; if(f[2]==='m') v=money(v);
+    var dam=/^(ten|hc|cccd|ns)$/.test(f[0]);
+    return '<tr><td style="padding:4px 10px 4px 0;color:#5f727a;white-space:nowrap;vertical-align:top">'+esc(f[1])+'</td><td style="padding:4px 0;'+(dam?'font-weight:800;color:#b91c1c':'font-weight:600')+'">'+esc(v)+'</td></tr>';
+  }).join('');
+  return '<div style="margin-top:12px;border:2px solid #dc2626;border-radius:12px;background:#fef2f2;padding:10px 12px">'
+    +'<div style="font-weight:800;color:#b91c1c;margin-bottom:6px">👤 KHÁCH SẼ CHECK-OUT · phòng '+esc(r.ma)+' · dòng '+esc(r.row)+'</div>'
+    +'<table style="border-collapse:collapse;font-size:.88rem;width:100%">'+tr+'</table></div>'
+    +(same.length?'<div class="hint" style="margin-top:8px">Vẫn ở lại phòng: '+same.map(function(x){ return '<b>'+esc(x.ten)+'</b>'+(x.hc?' (HC '+esc(x.hc)+')':x.cccd?' (CCCD '+esc(x.cccd)+')':''); }).join(', ')+'</div>':'');
+}
 function askOut(){
   var r=CUR, same=ROWS.filter(function(x){return x.ma===r.ma && x.ten && x.row!==r.row;});
   $('mBox').innerHTML='<h3>🗑 Xoá '+esc(r.ten)+' khỏi căn?</h3><div class="muted">Phòng '+esc(r.ma)+(same.length?' · còn '+same.length+' khách khác trong phòng':' · là khách cuối cùng của phòng')+'</div>'
+    +outInfo(r,same)
     +'<div class="f" style="margin-top:12px"><label>Ghi chú (lý do, ngày đi…)</label><input id="o_note" placeholder="VD: hết HĐ, chuyển phòng…" value="'+esc((($('ckN1')||{}).value||'').trim())+'"></div>'
     +'<label class="chk" style="display:'+(same.length?'none':'flex')+'"><input type="checkbox" id="o_open"'+(same.length?'':' checked')+'> Mở căn '+esc(String(r.ma).replace(/-/g,''))+' trên catalog (Đang có sẵn)</label>'
     +'<div style="display:flex;gap:8px;margin-top:12px"><button class="btn gh" style="flex:1" onclick="closeM()">Huỷ</button><button class="btn red" style="flex:1" onclick="doOut()">'+(STAFF?'📨 Gửi đề xuất xoá khách':'Xác nhận xoá khách')+'</button></div>';
