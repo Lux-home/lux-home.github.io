@@ -11,30 +11,31 @@
  */
 
 /* ---------- toán học đường cong P-256 (ECDSA ES256) bằng BigInt ---------- */
+const EC_0 = BigInt(0), EC_1 = BigInt(1), EC_2 = BigInt(2), EC_3 = BigInt(3), EC_4 = BigInt(4), EC_8 = BigInt(8);   // (Apps Script không nhận số dạng 0n)
 const EC_P = BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff');
 const EC_N = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
 const EC_G = [BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')];
-function ecMod_(a, m) { const r = a % m; return r < 0n ? r + m : r; }
-function ecInv_(a, m) { let [x0, x1, r0, r1] = [0n, 1n, m, ecMod_(a, m)]; while (r1) { const q = r0 / r1; [x0, x1] = [x1, x0 - q * x1]; [r0, r1] = [r1, r0 - q * r1]; } return ecMod_(x0, m); }
+function ecMod_(a, m) { const r = a % m; return r < EC_0 ? r + m : r; }
+function ecInv_(a, m) { let [x0, x1, r0, r1] = [EC_0, EC_1, m, ecMod_(a, m)]; while (r1) { const q = r0 / r1; [x0, x1] = [x1, x0 - q * x1]; [r0, r1] = [r1, r0 - q * r1]; } return ecMod_(x0, m); }
 // toạ độ Jacobian: [X, Y, Z]
 function ecDbl_(P) {
-  const [X, Y, Z] = P; if (!Y) return [0n, 1n, 0n];
-  const p = EC_P, YY = Y * Y % p, S = 4n * X * YY % p, ZZ = Z * Z % p, M = 3n * (X - ZZ) * (X + ZZ) % p;
-  const X3 = ecMod_(M * M - 2n * S, p), Y3 = ecMod_(M * (S - X3) - 8n * YY * YY, p), Z3 = 2n * Y * Z % p;
+  const [X, Y, Z] = P; if (!Y) return [EC_0, EC_1, EC_0];
+  const p = EC_P, YY = Y * Y % p, S = EC_4 * X * YY % p, ZZ = Z * Z % p, M = EC_3 * (X - ZZ) * (X + ZZ) % p;
+  const X3 = ecMod_(M * M - EC_2 * S, p), Y3 = ecMod_(M * (S - X3) - EC_8 * YY * YY, p), Z3 = EC_2 * Y * Z % p;
   return [X3, Y3, Z3];
 }
 function ecAdd_(P, Q) {
   if (!P[2]) return Q; if (!Q[2]) return P;
   const p = EC_P, Z1Z1 = P[2] * P[2] % p, Z2Z2 = Q[2] * Q[2] % p;
   const U1 = P[0] * Z2Z2 % p, U2 = Q[0] * Z1Z1 % p, S1 = P[1] * Q[2] % p * Z2Z2 % p, S2 = Q[1] * P[2] % p * Z1Z1 % p;
-  if (U1 === U2) return S1 === S2 ? ecDbl_(P) : [0n, 1n, 0n];
+  if (U1 === U2) return S1 === S2 ? ecDbl_(P) : [EC_0, EC_1, EC_0];
   const H = ecMod_(U2 - U1, p), R = ecMod_(S2 - S1, p), HH = H * H % p, HHH = H * HH % p, V = U1 * HH % p;
-  const X3 = ecMod_(R * R - HHH - 2n * V, p), Y3 = ecMod_(R * (V - X3) - S1 * HHH, p), Z3 = P[2] * Q[2] % p * H % p;
+  const X3 = ecMod_(R * R - HHH - EC_2 * V, p), Y3 = ecMod_(R * (V - X3) - S1 * HHH, p), Z3 = P[2] * Q[2] % p * H % p;
   return [X3, Y3, Z3];
 }
 function ecMul_(k, G) {
-  let R = [0n, 1n, 0n], A = [G[0], G[1], 1n];
-  while (k > 0n) { if (k & 1n) R = ecAdd_(R, A); A = ecDbl_(A); k >>= 1n; }
+  let R = [EC_0, EC_1, EC_0], A = [G[0], G[1], EC_1];
+  while (k > EC_0) { if (k & EC_1) R = ecAdd_(R, A); A = ecDbl_(A); k >>= EC_1; }
   if (!R[2]) return null;
   const zi = ecInv_(R[2], EC_P), zi2 = zi * zi % EC_P;
   return [R[0] * zi2 % EC_P, R[1] * zi2 % EC_P * zi % EC_P];
@@ -43,7 +44,7 @@ function ecHex_(b) { return b.map(x => ((x & 255) + 256).toString(16).slice(1)).
 function ecBytes_(n, len) { let h = n.toString(16); while (h.length < len * 2) h = '0' + h; const o = []; for (let i = 0; i < len * 2; i += 2) o.push(parseInt(h.substr(i, 2), 16)); return o; }
 function ecB64u_(bytes) { return Utilities.base64EncodeWebSafe(bytes.map(x => x > 127 ? x - 256 : x)).replace(/=+$/, ''); }
 function ecSha_(x) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, x).map(v => v & 255); }
-function ecRand_() { let d = 0n; while (d === 0n || d >= EC_N) d = BigInt('0x' + ecHex_(ecSha_(Utilities.getUuid() + Utilities.getUuid() + Date.now() + Math.random()))); return d; }
+function ecRand_() { let d = EC_0; while (d === EC_0 || d >= EC_N) d = BigInt('0x' + ecHex_(ecSha_(Utilities.getUuid() + Utilities.getUuid() + Date.now() + Math.random()))); return d; }
 /** ký ES256 (r||s, 64 byte) cho chuỗi msg */
 function ecSign_(msg, d) {
   const z = BigInt('0x' + ecHex_(ecSha_(msg)));
