@@ -46,7 +46,27 @@ function isHdrTen_(c) { c = String(c == null ? '' : c).trim(); return c.charAt(0
 function cmp_(s) { return String(s == null ? '' : s).replace(/[\s ]+/g, ' ').trim().toUpperCase(); }
 
 /* ======================= ĐỌC DANH SÁCH ======================= */
+/** Đọc danh sách khách — có bộ nhớ đệm theo "lần sửa cuối" của file (file chưa đổi → trả ngay, không tải/giải nén lại). */
 function khList_() {
+  let mt = '';
+  try { mt = JSON.parse(drive_('/drive/v3/files/' + KH_TARGET + '?fields=modifiedTime&supportsAllDrives=true').getContentText()).modifiedTime || ''; } catch (e) {}
+  const C = CacheService.getScriptCache(), key = 'khl1_' + KH_TARGET + '_' + mt;
+  if (mt) {
+    try {
+      const h = C.get(key);
+      if (h) { const n = +h, ks = []; for (let i = 0; i < n; i++) ks.push(key + '_' + i);
+        const got = C.getAll(ks); if (ks.every(k => got[k] != null)) { const r = JSON.parse(ks.map(k => got[k]).join('')); r.cache = true; return r; } }
+    } catch (e) {}
+  }
+  const r = khListDoc_();
+  if (mt && r && r.ok) {
+    try { const js = JSON.stringify(r), parts = {}, n = Math.ceil(js.length / 90000);
+      for (let i = 0; i < n; i++) parts[key + '_' + i] = js.slice(i * 90000, (i + 1) * 90000);
+      C.putAll(parts, 21600); C.put(key, String(n), 21600); } catch (e) {}
+  }
+  return r;
+}
+function khListDoc_() {
   const X = xlsmOpen_(), s = X.s;
   // định dạng ngày theo style
   const st = X.get('xl/styles.xml'), fmtCode = {};

@@ -159,16 +159,29 @@ function start(){
   if(!STAFF && !pw()) return showLogin();
   load();
 }
+/* Bộ nhớ máy: hiện ngay danh sách lần trước, rồi cập nhật ngầm */
+var KHC_KEY='kh_cache_'+(STAFF?'nv':'ad');
+function khcGet(){ try{ return JSON.parse(localStorage.getItem(KHC_KEY)||'null'); }catch(e){ return null; } }
+function khcPut(d){ try{ localStorage.setItem(KHC_KEY, JSON.stringify({rows:d.rows,at:d.at,pend:d.pend||{},who:d.who||null,t:Date.now()})); }catch(e){} }
+function busyUI(){ var ae=document.activeElement; return $('modal').classList.contains('show') || $('sheet').classList.contains('show') || (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName) && ae.id!=='q'); }
 function load(silent){
-  if(!silent) $('main').innerHTML='<p class="muted">⏳ Đang đọc file QUAN LY KHACH HANG… (5–15 giây)</p>';
+  var c=(!silent && !ROWS.length)?khcGet():null, fromCache=false;
+  if(c && c.rows && c.rows.length){ ROWS=c.rows; AT=c.at+' · đang cập nhật…'; PEND=c.pend||{}; WHO=c.who||null; fromCache=true; render(); }
+  else if(!silent) $('main').innerHTML='<p class="muted">⏳ Đang đọc file QUAN LY KHACH HANG…</p>';
+  if(fromCache) silent=true;
   return api('khlist',{pw:pw()}).then(function(d){
+    if(silent && d && d.ok){ var same=d.at===AT || JSON.stringify(d.rows)===JSON.stringify(ROWS); ROWS=d.rows; AT=d.at; PEND=d.pend||{}; WHO=d.who||null; khcPut(d);
+      if(d.errors&&d.errors.length){ ERRS=d.errors; showSync(); }
+      if(!STAFF) refreshPropCount();
+      if(!busyUI()){ var q=$('q'), had=q&&document.activeElement===q, pos=had?q.selectionStart:0; render(); if(had&&$('q')){ $('q').focus(); try{$('q').setSelectionRange(pos,pos);}catch(e){} } }
+      return; }
     if(!d||!d.ok){ if(d&&d.err==='badpw'){ try{localStorage.removeItem(PWKEY);}catch(e){} return showLogin('Mật khẩu đã đổi, đăng nhập lại'); }
       if(d&&d.err==='notok'){ $('main').innerHTML='<div class="warn">'+esc(d.msg||'Không có quyền')+'</div><a class="btn" href="nv.html">← App nhân viên</a>'; return; }
       if(d&&d.err==='noperm'){ try{localStorage.removeItem(PWKEY);}catch(e){} return showLogin('Chỉ Admin được vào trang này'); }
       $('main').innerHTML='<div class="warn">'+esc(errMsg(d))+'</div><button class="btn" onclick="load()">Thử lại</button>'; return; }
-    ROWS=d.rows; AT=d.at; PEND=d.pend||{}; WHO=d.who||null; render(); if(d.errors&&d.errors.length){ ERRS=d.errors; showSync(); }
+    ROWS=d.rows; AT=d.at; PEND=d.pend||{}; WHO=d.who||null; khcPut(d); render(); if(d.errors&&d.errors.length){ ERRS=d.errors; showSync(); }
     if(!STAFF) refreshPropCount();
-  }).catch(function(){ $('main').innerHTML='<div class="warn">Không kết nối được máy chủ.</div><button class="btn" onclick="load()">Thử lại</button>'; });
+  }).catch(function(){ if(silent && ROWS.length){ AT=String(AT).replace(' · đang cập nhật…',''); toast('Chưa cập nhật được — đang hiện dữ liệu lần trước',4000); return; } $('main').innerHTML='<div class="warn">Không kết nối được máy chủ.</div><button class="btn" onclick="load()">Thử lại</button>'; });
 }
 
 /* ---------- DANH SÁCH ---------- */

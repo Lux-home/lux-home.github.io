@@ -39,6 +39,8 @@
   document.addEventListener('click', function (e) { if (!panel.contains(e.target) && e.target !== bell) panel.classList.remove('on'); });
 
   var D = { de: null, hd: null, dots: null, dev: null, at: 0, cb: null, feed: null };
+  // hiện ngay số thông báo lần trước (lưu trên máy), rồi tải mới ở nền
+  try { var _c = JSON.parse(localStorage.getItem('lx_bell_D') || 'null'); if (_c) for (var _k in _c) D[_k] = _c[_k]; } catch (e) {}
   /* BẢNG TIN: việc Admin đã duyệt / thông tin đã thay đổi (check-in, check-out, sửa khách, thanh toán…) — Admin và nhân viên đều thấy */
   var FEED_API = window.LUX_CANHO_API || 'https://script.google.com/macros/s/AKfycbzaTUFKx22skc9TsRs1dXl8cKMgeBrDCsPBihN3bMtJ9hLvVecgnC7G0925BWYqbQp5gw/exec';
   var FEED_IC = { in: '🛎️', pay: '💰', out: '🚪', save: '✏️', tuchoi: '✕' };
@@ -127,8 +129,10 @@
     }));
     if (MG) jobs.push(jsonp(NV + '?nvadmin=list&pw=' + encodeURIComponent(MG)).then(function (d) {
       if (d && d.ok) { var a = []; (d.list || []).forEach(function (nv) { (nv.devices || []).forEach(function (x) { if (x.status !== 'ok') a.push({ nv: nv.ten || nv.ma || '', name: x.name }); }); }); D.dev = a; } }).catch(function () {}));
+    jobs.forEach(function (j) { j.then(function () { ve(); }); });
     Promise.all(jobs).then(function () {
       dangTai = false; D.at = Date.now(); var n = tong();
+      try { localStorage.setItem('lx_bell_D', JSON.stringify(D)); } catch (e) {}
       if (truoc >= 0 && n > truoc) { bell.classList.remove('rung'); void bell.offsetWidth; bell.classList.add('rung'); }
       truoc = n; ve();
     });
@@ -138,6 +142,7 @@
     var q = '&tok=' + encodeURIComponent(TOK) + '&dev=' + encodeURIComponent(dev) + '&devname=' + encodeURIComponent(dn), tq = '?tok=' + encodeURIComponent(TOK);
     var SEEN = {}; try { SEEN = JSON.parse(ls('lx_seen') || '{}'); } catch (e) {}
     var NV = { items: [], at: 0, moi: {} };
+    try { var _n = JSON.parse(localStorage.getItem('lx_bell_NV') || 'null'); if (_n && _n.items) { NV.items = _n.items; NV.at = _n.at || 0; } } catch (e) {}
     var LAB = { save: '✏️ Sửa thông tin khách', out: '🚪 Check-out khách lẻ', unitout: '🏁 Check-out cả phòng', thuhoi: '↩️ Thu hồi khách đã out', add: '🛎️ Bổ sung khách', export: '⬇️ Xuất Excel' };
     var STL = { feed: ['📢 Admin đã duyệt · đã ghi file', '#0e7ba8'], duyet: ['✅ Đã duyệt', '#15803d'], tuchoi: ['✕ Từ chối', '#b91c1c'], loi: ['⚠️ Lỗi ghi file', '#b45309'], huy: ['↩️ Admin đã huỷ lệnh', '#b45309'],
       'ĐÃ DUYỆT': ['✅ Đã duyệt', '#15803d'], 'ĐÃ CẬP NHẬT FILE': ['✅ Đã duyệt · đã ghi file', '#15803d'], 'TRẢ LẠI': ['↩️ Admin trả lại', '#b91c1c'], 'ĐÃ NHẬP EXCEL': ['✅ Đã nhập Excel', '#15803d'] };
@@ -187,6 +192,7 @@
       }).catch(function () {}));
       Promise.all(jobs).then(function () {
         dangTai = false; a.sort(function (x, y) { return (y.t || 0) - (x.t || 0); }); NV.items = a; NV.at = Date.now();
+        try { localStorage.setItem('lx_bell_NV', JSON.stringify({ items: a.slice(0, 60), at: NV.at })); } catch (e) {}
         if (!ls('lx_seen_init')) { a.forEach(function (x) { SEEN[x.k] = 1; }); try { localStorage.setItem('lx_seen', JSON.stringify(SEEN)); localStorage.setItem('lx_seen_init', '1'); } catch (e) {} }
         var n = chuaXem(); if (truoc >= 0 && n > truoc) { bell.classList.remove('rung'); void bell.offsetWidth; bell.classList.add('rung'); }
         truoc = n; ve();
