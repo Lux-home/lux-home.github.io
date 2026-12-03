@@ -33,10 +33,67 @@
   var bell = document.createElement('button'); bell.id = 'lxBell'; bell.title = 'Việc chờ duyệt'; bell.innerHTML = '🔔<span class="c" style="display:none"></span>';
   var panel = document.createElement('div'); panel.id = 'lxPanel';
   document.body.appendChild(bell); document.body.appendChild(panel);
-  bell.onclick = function (e) { e.stopPropagation(); panel.classList.toggle('on'); if (panel.classList.contains('on')) {
+  bell.onclick = function (e) { e.stopPropagation(); TGV = false; panel.classList.toggle('on'); if (panel.classList.contains('on')) {
     AMOI = {}; (D.feed || []).forEach(function (x) { if (!ASEEN[x.id]) AMOI[x.id] = 1; ASEEN[x.id] = 1; }); try { localStorage.setItem('lx_seen_ad', JSON.stringify(ASEEN)); } catch (er) {}
     ve(); tai(); } };
   document.addEventListener('click', function (e) { if (!panel.contains(e.target) && e.target !== bell) panel.classList.remove('on'); });
+  /* ---------- 📲 THÔNG BÁO TELEGRAM: liên kết điện thoại để nhận tin đẩy ---------- */
+  function tgAuth() {
+    if (!NV_MODE) return { pw: PW };
+    var ua = navigator.userAgent || '';
+    return { tok: TOK, dev: ls('nv_devid'), devname: /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : (navigator.platform || 'Máy') };
+  }
+  function tgCall(a, x) { return window.luxApi ? window.luxApi(a, Object.assign(tgAuth(), x || {}), true) : Promise.reject(new Error('noapi')); }
+  var tgPoll = null;
+  function tgBox(html) {
+    panel.innerHTML = '<h4>📲 Thông báo Telegram<button onclick="event.stopPropagation();window.lxTgDong()">← Quay lại</button></h4><div style="padding:16px;font-size:.92rem;line-height:1.5">' + html + '</div>';
+  }
+  var BTN = 'display:inline-block;border:0;border-radius:12px;padding:10px 14px;font-weight:800;cursor:pointer;text-decoration:none;margin:4px 6px 4px 0;';
+  window.lxTgDong = function () { TGV = false; if (tgPoll) { clearInterval(tgPoll); tgPoll = null; } ve(); };
+  window.lxTg = function () {
+    if (NV_MODE ? !TOK : !PW) { alert('Cần đăng nhập Admin (hoặc app nhân viên) để bật thông báo Telegram.'); return; }
+    TGV = true; panel.classList.add('on'); tgBox('⏳ Đang kiểm tra…');
+    tgCall('tginfo').then(function (d) {
+      if (!d || !d.ok) { tgBox('⚠️ Không kết nối được máy chủ (' + esc(d && (d.msg || d.err)) + ').'); return; }
+      if (!d.cfg) {
+        if (NV_MODE) { tgBox('Admin chưa cài bot Telegram cho LUXHOME. Nhờ Admin cài trước rồi bật lại ở đây.'); return; }
+        tgBox('<b>Bước 1 — tạo bot (chỉ làm 1 lần):</b><ol style="margin:6px 0 10px 18px;padding:0"><li>Mở Telegram, tìm <b>@BotFather</b> → bấm <b>Start</b>.</li><li>Gõ <b>/newbot</b>, đặt tên (vd <i>LUXHOME Thông báo</i>) và tên đăng nhập kết thúc bằng <i>bot</i> (vd <i>luxhome_tb_bot</i>).</li><li>BotFather gửi lại <b>mã bot</b> dạng <code>123456789:AAH…</code> → sao chép, dán vào ô dưới.</li></ol>'
+          + '<input id="lxTgTk" placeholder="Dán mã bot ở đây" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #cfdde2;border-radius:10px;font-size:.9rem">'
+          + '<div style="margin-top:8px"><button id="lxTgSave" style="' + BTN + 'background:#0e7ba8;color:#fff">Lưu mã bot</button></div><div id="lxTgMsg" style="color:#b91c1c;font-size:.85rem"></div>');
+        document.getElementById('lxTgSave').onclick = function (e) {
+          e.stopPropagation(); var tk = document.getElementById('lxTgTk').value.trim(); if (!tk) return;
+          document.getElementById('lxTgMsg').textContent = '⏳ Đang kiểm tra mã…';
+          tgCall('tgtoken', { token: tk }).then(function (r) { if (r && r.ok) window.lxTg(); else document.getElementById('lxTgMsg').textContent = '⚠️ ' + ((r && (r.msg || r.err)) || 'Không lưu được'); });
+        };
+        return;
+      }
+      if (d.linked) {
+        tgBox('✅ Đã bật thông báo Telegram (' + d.linked + ' tài khoản Telegram' + (d.bot ? ' · bot @' + esc(d.bot) : '') + ').<br>'
+          + (NV_MODE ? 'Bạn nhận tin khi đề xuất của mình được Admin <b>duyệt / từ chối</b>.' : 'Bạn nhận tin mỗi khi nhân viên <b>gửi đề xuất chờ duyệt</b>.')
+          + '<div style="margin-top:12px"><button id="lxTgTest" style="' + BTN + 'background:#15803d;color:#fff">Gửi tin thử</button><button id="lxTgAdd" style="' + BTN + 'background:#eef5f7;color:#0e7ba8">+ Thêm điện thoại khác</button><button id="lxTgOff" style="' + BTN + 'background:#fde8e8;color:#b91c1c">Tắt</button></div><div id="lxTgMsg" style="font-size:.85rem;color:#5f727a"></div>');
+        document.getElementById('lxTgTest').onclick = function (e) { e.stopPropagation(); document.getElementById('lxTgMsg').textContent = '⏳ Đang gửi…'; tgCall('tgtest').then(function (r) { document.getElementById('lxTgMsg').textContent = r && r.n ? '✓ Đã gửi — xem Telegram trên điện thoại.' : '⚠️ Chưa gửi được.'; }); };
+        document.getElementById('lxTgAdd').onclick = function (e) { e.stopPropagation(); tgLienKet(); };
+        document.getElementById('lxTgOff').onclick = function (e) { e.stopPropagation(); if (!confirm('Tắt thông báo Telegram cho tài khoản này?')) return; tgCall('tgoff').then(function () { window.lxTg(); }); };
+        return;
+      }
+      tgLienKet();
+    }).catch(function () { tgBox('⚠️ Không kết nối được máy chủ.'); });
+  };
+  function tgLienKet() {
+    tgBox('⏳ Đang tạo mã liên kết…');
+    tgCall('tglink').then(function (d) {
+      if (!d || !d.ok) { tgBox('⚠️ ' + esc((d && (d.msg || d.err)) || 'Không tạo được mã')); return; }
+      tgBox('<b>Liên kết điện thoại:</b><ol style="margin:6px 0 10px 18px;padding:0"><li>Bấm nút xanh bên dưới → mở Telegram (cài Telegram nếu chưa có).</li><li>Trong Telegram bấm <b>Start / Bắt đầu</b>.</li><li>Quay lại đây — app tự nhận trong vài giây.</li></ol>'
+        + '<a href="' + d.url + '" target="_blank" rel="noopener" style="' + BTN + 'background:#229ed9;color:#fff">📲 Mở Telegram (@' + esc(d.bot) + ')</a>'
+        + '<div id="lxTgMsg" style="margin-top:8px;font-size:.85rem;color:#5f727a">Đang chờ bạn bấm Start… (mã dùng trong 30 phút)</div>');
+      var n = 0; if (tgPoll) clearInterval(tgPoll);
+      tgPoll = setInterval(function () {
+        if (++n > 60 || !TGV) { clearInterval(tgPoll); tgPoll = null; return; }
+        if (document.hidden) return;
+        tgCall('tgcheck').then(function (r) { if (r && r.ok && r.linked) { clearInterval(tgPoll); tgPoll = null; window.lxTg(); } });
+      }, 4000);
+    });
+  }
 
   var D = { de: null, hd: null, dots: null, dev: null, at: 0, cb: null, feed: null };
   // hiện ngay số thông báo lần trước (lưu trên máy), rồi tải mới ở nền
@@ -94,10 +151,12 @@
   function tong() {
     return (D.de ? D.de.length : 0) + (D.dots ? D.dots.length : 0) + (D.dev ? D.dev.length : 0) + cbN() + feedMoi();
   }
+  var TGV = false;
   function ve() {
+    if (TGV) return;
     var n = tong(), c = bell.querySelector('.c');
     c.textContent = n > 99 ? '99+' : n; c.style.display = n ? 'block' : 'none';
-    var h = '<h4>🔔 Chờ duyệt & đã duyệt<button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></h4>' + cbHtml('checkin.html');
+    var h = '<h4>🔔 Chờ duyệt & đã duyệt<span><button onclick="event.stopPropagation();window.lxTg()">📲 Telegram</button> <button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></span></h4>' + cbHtml('checkin.html');
     if (D.de && D.de.length) {
       var lo = {}, le = [];
       D.de.forEach(function (o) { if (o.lo) { (lo[o.lo] = lo[o.lo] || { who: o.who, src: o.src, t: o.t, n: 0 }).n++; } else le.push(o); });
@@ -149,9 +208,10 @@
     var chuaXem = function () { return NV.items.filter(function (x) { return !SEEN[x.k]; }).length + (SEEN['cb' + ((D.cb || {}).ngay || '')] ? 0 : (cbN() ? 1 : 0)); };
     tong = chuaXem;
     ve = function () {
+      if (TGV) return;
       var n = chuaXem(), c = bell.querySelector('.c');
       c.textContent = n > 99 ? '99+' : n; c.style.display = n ? 'block' : 'none';
-      var h = '<h4>🔔 Thông báo<button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></h4>' + cbHtml('checkin.html' + tq);
+      var h = '<h4>🔔 Thông báo<span><button onclick="event.stopPropagation();window.lxTg()">📲 Telegram</button> <button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></span></h4>' + cbHtml('checkin.html' + tq);
       if (!NV.items.length) h += '<div class="lxE">' + (NV.at ? 'Chưa có thông báo' : '⏳ Đang tải…') + '</div>';
       NV.items.slice(0, 40).forEach(function (x) {
         var st = STL[x.st] || [x.st, '#5f727a'];
@@ -200,7 +260,7 @@
     };
     bell.title = 'Thông báo: lệnh Admin đã duyệt + yêu cầu của tôi';
     bell.onclick = function (e) {
-      e.stopPropagation(); panel.classList.toggle('on');
+      e.stopPropagation(); TGV = false; panel.classList.toggle('on');
       if (panel.classList.contains('on')) { NV.moi = {}; if (D.cb) SEEN['cb' + D.cb.ngay] = 1; NV.items.forEach(function (x) { if (!SEEN[x.k]) NV.moi[x.k] = 1; SEEN[x.k] = 1; }); ve(); try { localStorage.setItem('lx_seen', JSON.stringify(SEEN)); } catch (er) {} var c = bell.querySelector('.c'); c.style.display = 'none'; tai(); }
     };
   }

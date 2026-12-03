@@ -80,7 +80,7 @@ function handle_(a, p) {
   if (a === 'tdsave')    return tdSave_(p);
   if (a === 'tdmail')    return tdMailCfg_(p);
   // nhân viên (token app phụ) — chỉ xem / gửi đề xuất, Admin duyệt
-  if (!role && p.tok && ['khlist', 'khpropose', 'khmyreqs', 'khexportget', 'khoutlist'].indexOf(a) >= 0) return staffRoute_(a, p);
+  if (!role && p.tok && ['khlist', 'khpropose', 'khmyreqs', 'khexportget', 'khoutlist', 'tginfo', 'tglink', 'tgcheck', 'tgoff', 'tgtest'].indexOf(a) >= 0) return staffRoute_(a, p);
   if (!role) return { ok: false, err: 'badpw' };
 
   // ---- đọc (mọi vai trò đã đăng nhập) ----
@@ -89,6 +89,7 @@ function handle_(a, p) {
 
   // ---- ghi (chỉ Admin) ----
   if (role !== 'admin') return { ok: false, err: 'noperm' };
+  if (/^tg/.test(a)) return tgRoute_(a, p, 'ADMIN', 'Admin');   // thông báo Telegram
   if (a === 'save')         return withLock_(() => saveUnit_(p.unit || {}, p.orig || ''));
   if (a === 'delunit')      return withLock_(() => delUnit_(p.ma));
   if (a === 'upload')       return withLock_(() => upload_(p));

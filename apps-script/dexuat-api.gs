@@ -25,7 +25,7 @@ function kpAll_() {
   });
   return out.sort((a, b) => b.t - a.t);
 }
-function kpSave_(o) { const c = Object.assign({}, o); delete c.id; PropertiesService.getScriptProperties().setProperty(o.id, JSON.stringify(c)); }
+function kpSave_(o) { try { tgOnProposal_(o); } catch (e) {} const c = Object.assign({}, o); delete c.id; PropertiesService.getScriptProperties().setProperty(o.id, JSON.stringify(c)); }
 function kpLabel_(o) { return o.type === 'thuhoi' ? 'Đề xuất THU HỒI khách đã out' : o.type === 'unitout' ? 'Đề xuất CHECK-OUT cả phòng' : o.type === 'out' ? 'Đề xuất check-out khách lẻ' : o.type === 'export' ? 'Yêu cầu xuất Excel' : o.type === 'add' ? 'Đề xuất bổ sung khách check-in' : 'Đề xuất sửa khách'; }
 function kpDetail_(o) {
   if (o.type === 'export') return 'Xuất file QUAN LY KHACH HANG';
@@ -50,6 +50,7 @@ function staffRoute_(a, p) {
     if (khPending_().length) withLock_(() => khApply_());
     return Object.assign(khList_(), { staff: true, who: who, pend: kpPendingByRow_() });
   }
+  if (/^tg/.test(a)) return tgRoute_(a, p, String(who.ma || '').toUpperCase(), who.ten);   // thông báo Telegram
   if (a === 'khoutlist') return khOutList_();          // nhân viên xem khách đã trả phòng (để đề xuất thu hồi)
   if (a === 'khpropose') {
     const type = ['save', 'out', 'export', 'unitout', 'thuhoi'].indexOf(p.type) >= 0 ? p.type : 'save';
