@@ -46,13 +46,79 @@
   function tgCall(a, x) { return window.luxApi ? window.luxApi(a, Object.assign(tgAuth(), x || {}), true) : Promise.reject(new Error('noapi')); }
   var tgPoll = null;
   function tgBox(html) {
-    panel.innerHTML = '<h4>📲 Thông báo Telegram<button onclick="event.stopPropagation();window.lxTgDong()">← Quay lại</button></h4><div style="padding:16px;font-size:.92rem;line-height:1.5">' + html + '</div>';
+    panel.innerHTML = '<h4>'+(TGH||'📲 Thông báo Telegram')+'<button onclick="event.stopPropagation();window.lxTgDong()">← Quay lại</button></h4><div style="padding:16px;font-size:.92rem;line-height:1.5">' + html + '</div>';
   }
   var BTN = 'display:inline-block;border:0;border-radius:12px;padding:10px 14px;font-weight:800;cursor:pointer;text-decoration:none;margin:4px 6px 4px 0;';
+  var TGH = '';
+  /* ---------- 📲 THÔNG BÁO NGAY TRÊN APP (Web Push) ---------- */
+  function b64u(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var r = atob(s), o = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) o[i] = r.charCodeAt(i); return o; }
+  function laIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function daCai() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+  function luuSid(sid) { try { localStorage.setItem('lx_push_sid', sid || ''); } catch (e) {} return caches.open('lx-push').then(function (c) { return sid ? c.put('./__sid', new Response(sid)) : c.delete('./__sid'); }).catch(function () {}); }
+  window.lxPush = function () {
+    if (NV_MODE ? !TOK : !PW) { alert('Cần đăng nhập Admin (hoặc app nhân viên) để bật thông báo.'); return; }
+    TGV = true; TGH = '📲 Thông báo trên app'; panel.classList.add('on');
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      tgBox(laIOS() && !daCai()
+        ? '<b>Trên iPhone/iPad</b> cần cài app trước:<ol style="margin:6px 0 0 18px;padding:0"><li>Mở trang này bằng <b>Safari</b>.</li><li>Bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên lên) → <b>Thêm vào MH chính</b>.</li><li>Mở LUXHOME từ biểu tượng mới trên màn hình chính → bấm 🔔 → <b>📲 Bật thông báo</b>.</li></ol><p style="font-size:.82rem;color:#5f727a">Cần iOS 16.4 trở lên.</p>'
+        : '⚠️ Trình duyệt này không hỗ trợ thông báo đẩy. Hãy dùng <b>Chrome</b> (Android / máy tính) hoặc app LUXHOME đã cài trên iPhone.');
+      return;
+    }
+    tgBox('⏳ Đang kiểm tra…');
+    var sid = ls('lx_push_sid');
+    tgCall('pushinfo', { sid: sid }).then(function (d) {
+      if (!d || !d.ok) { tgBox('⚠️ Không kết nối được máy chủ (' + esc(d && (d.msg || d.err)) + ').'); return; }
+      var bat = d.me && Notification.permission === 'granted';
+      if (Notification.permission === 'denied') {
+        tgBox('⚠️ Máy này đang <b>chặn thông báo</b> của LUXHOME.<br>Mở <b>Cài đặt</b> của trình duyệt/điện thoại → Thông báo → cho phép LUXHOME, rồi bấm lại.'); return;
+      }
+      tgBox((bat ? '✅ <b>Đã bật</b> thông báo trên máy này.' : 'Bật để điện thoại <b>rung + hiện thông báo</b> ngay cả khi không mở app.')
+        + '<br><span style="font-size:.85rem;color:#5f727a">' + (NV_MODE ? 'Bạn nhận tin khi đề xuất của mình được Admin duyệt / từ chối / huỷ.' : 'Bạn nhận tin mỗi khi nhân viên gửi đề xuất chờ duyệt.')
+        + (d.n ? ' · Đang bật trên ' + d.n + ' máy.' : '') + '</span>'
+        + '<div style="margin-top:12px">' + (bat
+          ? '<button id="lxPT" style="' + BTN + 'background:#15803d;color:#fff">Gửi tin thử</button><button id="lxPO" style="' + BTN + 'background:#fde8e8;color:#b91c1c">Tắt trên máy này</button>'
+          : '<button id="lxPB" style="' + BTN + 'background:#0e7ba8;color:#fff">🔔 Bật thông báo trên máy này</button>')
+        + '</div><div id="lxTgMsg" style="font-size:.85rem;color:#5f727a;margin-top:6px"></div>');
+      var msg = function (t) { var m = document.getElementById('lxTgMsg'); if (m) m.innerHTML = t; };
+      if (bat) {
+        document.getElementById('lxPT').onclick = function (e) { e.stopPropagation(); msg('⏳ Đang gửi…'); tgCall('pushtest').then(function (r) { msg(r && r.n ? '✓ Đã gửi — thông báo sẽ hiện trong vài giây.' : '⚠️ Chưa gửi được.'); }); };
+        document.getElementById('lxPO').onclick = function (e) {
+          e.stopPropagation(); msg('⏳ Đang tắt…');
+          navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (s) { return s && s.unsubscribe(); }).catch(function () {})
+            .then(function () { return tgCall('pushunsub', { sid: sid }); }).then(function () { return luuSid(''); }).then(function () { window.lxPush(); });
+        };
+        return;
+      }
+      document.getElementById('lxPB').onclick = function (e) {
+        e.stopPropagation(); msg('⏳ Đang xin quyền thông báo…');
+        Promise.resolve(Notification.requestPermission()).then(function (perm) {
+          if (perm !== 'granted') throw new Error('Bạn chưa cho phép thông báo');
+          msg('⏳ Đang đăng ký máy…');
+          return navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; });
+        }).then(function (reg) {
+          var key = b64u(d.key);
+          return reg.pushManager.getSubscription().then(function (s) {
+            if (s && s.options && s.options.applicationServerKey) {
+              var a = new Uint8Array(s.options.applicationServerKey), same = a.length === key.length && a.every(function (v, i) { return v === key[i]; });
+              if (same) return s; return s.unsubscribe().then(function () { return null; });
+            }
+            return s;
+          }).then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }); });
+        }).then(function (sub) {
+          var ua = navigator.userAgent || '';
+          return tgCall('pushsub', { endpoint: sub.endpoint, devname: /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : 'Máy tính' });
+        }).then(function (r) {
+          if (!r || !r.ok) throw new Error((r && (r.msg || r.err)) || 'Máy chủ không nhận');
+          return luuSid(r.sid).then(function () { return tgCall('pushtest'); });
+        }).then(function () { window.lxPush(); })
+          .catch(function (er) { msg('⚠️ ' + esc(er && er.message || er)); });
+      };
+    }).catch(function () { tgBox('⚠️ Không kết nối được máy chủ.'); });
+  };
   window.lxTgDong = function () { TGV = false; if (tgPoll) { clearInterval(tgPoll); tgPoll = null; } ve(); };
   window.lxTg = function () {
     if (NV_MODE ? !TOK : !PW) { alert('Cần đăng nhập Admin (hoặc app nhân viên) để bật thông báo Telegram.'); return; }
-    TGV = true; panel.classList.add('on'); tgBox('⏳ Đang kiểm tra…');
+    TGV = true; TGH = ''; panel.classList.add('on'); tgBox('⏳ Đang kiểm tra…');
     tgCall('tginfo').then(function (d) {
       if (!d || !d.ok) { tgBox('⚠️ Không kết nối được máy chủ (' + esc(d && (d.msg || d.err)) + ').'); return; }
       if (!d.cfg) {
@@ -156,7 +222,7 @@
     if (TGV) return;
     var n = tong(), c = bell.querySelector('.c');
     c.textContent = n > 99 ? '99+' : n; c.style.display = n ? 'block' : 'none';
-    var h = '<h4>🔔 Chờ duyệt & đã duyệt<span><button onclick="event.stopPropagation();window.lxTg()">📲 Telegram</button> <button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></span></h4>' + cbHtml('checkin.html');
+    var h = '<h4>🔔 Chờ duyệt & đã duyệt<span><button onclick="event.stopPropagation();window.lxPush()">📲 Bật thông báo</button> <button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></span></h4>' + cbHtml('checkin.html');
     if (D.de && D.de.length) {
       var lo = {}, le = [];
       D.de.forEach(function (o) { if (o.lo) { (lo[o.lo] = lo[o.lo] || { who: o.who, src: o.src, t: o.t, n: 0 }).n++; } else le.push(o); });
@@ -211,7 +277,7 @@
       if (TGV) return;
       var n = chuaXem(), c = bell.querySelector('.c');
       c.textContent = n > 99 ? '99+' : n; c.style.display = n ? 'block' : 'none';
-      var h = '<h4>🔔 Thông báo<span><button onclick="event.stopPropagation();window.lxTg()">📲 Telegram</button> <button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></span></h4>' + cbHtml('checkin.html' + tq);
+      var h = '<h4>🔔 Thông báo<span><button onclick="event.stopPropagation();window.lxPush()">📲 Bật thông báo</button> <button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></span></h4>' + cbHtml('checkin.html' + tq);
       if (!NV.items.length) h += '<div class="lxE">' + (NV.at ? 'Chưa có thông báo' : '⏳ Đang tải…') + '</div>';
       NV.items.slice(0, 40).forEach(function (x) {
         var st = STL[x.st] || [x.st, '#5f727a'];

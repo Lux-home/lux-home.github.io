@@ -1,5 +1,5 @@
 // LUXHOME app tổng — service worker (shell cache cho cài đặt PWA)
-const CACHE = "luxhome-v213";
+const CACHE = "luxhome-v214";
 const SHELL = ["./index.html", "./modules.js", "./luutru.html", "./bill.html", "./nv.html", "./nvadmin.html", "./thongbao.html", "./noibo.html", "./hopdong.html", "./congno.html", "./catalog.html", "./canho.html", "./quanlycanho.html", "./quanlythanhtoan.html", "./checkin.html", "./canhoql.html", "./khach.html", "./checkinout.html", "./nhatky.html", "./phanquyen.html", "./hdkho.html", "./canho-api.js", "./luxui.css", "./luxbell.js", "./luxdate.js", "./manifest.webmanifest", "./manifest-nv.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 // Cài đặt: chiếm quyền NGAY, nạp shell từng file (một file lỗi do mạng yếu không làm hỏng cập nhật)
@@ -9,7 +9,7 @@ self.addEventListener("install", e => {
 });
 self.addEventListener("activate", e => {
   e.waitUntil(
-    caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== "lx-push").map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -24,4 +24,30 @@ self.addEventListener("fetch", e => {
       return r;
     }).catch(() => caches.match(e.request).then(m => m || caches.match("./index.html")))
   );
+});
+
+// ===== THÔNG BÁO ĐẨY (Web Push): máy chủ gửi "cú hích" không nội dung → lấy nội dung theo mã máy (sid) rồi hiện =====
+const LX_API = "https://script.google.com/macros/s/AKfycbzaTUFKx22skc9TsRs1dXl8cKMgeBrDCsPBihN3bMtJ9hLvVecgnC7G0925BWYqbQp5gw/exec";
+self.addEventListener("push", e => {
+  const opt = { icon: "./icon-192.png", badge: "./icon-192.png", vibrate: [200, 100, 200] };
+  e.waitUntil(
+    caches.open("lx-push").then(c => c.match("./__sid")).then(r => r ? r.text() : "")
+      .then(sid => sid ? fetch(LX_API + "?a=pushmsg&sid=" + encodeURIComponent(sid) + "&t=" + Date.now(), { cache: "no-store" })
+        .then(r => r.text()).then(t => JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1))) : { items: [] })
+      .catch(() => ({ items: [] }))
+      .then(d => {
+        const it = (d && d.items) || [];
+        if (!it.length) return self.registration.showNotification("LUXHOME", Object.assign({ body: "Có thông báo mới — mở app để xem", tag: "lx-new", data: { url: "./" } }, opt));
+        return Promise.all(it.slice(-4).map(x => self.registration.showNotification(x.title || "LUXHOME",
+          Object.assign({ body: x.body || "", tag: "lx" + x.t, data: { url: x.url || "./" } }, opt))));
+      })
+  );
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || "./", self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(ws => {
+    for (const w of ws) { if ("focus" in w) { try { w.navigate(url); } catch (er) {} return w.focus(); } }
+    return self.clients.openWindow(url);
+  }));
 });

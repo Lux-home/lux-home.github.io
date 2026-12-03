@@ -51,6 +51,7 @@ function staffRoute_(a, p) {
     return Object.assign(khList_(), { staff: true, who: who, pend: kpPendingByRow_() });
   }
   if (/^tg/.test(a)) return tgRoute_(a, p, String(who.ma || '').toUpperCase(), who.ten);   // thông báo Telegram
+  if (/^push/.test(a)) return pushRoute_(a, p, String(who.ma || '').toUpperCase(), who.ten); // thông báo trên app
   if (a === 'khoutlist') return khOutList_();          // nhân viên xem khách đã trả phòng (để đề xuất thu hồi)
   if (a === 'khpropose') {
     const type = ['save', 'out', 'export', 'unitout', 'thuhoi'].indexOf(p.type) >= 0 ? p.type : 'save';

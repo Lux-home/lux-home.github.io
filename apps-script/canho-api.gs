@@ -47,6 +47,7 @@ function handle_(a, p) {
   if (a === 'login') return role ? { ok: true, role: role } : { ok: false, err: 'badpw' };
   if (a === 'nvlog') return nvLog_(p);
   if (a === 'nvfeed') return nvFeed_(p);
+  if (a === 'pushmsg') return pushMsg_(p);   // service worker lấy nội dung thông báo đẩy (theo mã máy)
   if (a === 'cbngay') return cbNgay_(p);   // cảnh báo hằng ngày: hạn lưu trú + hợp đồng chưa KT thanh toán   // bảng tin: lệnh Admin đã duyệt/từ chối — mọi nhân viên thấy
   if (a === 'blget') return blGet_(p);   // bill bị báo lỗi (trang Gửi hóa đơn)
   if (a === 'blset') return blSet_(p);
@@ -80,7 +81,7 @@ function handle_(a, p) {
   if (a === 'tdsave')    return tdSave_(p);
   if (a === 'tdmail')    return tdMailCfg_(p);
   // nhân viên (token app phụ) — chỉ xem / gửi đề xuất, Admin duyệt
-  if (!role && p.tok && ['khlist', 'khpropose', 'khmyreqs', 'khexportget', 'khoutlist', 'tginfo', 'tglink', 'tgcheck', 'tgoff', 'tgtest'].indexOf(a) >= 0) return staffRoute_(a, p);
+  if (!role && p.tok && ['khlist', 'khpropose', 'khmyreqs', 'khexportget', 'khoutlist', 'tginfo', 'tglink', 'tgcheck', 'tgoff', 'tgtest', 'pushinfo', 'pushsub', 'pushunsub', 'pushtest'].indexOf(a) >= 0) return staffRoute_(a, p);
   if (!role) return { ok: false, err: 'badpw' };
 
   // ---- đọc (mọi vai trò đã đăng nhập) ----
@@ -90,6 +91,7 @@ function handle_(a, p) {
   // ---- ghi (chỉ Admin) ----
   if (role !== 'admin') return { ok: false, err: 'noperm' };
   if (/^tg/.test(a)) return tgRoute_(a, p, 'ADMIN', 'Admin');   // thông báo Telegram
+  if (/^push/.test(a)) return pushRoute_(a, p, 'ADMIN', 'Admin'); // thông báo trên app
   if (a === 'save')         return withLock_(() => saveUnit_(p.unit || {}, p.orig || ''));
   if (a === 'delunit')      return withLock_(() => delUnit_(p.ma));
   if (a === 'upload')       return withLock_(() => upload_(p));

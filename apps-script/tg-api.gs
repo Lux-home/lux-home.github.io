@@ -37,15 +37,19 @@ function tgSend_(who, html, link) {
 }
 
 /** Gọi từ kpSave_: đề xuất mới → báo Admin; đổi trạng thái → báo nhân viên gửi đề xuất. Lô DS Check-in chỉ báo 1 lần. */
+/** Gửi 1 thông báo qua mọi kênh đã bật: thông báo trên app (Web Push) + Telegram (nếu có bot). */
+function lxNotify_(who, html, link) {
+  try { pushSend_(who, 'LUXHOME', String(html).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'), link ? link[1].replace(TG_APP, './') : './'); } catch (e) {}
+  try { tgSend_(who, html, link); } catch (e) {}
+}
 function tgOnProposal_(o) {
   try {
-    if (!tgToken_()) return;
     const C = CacheService.getScriptCache(), nv = o.who ? o.who.ten : 'Nhân viên', ma = o.ma || (o.add && o.add.ma) || (o.expect || {}).ma || '';
     if (o.status === 'cho' && !o.tgN) {
       o.tgN = 1;
       if (o.lo) { const k = 'tgl_' + o.lo; if (C.get(k)) return; C.put(k, '1', 21600);
-        tgSend_('ADMIN', '🔔 <b>' + tgEsc_(nv) + '</b> gửi lô bổ sung khách check-in' + (o.src ? '\n📄 ' + tgEsc_(o.src) : '') + '\nChờ Admin duyệt.', ['Mở trang duyệt', TG_APP + 'khach.html?view=props']); return; }
-      tgSend_('ADMIN', '🔔 <b>' + tgEsc_(nv) + '</b>: ' + tgEsc_(kpLabel_(o)) + (ma ? ' · <b>' + tgEsc_(ma) + '</b>' : '')
+        lxNotify_('ADMIN', '🔔 <b>' + tgEsc_(nv) + '</b> gửi lô bổ sung khách check-in' + (o.src ? '\n📄 ' + tgEsc_(o.src) : '') + '\nChờ Admin duyệt.', ['Mở trang duyệt', TG_APP + 'khach.html?view=props']); return; }
+      lxNotify_('ADMIN', '🔔 <b>' + tgEsc_(nv) + '</b>: ' + tgEsc_(kpLabel_(o)) + (ma ? ' · <b>' + tgEsc_(ma) + '</b>' : '')
         + '\n' + tgEsc_(String(kpDetail_(o) || '').slice(0, 300)) + (o.note ? '\n📝 ' + tgEsc_(o.note) : ''), ['Mở trang duyệt', TG_APP + 'khach.html?view=props']);
       return;
     }
@@ -53,8 +57,8 @@ function tgOnProposal_(o) {
     o.tgD = o.status;
     if (o.lo) { const k = 'tgd_' + o.lo + '_' + o.status; if (C.get(k)) return; C.put(k, '1', 21600); }
     const ST = { duyet: '✅ Admin đã DUYỆT', tuchoi: '✕ Admin TỪ CHỐI', loi: '⚠️ Lỗi ghi file', huy: '↩️ Admin đã HUỶ lệnh' }[o.status];
-    tgSend_(o.who.ma, ST + ': ' + tgEsc_(o.lo ? 'lô bổ sung khách check-in' : kpLabel_(o).replace(/^Đề xuất\s*/i, '')) + (ma && !o.lo ? ' · <b>' + tgEsc_(ma) + '</b>' : '')
-      + (o.reason ? '\n📝 Lý do: ' + tgEsc_(o.reason) : '') + (o.status === 'loi' && o.err ? '\n' + tgEsc_(o.err) : ''));
+    lxNotify_(o.who.ma, ST + ': ' + tgEsc_(o.lo ? 'lô bổ sung khách check-in' : kpLabel_(o).replace(/^Đề xuất\s*/i, '')) + (ma && !o.lo ? ' · <b>' + tgEsc_(ma) + '</b>' : '')
+      + (o.reason ? '\n📝 Lý do: ' + tgEsc_(o.reason) : '') + (o.status === 'loi' && o.err ? '\n' + tgEsc_(o.err) : ''), ['Xem đề xuất của tôi', TG_APP + 'khach.html?view=mine']);
   } catch (e) {}
 }
 

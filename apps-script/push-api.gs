@@ -1,0 +1,132 @@
+/**
+ * LUXHOME — THÔNG BÁO ĐẨY NGAY TRÊN APP (Web Push, không cần Telegram)
+ * ------------------------------------------------------------------
+ *  - Mỗi điện thoại/máy tính bấm "🔔 Bật thông báo" trong chuông → trình duyệt tạo "đăng ký nhận tin" (subscription)
+ *    → gửi lên máy chủ kèm danh tính (ADMIN hoặc mã nhân viên).
+ *  - Khi có việc (đề xuất mới / đã duyệt / từ chối…): máy chủ cất nội dung tin vào hàng chờ của máy đó, rồi gửi
+ *    1 "cú hích" KHÔNG nội dung tới dịch vụ đẩy (Google / Apple / Mozilla). Service worker (sw.js) thức dậy,
+ *    gọi ?a=pushmsg&sid=… lấy nội dung và hiện thông báo.  → không cần mã hoá nội dung, chỉ cần ký VAPID (ES256).
+ *  - Khoá VAPID tự sinh lần đầu, lưu trong Script Properties (KHÔNG có trong mã nguồn).
+ *  (thêm vào CÙNG dự án Apps Script với canho-api.gs, dexuat-api.gs)
+ */
+
+/* ---------- toán học đường cong P-256 (ECDSA ES256) bằng BigInt ---------- */
+const EC_P = BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff');
+const EC_N = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
+const EC_G = [BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')];
+function ecMod_(a, m) { const r = a % m; return r < 0n ? r + m : r; }
+function ecInv_(a, m) { let [x0, x1, r0, r1] = [0n, 1n, m, ecMod_(a, m)]; while (r1) { const q = r0 / r1; [x0, x1] = [x1, x0 - q * x1]; [r0, r1] = [r1, r0 - q * r1]; } return ecMod_(x0, m); }
+// toạ độ Jacobian: [X, Y, Z]
+function ecDbl_(P) {
+  const [X, Y, Z] = P; if (!Y) return [0n, 1n, 0n];
+  const p = EC_P, YY = Y * Y % p, S = 4n * X * YY % p, ZZ = Z * Z % p, M = 3n * (X - ZZ) * (X + ZZ) % p;
+  const X3 = ecMod_(M * M - 2n * S, p), Y3 = ecMod_(M * (S - X3) - 8n * YY * YY, p), Z3 = 2n * Y * Z % p;
+  return [X3, Y3, Z3];
+}
+function ecAdd_(P, Q) {
+  if (!P[2]) return Q; if (!Q[2]) return P;
+  const p = EC_P, Z1Z1 = P[2] * P[2] % p, Z2Z2 = Q[2] * Q[2] % p;
+  const U1 = P[0] * Z2Z2 % p, U2 = Q[0] * Z1Z1 % p, S1 = P[1] * Q[2] % p * Z2Z2 % p, S2 = Q[1] * P[2] % p * Z1Z1 % p;
+  if (U1 === U2) return S1 === S2 ? ecDbl_(P) : [0n, 1n, 0n];
+  const H = ecMod_(U2 - U1, p), R = ecMod_(S2 - S1, p), HH = H * H % p, HHH = H * HH % p, V = U1 * HH % p;
+  const X3 = ecMod_(R * R - HHH - 2n * V, p), Y3 = ecMod_(R * (V - X3) - S1 * HHH, p), Z3 = P[2] * Q[2] % p * H % p;
+  return [X3, Y3, Z3];
+}
+function ecMul_(k, G) {
+  let R = [0n, 1n, 0n], A = [G[0], G[1], 1n];
+  while (k > 0n) { if (k & 1n) R = ecAdd_(R, A); A = ecDbl_(A); k >>= 1n; }
+  if (!R[2]) return null;
+  const zi = ecInv_(R[2], EC_P), zi2 = zi * zi % EC_P;
+  return [R[0] * zi2 % EC_P, R[1] * zi2 % EC_P * zi % EC_P];
+}
+function ecHex_(b) { return b.map(x => ((x & 255) + 256).toString(16).slice(1)).join(''); }
+function ecBytes_(n, len) { let h = n.toString(16); while (h.length < len * 2) h = '0' + h; const o = []; for (let i = 0; i < len * 2; i += 2) o.push(parseInt(h.substr(i, 2), 16)); return o; }
+function ecB64u_(bytes) { return Utilities.base64EncodeWebSafe(bytes.map(x => x > 127 ? x - 256 : x)).replace(/=+$/, ''); }
+function ecSha_(x) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, x).map(v => v & 255); }
+function ecRand_() { let d = 0n; while (d === 0n || d >= EC_N) d = BigInt('0x' + ecHex_(ecSha_(Utilities.getUuid() + Utilities.getUuid() + Date.now() + Math.random()))); return d; }
+/** ký ES256 (r||s, 64 byte) cho chuỗi msg */
+function ecSign_(msg, d) {
+  const z = BigInt('0x' + ecHex_(ecSha_(msg)));
+  for (;;) {
+    const k = ecRand_(), R = ecMul_(k, EC_G), r = ecMod_(R[0], EC_N); if (!r) continue;
+    const s = ecInv_(k, EC_N) * (z + r * d) % EC_N; if (!s) continue;
+    return ecBytes_(r, 32).concat(ecBytes_(s, 32));
+  }
+}
+
+/* ---------- khoá VAPID + JWT ---------- */
+function pushProps_() { return PropertiesService.getScriptProperties(); }
+function pushKeys_() {
+  const P = pushProps_(); let d = P.getProperty('vapid_d'), pub = P.getProperty('vapid_pub');
+  if (!d || !pub) {
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      d = P.getProperty('vapid_d'); pub = P.getProperty('vapid_pub');
+      if (!d || !pub) { const dd = ecRand_(), Q = ecMul_(dd, EC_G); d = dd.toString(16); pub = ecB64u_([4].concat(ecBytes_(Q[0], 32), ecBytes_(Q[1], 32))); P.setProperty('vapid_d', d); P.setProperty('vapid_pub', pub); }
+    } finally { lock.releaseLock(); }
+  }
+  return { d: BigInt('0x' + d), pub: pub };
+}
+function pushJwt_(aud) {
+  const C = CacheService.getScriptCache(), k = 'vj_' + aud.replace(/\W/g, '');
+  const c = C.get(k); if (c) return c;
+  const K = pushKeys_(), enc = o => Utilities.base64EncodeWebSafe(JSON.stringify(o)).replace(/=+$/, '');
+  const head = enc({ typ: 'JWT', alg: 'ES256' }) + '.' + enc({ aud: aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://lux-home.github.io' });
+  const jwt = head + '.' + ecB64u_(ecSign_(head, K.d));
+  C.put(k, jwt, 6 * 3600); return jwt;
+}
+
+/* ---------- đăng ký máy nhận tin ---------- */
+function pushSubs_() {
+  const all = pushProps_().getProperties(), out = [];
+  Object.keys(all).forEach(k => { if (k.indexOf('psub_') === 0) { try { const o = JSON.parse(all[k]); o.sid = k.slice(5); out.push(o); } catch (e) {} } });
+  return out;
+}
+function pushSub_(id, ten, p) {
+  const ep = String(p.endpoint || ''); if (!/^https:\/\//.test(ep)) return { ok: false, err: 'bad' };
+  const old = pushSubs_().find(s => s.ep === ep);
+  const sid = old ? old.sid : Utilities.getUuid().replace(/-/g, '');
+  pushProps_().setProperty('psub_' + sid, JSON.stringify({ who: id, ten: ten, ep: ep, dev: String(p.devname || '').slice(0, 40), t: Date.now() }));
+  return { ok: true, sid: sid, n: pushSubs_().filter(s => s.who === id).length };
+}
+function pushUnsub_(id, p) {
+  const sid = String(p.sid || ''); if (sid && pushProps_().getProperty('psub_' + sid)) { const o = JSON.parse(pushProps_().getProperty('psub_' + sid)); if (o.who === id) pushProps_().deleteProperty('psub_' + sid); }
+  return { ok: true };
+}
+function pushInfo_(id, p) {
+  const mine = pushSubs_().filter(s => s.who === id);
+  return { ok: true, key: pushKeys_().pub, n: mine.length, me: !!(p.sid && mine.some(s => s.sid === p.sid)) };
+}
+
+/** Gửi thông báo tới mọi máy của 1 người nhận (ADMIN hoặc mã nhân viên). Không bao giờ làm hỏng lệnh chính. */
+function pushSend_(who, title, body, url) {
+  try {
+    const subs = pushSubs_().filter(s => s.who === String(who || '').toUpperCase()); if (!subs.length) return 0;
+    const C = CacheService.getScriptCache(), K = pushKeys_(), reqs = [];
+    subs.forEach(s => {
+      const k = 'pm_' + s.sid; let q = []; try { q = JSON.parse(C.get(k) || '[]'); } catch (e) {}
+      q.push({ title: title, body: body, url: url || './', t: Date.now() }); C.put(k, JSON.stringify(q.slice(-10)), 21600);
+      const aud = s.ep.match(/^https:\/\/[^/]+/)[0];
+      reqs.push({ url: s.ep, method: 'post', payload: '', muteHttpExceptions: true,
+        headers: { TTL: '86400', Urgency: 'high', Authorization: 'vapid t=' + pushJwt_(aud) + ', k=' + K.pub } });
+    });
+    const res = UrlFetchApp.fetchAll(reqs);
+    res.forEach((r, i) => { const c = r.getResponseCode(); if (c === 404 || c === 410) pushProps_().deleteProperty('psub_' + subs[i].sid); });
+    return subs.length;
+  } catch (e) { return 0; }
+}
+/** service worker lấy nội dung tin (công khai theo sid — sid là chuỗi ngẫu nhiên riêng của máy) */
+function pushMsg_(p) {
+  const sid = String(p.sid || '').replace(/\W/g, ''); if (!sid) return { ok: false };
+  const C = CacheService.getScriptCache(), k = 'pm_' + sid; let q = []; try { q = JSON.parse(C.get(k) || '[]'); } catch (e) {}
+  C.remove(k); return { ok: true, items: q };
+}
+
+/** Định tuyến: id = 'ADMIN' (Admin) hoặc mã nhân viên. */
+function pushRoute_(a, p, id, ten) {
+  if (a === 'pushinfo')  return pushInfo_(id, p);
+  if (a === 'pushsub')   return pushSub_(id, ten, p);
+  if (a === 'pushunsub') return pushUnsub_(id, p);
+  if (a === 'pushtest')  return { ok: true, n: pushSend_(id, 'LUXHOME', '🔔 Tin thử — thông báo trên app đang hoạt động.', './') };
+  return { ok: false, err: 'unknown' };
+}
