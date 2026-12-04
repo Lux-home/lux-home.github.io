@@ -721,8 +721,36 @@ function khApplyAdds_(adds) {
     added.forEach(a => { try { feedAdd_(a.step === 'pay' ? 'pay' : 'in', (a.step === 'pay' ? 'Điền thanh toán đợt 1 (cột O–U) ' : a.step === 'giayto' ? 'Cho check-in (chưa KT thanh toán) ' : 'Check-in ') + a.ma + (a.ten ? ' · ' + a.ten : ''), a.by || 'Admin'); } catch (e) {} });
     const ks = Object.keys(reg); if (ks.length > 600) ks.slice(0, ks.length - 600).forEach(k => delete reg[k]);
     P.setProperty('khadd_reg', JSON.stringify(reg));
+    // Khách đã vào file QUAN LY KHACH HANG → tự KHÓA căn trên catalog (bước điền thanh toán không khoá lại)
+    try { catLockAfterAdd_(added.filter(a => a.step !== 'pay')); } catch (e) {}
   }
   return { ok: true, applied: done, failed: failed, added: added, errors: errs.slice(0, 30), runErrors: runErr };
+}
+/** Tự khoá căn trên catalog (Sheet KHO ẢNH CĂN HỘ - CSKH) sau khi khách check-in được ghi vào file khách.
+ *  Ghi kết quả vào a.lock: 'locked' | 'already' | 'notfound' | 'formula' | 'err'. Lỗi ở đây KHÔNG làm hỏng việc check-in. */
+function catLockAfterAdd_(list) {
+  if (!list || !list.length) return;
+  const t = unitTable_(), C = t.C; if (C.tt < 0) return;
+  const key = s => String(s || '').replace(/\s+/g, '').toUpperCase();
+  const idx = {}; for (let r = t.hr + 1; r < t.v.length; r++) { const k = key(t.v[r][C.ma]); if (k && idx[k] == null) idx[k] = r; }
+  const done = {};
+  list.forEach(a => {
+    try {
+      const k = key(a.ma); if (!k) return;
+      if (done[k]) { a.lock = done[k]; return; }
+      const r = idx[k];
+      if (r == null) { a.lock = done[k] = 'notfound'; return; }
+      const old = String(t.v[r][C.tt] || '').trim(), oldNgay = C.ngay >= 0 ? String(t.v[r][C.ngay] || '').trim() : '';
+      if (norm_(old) === norm_('Đang Khóa') && !oldNgay) { a.lock = done[k] = 'already'; return; }
+      const fm = t.sh.getRange(r + 1, 1, 1, t.sh.getLastColumn()).getFormulas()[0];
+      if (fm[C.tt]) { a.lock = done[k] = 'formula'; return; }
+      t.sh.getRange(r + 1, C.tt + 1).setValue('Đang Khóa');
+      if (C.ngay >= 0 && !fm[C.ngay]) t.sh.getRange(r + 1, C.ngay + 1).setNumberFormat('@').setValue('');
+      a.lock = done[k] = 'locked';
+      try { nkAppend_('AUTO', 'Tự động (check-in)', 'Tự khoá căn khi check-in', a.ma + ': ' + (old || '?') + (oldNgay ? ' ' + oldNgay : '') + ' → Đang Khóa' + (a.by ? ' · khách nhập bởi ' + a.by : ''), 'checkin.html', ''); } catch (e) {}
+    } catch (e) { a.lock = 'err'; }
+  });
+  SpreadsheetApp.flush();
 }
 /** App check-in: bổ sung khách của hợp đồng vào file. Admin → ghi ngay; nhân viên → đề xuất chờ duyệt. */
 function khAddRoute_(p) {
@@ -743,7 +771,7 @@ function khAddRoute_(p) {
   if (p.queueOnly) return { ok: true, queued: true, t: q.t };     // nạp nhiều căn: xếp hàng hết rồi gọi khaddrun ghi 1 lần
   let r; try { r = withLock_(() => khApply_()); } catch (e) { return { ok: false, err: 'apply', msg: String(e.message || e) }; }
   const a = (r.added || []).find(x => x.t === q.t), e = (r.runErrors || r.errors || []).find(x => x.t === q.t);
-  if (a) return { ok: true, rows: a.rows, upd: a.upd || [] };
+  if (a) return { ok: true, rows: a.rows, upd: a.upd || [], lock: a.lock || '' };
   return { ok: false, err: 'add', dup: !!(e && e.dup), msg: e ? e.msg : 'Chưa ghi được — thử lại' };
 }
 /** Admin: ghi tất cả khách đang xếp hàng vào file trong 1 lần (1 lần tải / ghi file) */
