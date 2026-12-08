@@ -94,7 +94,16 @@ function cnSet_(p) {
     return { ok: true, data: d };
   });
 }
+function cnDel_(p) {
+  const who = hdAuth_(p, CN_PERM); if (!who || !who.owner) return { ok: false, err: 'noperm', msg: 'Chỉ Admin được xoá' };
+  return withLock_(() => {
+    const f = cnFile_(p.thang, false); if (f) f.setTrashed(true);
+    try { nkAppend_('ADMIN', 'Admin', 'Xoá công nợ tháng ' + p.thang, '', 'congno.html', ''); } catch (e) {}
+    return { ok: true };
+  });
+}
 function cnRoute_(a, p) {
+  if (a === 'cndel')   return cnDel_(p);
   if (a === 'cnlist')  return cnList_(p);
   if (a === 'cnget')   return cnGet_(p);
   if (a === 'cnbills') return cnBills_(p);

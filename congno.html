@@ -140,6 +140,7 @@ function cnLocal(a,o){
   if(a==='cnlist') return { ok:true, months:lcMonths() };
   if(a==='cnget') return { ok:true, data:lcGet(o.thang), owner:true, who:'Admin' };
   if(a==='cnbills'){ var old=lcGet(o.thang)||{}; var d={ thang:o.thang, han:o.han, tu:o.tu, bills:o.bills.filter(function(b){ return b.ma&&b.tong>0; }), file:o.file||'', t:Date.now(), by:'Admin', gan:old.gan||{}, tm:old.tm||{}, gc:old.gc||{} }; return lcPut(o.thang,d)?{ ok:true, n:d.bills.length, t:d.t }:{ ok:false, msg:'Không lưu được trên máy' }; }
+  if(a==='cndel'){ try{ localStorage.removeItem(lcKey(o.thang)); }catch(e){} return { ok:true }; }
   if(a==='cnset'){
     var d=lcGet(o.thang); if(!d) return { ok:false, msg:'Tháng này chưa có danh sách bill' };
     d.gan=d.gan||{}; d.tm=d.tm||{}; d.gc=d.gc||{}; var ma=String(o.ma||'').toUpperCase().replace(/\s+/g,'');
@@ -184,7 +185,7 @@ function batDau(){
     else if(d && d.ok && lcMonths().length && PW){ setTimeout(function(){ var b=$('btnSync'); if(b) b.style.display=''; },0); }
     if(!d || !d.ok){ if(d && (d.err==='noperm'||d.err==='badpw')){ $('login').style.display='block'; $('app').style.display='none'; toast('⚠️ Không có quyền xem công nợ — đăng nhập Admin hoặc nhờ Admin cấp quyền "Quản lý thanh toán"',6000); } else toast('⚠️ Không kết nối được máy chủ',5000); return; }
     $('login').style.display='none'; $('app').style.display='block';
-    var sel=$('thang'), cur=sel.value; sel.innerHTML='';
+    var sel=$('thang'), cur=sel.value||LS('cn_thang'); sel.innerHTML='';
     if(!d.months.length){ sel.innerHTML='<option value="">(chưa có tháng nào)</option>'; }
     d.months.forEach(function(m){ var o=document.createElement('option'); o.value=m.thang; o.textContent='Tháng '+m.thang+' · '+m.n+' căn'; sel.appendChild(o); });
     if(cur && d.months.some(function(m){ return m.thang===cur; })) sel.value=cur;
@@ -192,7 +193,7 @@ function batDau(){
   }).catch(function(){ toast('⚠️ Không kết nối được máy chủ',5000); });
 }
 function taiThang(){
-  var th=$('thang').value;
+  var th=$('thang').value; if(th) LS('cn_thang',th);
   Promise.all([ th ? api('cnget',{thang:th}) : Promise.resolve({ok:true,data:null}), api('skget') ]).then(function(r){
     var a=r[0], b=r[1];
     if(a && a.ok){ DATA=a.data; OWNER=!!a.owner; }
@@ -261,13 +262,15 @@ var ST={ chua:['Chưa thanh toán','p-chua'], thieu:['Trả thiếu','p-thieu'],
 function doiTab(n){ TAB=n; $('tb1').classList.toggle('on',n===1); $('tb2').classList.toggle('on',n===2); $('pane1').style.display=n===1?'':'none'; $('pane2').style.display=n===2?'':'none'; ve(); }
 function ve(){
   if(!DATA){
-    $('info').innerHTML=OWNER?'Chưa có danh sách bill. Bấm <b>📥 Nạp file bill tháng</b> và chọn file <b>IN Bill T…xlsm</b> (sau khi đã lập bill trên Excel).':'Admin chưa nạp danh sách bill tháng nào.';
+    $('info').innerHTML=(OWNER?'Chưa có danh sách bill. Bấm <b>📥 Nạp file bill tháng</b> và chọn file <b>IN Bill T…xlsm</b> (sau khi đã lập bill trên Excel).':'Admin chưa nạp danh sách bill tháng nào.')+skDs();
     $('kpi').innerHTML=''; $('tbody').innerHTML=''; $('chips').innerHTML=''; $('cklist').innerHTML=''; $('nck').textContent=''; return;
   }
   var ky=kyTien();
   $('info').innerHTML='Tháng <b>'+esc(DATA.thang)+'</b> · '+DATA.bills.length+' bill · hạn thanh toán <b>'+esc(DATA.han||'?')+'</b> · tính tiền vào từ <b>'+dmy(ky.tu)+'</b> đến <b>'+dmy(ky.den)+'</b>'
     +'<br>Sao kê: '+SK.length+' giao dịch tiền vào'+(SKT?' · cập nhật '+new Date(SKT).toLocaleString('vi-VN'):'')+(SKF.length?' · '+SKF.length+' file':'')
-    +(DATA.file?'<br>File bill: '+esc(DATA.file)+' · nạp '+new Date(DATA.t).toLocaleString('vi-VN')+' bởi '+esc(DATA.by||''):'');
+    +(DATA.file?'<br>File bill: <b>'+esc(DATA.file)+'</b> · nạp '+new Date(DATA.t).toLocaleString('vi-VN')+' bởi '+esc(DATA.by||''):'')
+    +(OWNER?' <button class="b r" style="padding:4px 9px;font-size:.74rem" onclick="xoaBill()">🗑 Xoá bill tháng '+esc(DATA.thang)+'</button>':'')
+    +skDs();
   if(SK.length && ky){ var maxd=SK.reduce(function(m,x){ var d=pd(x.ngay); return d&&d>m?d:m; },null); if(maxd) $('info').innerHTML+='<br>Giao dịch mới nhất trong sao kê: <b>'+dmy(maxd)+'</b>'+((new Date()-maxd)>2*864e5?' <span class="qh">— sao kê cũ, nên tải bản mới</span>':''); }
   var tong=0, tra=0, no=0, nqh=0, c={all:ROWS.length,chua:0,thieu:0,du:0,thua:0,qh:0};
   ROWS.forEach(function(o){ tong+=o.b.tong; tra+=Math.min(o.daTra,o.b.tong); if(o.no>LECH) no+=o.no; c[o.st]++; if(o.qh){ c.qh++; nqh++; } });
@@ -401,6 +404,26 @@ function docBill(wb){
   }
   if(!bills.length) throw new Error('Không có dòng nào có Tổng cộng > 0 (đã lập bill trên Excel chưa?)');
   return { bills:bills, thang:thang, han:han, hanNgay:hanNgay };
+}
+
+/* ===================== danh sách file đã lưu + xoá ===================== */
+function skDs(){
+  if(!SKF.length) return '<br>Sao kê: <i>chưa có file nào</i>';
+  return '<div style="margin-top:6px"><b>File sao kê đã lưu ('+SKF.length+'):</b>'+SKF.map(function(f,i){ return '<div style="display:flex;gap:8px;align-items:center;padding:3px 0">📄 <span style="flex:1;word-break:break-all">'+esc(f.name)+' · '+(f.n||0)+' GD</span>'+(OWNER?'<button class="b l" style="padding:3px 8px;font-size:.72rem;color:var(--red)" onclick="xoaSK('+i+')">🗑 Xoá</button>':'')+'</div>'; }).join('')+'</div>';
+}
+function xoaSK(i){
+  var f=SKF[i]; if(!f) return;
+  if(!confirm('Xoá file sao kê "'+f.name+'" ('+(f.n||0)+' giao dịch)?\nMục Check-in dùng chung sao kê nên cũng sẽ không còn file này.')) return;
+  toast('⏳ Đang xoá…',20000);
+  api('skget').then(function(sv){
+    var files=((sv&&sv.files)||[]).filter(function(x){ return x.name!==f.name; }), sk=((sv&&sv.sk)||[]).filter(function(x){ return x.file!==f.name; });
+    return api('skput',{ files:files, sk:sk });
+  }).then(function(d){ if(d&&d.ok){ toast('✓ Đã xoá file sao kê'); taiThang(); } else toast('⚠️ '+((d&&(d.msg||d.err))||'Không xoá được'),5000); });
+}
+function xoaBill(){
+  if(!DATA) return;
+  if(!confirm('Xoá toàn bộ công nợ tháng '+DATA.thang+'?\n(danh sách bill, các giao dịch đã gán tay, khoản thu khác và ghi chú của tháng này)\nSao kê KHÔNG bị xoá.')) return;
+  api('cndel',{ thang:DATA.thang }).then(function(d){ if(d&&d.ok){ toast('✓ Đã xoá công nợ tháng '+DATA.thang); DATA=null; LS('cn_thang',''); batDau(); } else toast('⚠️ '+((d&&(d.msg||d.err))||'Không xoá được'),5000); });
 }
 
 /* ===================== tải sao kê (Admin) — dùng chung với Check-in ===================== */
