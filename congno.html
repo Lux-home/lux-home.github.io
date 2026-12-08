@@ -85,6 +85,8 @@
         <label class="b adm" style="display:none">🏦 Tải sao kê<input type="file" accept=".xlsx,.xls,.xlsm,.csv" multiple style="display:none" onchange="napSaoKe(this)"></label>
       </div>
       <div id="info" class="hint" style="margin-top:8px"></div>
+      <div id="lcBan" class="hint" style="display:none;margin-top:8px;background:#fff3c4;color:#7a5600;border-radius:10px;padding:8px 10px">💾 Máy chủ chưa được cập nhật chức năng công nợ — dữ liệu đang <b>lưu trên máy này</b> (chỉ Admin dùng). Khi máy chủ cập nhật xong, mở lại trang sẽ có nút đưa dữ liệu lên máy chủ.</div>
+      <button id="btnSync" class="b g" style="display:none;margin-top:8px" onclick="dongBo()">☁ Đưa dữ liệu công nợ trên máy này lên máy chủ</button>
     </div>
 
     <div id="kpi" class="kpi"></div>
@@ -127,7 +129,44 @@ var OWNER=false, DATA=null, SK=[], SKT=0, ROWS=[], FIL='all', TAB=1, CHUA=[];
 function devId(){ var k=LS('nv_devid'); if(!k){ k=String(Date.now())+Math.random().toString(36).slice(2); LS('nv_devid',k); } return k; }
 function devName(){ var ua=navigator.userAgent||''; return /iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android':'Máy tính'; }
 function auth(o){ o=o||{}; if(PW && !URLQ.get('tok')) o.pw=PW; else { o.tok=TOK; o.dev=devId(); o.devname=devName(); } return o; }
-function api(a,o){ return window.luxApi(a,auth(o),true); }
+function api(a,o){ if(LOCAL && /^cn/.test(a)) return Promise.resolve(cnLocal(a,o||{})); return window.luxApi(a,auth(o),true); }
+/* ===== CHẾ ĐỘ TRÊN MÁY (khi máy chủ chưa có chức năng công nợ): lưu dữ liệu trên máy Admin, đồng bộ lên máy chủ sau ===== */
+var LOCAL=false;
+function lcKey(th){ var m=String(th||'').match(/^(\d{1,2})\/(\d{4})$/); return m?'cn_'+m[2]+'-'+kp2(+m[1]):''; }
+function lcGet(th){ try{ return JSON.parse(localStorage.getItem(lcKey(th))||'null'); }catch(e){ return null; } }
+function lcPut(th,d){ try{ localStorage.setItem(lcKey(th),JSON.stringify(d)); return true; }catch(e){ toast('⚠️ Bộ nhớ máy đầy, không lưu được',5000); return false; } }
+function lcMonths(){ var out=[]; for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i), m=k&&k.match(/^cn_(\d{4})-(\d{2})$/); if(m){ var d=lcGet(+m[2]+'/'+m[1])||{}; out.push({ thang:+m[2]+'/'+m[1], k:m[1]+m[2], n:(d.bills||[]).length, t:d.t||0 }); } } out.sort(function(a,b){ return b.k.localeCompare(a.k); }); return out; }
+function cnLocal(a,o){
+  if(a==='cnlist') return { ok:true, months:lcMonths() };
+  if(a==='cnget') return { ok:true, data:lcGet(o.thang), owner:true, who:'Admin' };
+  if(a==='cnbills'){ var old=lcGet(o.thang)||{}; var d={ thang:o.thang, han:o.han, tu:o.tu, bills:o.bills.filter(function(b){ return b.ma&&b.tong>0; }), file:o.file||'', t:Date.now(), by:'Admin', gan:old.gan||{}, tm:old.tm||{}, gc:old.gc||{} }; return lcPut(o.thang,d)?{ ok:true, n:d.bills.length, t:d.t }:{ ok:false, msg:'Không lưu được trên máy' }; }
+  if(a==='cnset'){
+    var d=lcGet(o.thang); if(!d) return { ok:false, msg:'Tháng này chưa có danh sách bill' };
+    d.gan=d.gan||{}; d.tm=d.tm||{}; d.gc=d.gc||{}; var ma=String(o.ma||'').toUpperCase().replace(/\s+/g,'');
+    if(o.kind==='gan'){ if(!ma) delete d.gan[o.key]; else d.gan[o.key]=ma; }
+    else if(o.kind==='tm'){ (d.tm[ma]=d.tm[ma]||[]).push({ id:Math.random().toString(36).slice(2,10), so:Math.round(+o.so), ngay:o.ngay||'', ghi:o.ghi||'', by:'Admin', t:Date.now() }); }
+    else if(o.kind==='xoatm'){ d.tm[ma]=(d.tm[ma]||[]).filter(function(x){ return x.id!==o.id; }); if(!d.tm[ma].length) delete d.tm[ma]; }
+    else if(o.kind==='gc'){ if(o.txt) d.gc[ma]={ txt:o.txt, by:'Admin', t:Date.now() }; else delete d.gc[ma]; }
+    d.tv=Date.now(); return lcPut(o.thang,d)?{ ok:true, data:d }:{ ok:false, msg:'Không lưu được trên máy' };
+  }
+  return { ok:false, err:'unknown' };
+}
+/* Máy chủ đã có chức năng công nợ → đưa dữ liệu đang lưu trên máy lên máy chủ (bill + gán tay + thu khác + ghi chú) */
+function dongBo(){
+  var ms=lcMonths(); if(!ms.length) return;
+  if(!confirm('Đưa '+ms.length+' tháng công nợ đang lưu trên máy này lên máy chủ (để nhân viên và máy khác cùng xem)?')) return;
+  toast('⏳ Đang đưa lên máy chủ…',60000);
+  var chain=Promise.resolve();
+  ms.forEach(function(m){ var d=lcGet(m.thang); if(!d) return;
+    chain=chain.then(function(){ return window.luxApi('cnbills',auth({ thang:d.thang, han:d.han, tu:d.tu, bills:d.bills, file:d.file }),true); }).then(function(r){ if(!r||!r.ok) throw new Error((r&&(r.msg||r.err))||'Không lưu được');
+      var jobs=[]; Object.keys(d.gan||{}).forEach(function(k){ jobs.push({ kind:'gan', key:k, ma:d.gan[k] }); });
+      Object.keys(d.tm||{}).forEach(function(ma){ d.tm[ma].forEach(function(x){ jobs.push({ kind:'tm', ma:ma, so:x.so, ngay:x.ngay, ghi:x.ghi }); }); });
+      Object.keys(d.gc||{}).forEach(function(ma){ jobs.push({ kind:'gc', ma:ma, txt:d.gc[ma].txt }); });
+      return jobs.reduce(function(p,j){ return p.then(function(){ j.thang=d.thang; return window.luxApi('cnset',auth(j),true); }); }, Promise.resolve());
+    }).then(function(){ try{ localStorage.removeItem(lcKey(m.thang)); }catch(e){} });
+  });
+  chain.then(function(){ toast('✓ Đã đưa lên máy chủ',4000); batDau(); }).catch(function(e){ toast('⚠️ '+(e.message||e),6000); });
+}
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
 function fm(n){ return Math.round(+n||0).toLocaleString('vi-VN'); }
 function toast(m,ms){ var t=document.getElementById('toast'); t.textContent=m; t.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(function(){ t.style.display='none'; },ms||3000); }
@@ -140,7 +179,9 @@ var LECH=1000;
 function dangNhap(){ var v=$('pw').value.trim(); if(!v) return; PW=v; TOK=''; LS('luxAdminPw',v); batDau(); }
 function batDau(){
   if(!PW && !TOK){ $('login').style.display='block'; return; }
-  api('cnlist').then(function(d){
+  window.luxApi('cnlist',auth({}),true).then(function(d){
+    if(d && !d.ok && d.err==='unknown' && PW && !URLQ.get('tok')){ LOCAL=true; d=cnLocal('cnlist',{}); }
+    else if(d && d.ok && lcMonths().length && PW){ setTimeout(function(){ var b=$('btnSync'); if(b) b.style.display=''; },0); }
     if(!d || !d.ok){ if(d && (d.err==='noperm'||d.err==='badpw')){ $('login').style.display='block'; $('app').style.display='none'; toast('⚠️ Không có quyền xem công nợ — đăng nhập Admin hoặc nhờ Admin cấp quyền "Quản lý thanh toán"',6000); } else toast('⚠️ Không kết nối được máy chủ',5000); return; }
     $('login').style.display='none'; $('app').style.display='block';
     var sel=$('thang'), cur=sel.value; sel.innerHTML='';
@@ -156,7 +197,9 @@ function taiThang(){
     var a=r[0], b=r[1];
     if(a && a.ok){ DATA=a.data; OWNER=!!a.owner; }
     if(b && b.ok){ SK=b.sk||[]; SKT=b.t||0; SKF=b.files||[]; }
+    if(LOCAL) OWNER=true;
     document.querySelectorAll('.adm').forEach(function(x){ x.style.display=OWNER?'':'none'; });
+    $('lcBan').style.display=LOCAL?'':'none';
     tinh(); ve();
   });
 }
