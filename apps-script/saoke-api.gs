@@ -14,7 +14,7 @@ function skFile_(create) {
   return f;
 }
 function skGet_(p) {
-  const who = hdAuth_(p, ['checkin', 'checkinout', 'hopdong']);
+  const who = hdAuth_(p, ['checkin', 'checkinout', 'hopdong', 'congno', 'bill', 'quanlythanhtoan']);
   if (!who) return { ok: false, err: 'noperm' };
   const f = skFile_(false); if (!f) return { ok: true, files: [], sk: [], t: 0 };
   let d = {}; try { d = JSON.parse(f.getBlob().getDataAsString('UTF-8')) || {}; } catch (e) {}
