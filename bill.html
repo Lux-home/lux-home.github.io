@@ -76,6 +76,7 @@
     <div class="lb">Tháng hóa đơn</div>
     <input id="thang" placeholder="11-2026">
     <button class="btn" id="btnReport" style="margin-top:8px;background:#5d6b66">📊 Báo cáo đã gửi / chưa gửi (tháng này)</button>
+    <button class="btn" id="btnWA" style="margin-top:8px;background:#128c7e;display:none" onclick="waMo()">🤖 Gửi bill tự động qua WhatsApp</button>
     <div id="report"></div>
 
     <button class="btn" id="btnTpl" style="margin-top:12px;background:#5d6b66">✏️ Nội dung tin nhắn ▾</button>
@@ -223,6 +224,7 @@ function loadData(){
       setChoice(LS('bill_choice')||'def');
       var _t=document.getElementById('thang').value.trim(); logLoad(_t); renderList(_t); errLoad(_t); blogLoad(_t);
       if(!IS_ADMIN){ ['upWrap','logClear'].forEach(function(id){ var x=document.getElementById(id); if(x) x.style.display='none'; }); }
+      if(IS_ADMIN && window.luxApi){ var _wb=document.getElementById('btnWA'); if(_wb) _wb.style.display=''; }
       if(NVTOK){ var _bt=document.getElementById('btnTpl'); if(_bt) _bt.style.display='none'; var _tw=document.getElementById('tplWrap'); if(_tw) _tw.style.display='none'; }
       document.getElementById('status').textContent=''; }
     else if(NVTOK){ document.getElementById('status').innerHTML='<div style="text-align:center;padding:24px 12px"><div style="font-size:2.2rem">🔒</div><b>Không có quyền Gửi hóa đơn</b><br><span style="color:#888">Tài khoản chưa được cấp quyền này hoặc đã bị khoá. Liên hệ quản lý.</span><br><a href="nv.html" style="color:#0e7ba8;font-weight:700;display:inline-block;margin-top:8px">← Về trang nhân viên</a></div>'; }
@@ -525,6 +527,81 @@ function guardSend(e, thang, room){
 var ERRS={};          // { ROOM: {room, note, by, t} } của tháng đang xem
 var ERR_EDIT='', ERR_FAIL='';      // phòng đang mở ô ghi chú lỗi
 var FILTER='';        // '' | 'wait' | 'sent' | 'err'
+
+/* ================= 🤖 GỬI BILL TỰ ĐỘNG QUA WHATSAPP BUSINESS API (chỉ Admin) ================= */
+var WA={ poll:null };
+function waPw(){ var p=LS('luxAdminPw'); if(!p){ p=prompt('Nhập mật khẩu Admin của app (để gửi bill tự động):')||''; if(p) LS('luxAdminPw',p); } return p; }
+function waApi(a,o){ o=o||{}; o.pw=waPw(); if(!o.pw) return Promise.reject(new Error('Cần mật khẩu Admin')); return window.luxApi(a,o,true).then(function(d){ if(d&&d.err==='noperm'){ try{ localStorage.removeItem('luxAdminPw'); }catch(e){} } return d; }); }
+function waBox(h){
+  var m=document.getElementById('waM'); if(!m){ m=document.createElement('div'); m.id='waM'; m.style.cssText='position:fixed;inset:0;background:rgba(0,20,30,.5);z-index:200;display:flex;align-items:center;justify-content:center;padding:12px';
+    m.onclick=function(e){ if(e.target===m) waDong(); }; document.body.appendChild(m); }
+  m.innerHTML='<div style="background:#fff;color:#13242a;border-radius:16px;max-width:560px;width:100%;max-height:88vh;overflow:auto;padding:16px 16px 20px;font-size:.92rem;line-height:1.5"><div style="display:flex;align-items:center;gap:8px"><b style="font-size:1.05rem;flex:1">🤖 Gửi bill tự động · WhatsApp</b><button onclick="waDong()" style="border:0;background:#eef3f4;border-radius:10px;padding:6px 10px;cursor:pointer">✕</button></div>'+h+'</div>';
+  m.style.display='flex';
+}
+function waDong(){ var m=document.getElementById('waM'); if(m) m.style.display='none'; if(WA.poll){ clearInterval(WA.poll); WA.poll=null; } }
+var WAB='border:0;border-radius:11px;padding:10px 14px;font-weight:800;cursor:pointer;margin:6px 6px 0 0;';
+var WAI='width:100%;box-sizing:border-box;padding:9px;border:1px solid #cfdde2;border-radius:10px;margin-top:4px;font:inherit';
+function waMo(){
+  waBox('<p>⏳ Đang kiểm tra…</p>');
+  waApi('wainfo').then(function(d){
+    if(!d||!d.ok){ waBox('<p>⚠️ '+esc((d&&(d.msg||d.err))||'Không kết nối được máy chủ')+'</p>'); return; }
+    if(!d.cfg) return waCaiDat({});
+    var tt=d.live?'✅ Đã kết nối: <b>'+esc(d.ten||'')+'</b> · '+esc(d.so||'')+(d.chatluong?' · chất lượng '+esc(d.chatluong):''):'⚠️ Chưa kết nối được: '+esc(d.loi||'');
+    waBox('<p>'+tt+'<br><span style="color:#5f727a">Mẫu tin: <b>'+esc(d.tpl)+'</b> ('+esc(d.lang)+')</span></p><button style="'+WAB+'background:#eef3f4;color:#0e7ba8" onclick="waCaiDat({tpl:\''+esc(d.tpl)+'\',lang:\''+esc(d.lang)+'\'})">⚙️ Sửa cài đặt</button><div id="waXem" style="margin-top:12px">⏳ Đang lấy danh sách bill tháng '+esc(waThang())+'…</div>');
+    if(d.live) waXem(); else document.getElementById('waXem').innerHTML='';
+  }).catch(function(e){ waBox('<p>⚠️ '+esc(e.message||e)+'</p>'); });
+}
+function waThang(){ return (document.getElementById('thang').value||'').trim(); }
+function waCaiDat(o){
+  waBox('<p style="color:#5f727a">Lấy các thông tin dưới đây trong <b>developers.facebook.com → ứng dụng của bạn → WhatsApp → API Setup</b> (hướng dẫn chi tiết trong chat với Claude).</p>'
+   +'<label>Mã truy cập vĩnh viễn (System User token)<input id="waTk" style="'+WAI+'" placeholder="EAAG…"></label>'
+   +'<label style="display:block;margin-top:8px">Phone number ID<input id="waPid" style="'+WAI+'" placeholder="vd 1234567890123456" inputmode="numeric"></label>'
+   +'<label style="display:block;margin-top:8px">Tên mẫu tin đã được duyệt<input id="waTpl" style="'+WAI+'" value="'+esc(o.tpl||'luxhome_bill')+'"></label>'
+   +'<label style="display:block;margin-top:8px">Ngôn ngữ mẫu tin<input id="waLang" style="'+WAI+'" value="'+esc(o.lang||'en')+'"></label>'
+   +'<div style="font-size:.8rem;color:#5f727a;margin-top:4px">Để trống ô nào thì giữ nguyên giá trị đã lưu.</div>'
+   +'<button style="'+WAB+'background:#128c7e;color:#fff" onclick="waLuu()">Lưu & kiểm tra kết nối</button><div id="waMsg" style="color:#b91c1c;margin-top:6px"></div>');
+}
+function waLuu(){
+  var o={ token:document.getElementById('waTk').value.trim(), pid:document.getElementById('waPid').value.trim(), tpl:document.getElementById('waTpl').value.trim(), lang:document.getElementById('waLang').value.trim() };
+  document.getElementById('waMsg').textContent='⏳ Đang lưu…';
+  waApi('wacfg',o).then(function(d){ if(d&&d.ok&&d.live) waMo(); else document.getElementById('waMsg').textContent='⚠️ '+((d&&(d.loi||d.msg||d.err))||'Chưa kết nối được — kiểm tra token / Phone number ID'); });
+}
+function waXem(){
+  var th=waThang(); if(!th){ document.getElementById('waXem').innerHTML='Nhập tháng ở ô Tháng trước.'; return; }
+  waApi('waxem',{thang:th}).then(function(d){
+    var el=document.getElementById('waXem'); if(!el) return;
+    if(!d||!d.ok){ el.innerHTML='⚠️ '+esc((d&&(d.msg||d.err))||'Lỗi'); return; }
+    if(d.q && !d.q.xong) return waTheoDoi(th);
+    var moi=d.list.filter(function(x){ return !x.sent; }), cu=d.list.length-moi.length;
+    el.innerHTML='<div style="background:#eef7f4;border-radius:12px;padding:10px">Tháng <b>'+esc(th)+'</b>: <b>'+d.list.length+'</b> bill gửi được qua WhatsApp'+(cu?' (trong đó '+cu+' căn đã gửi trước đó)':'')+'.'
+      +'<br><b>'+moi.length+'</b> bill sẽ được gửi.</div>'
+      +(d.bo.length?'<details style="margin-top:8px"><summary>'+d.bo.length+' căn không gửi tự động được (gửi tay như cũ)</summary><div style="font-size:.82rem;max-height:200px;overflow:auto">'+d.bo.map(function(x){ return '• <b>'+esc(x.room)+'</b>: '+esc(x.ly); }).join('<br>')+'</div></details>':'')
+      +'<label style="display:block;margin-top:8px"><input type="checkbox" id="waLai"> Gửi lại cả '+cu+' căn đã gửi</label>'
+      +'<div style="font-size:.8rem;color:#5f727a;margin-top:6px">Mỗi tin gửi thành công bị Meta tính phí theo bảng giá WhatsApp (loại "utility", theo quốc gia của số nhận).</div>'
+      +'<button style="'+WAB+'background:#128c7e;color:#fff" onclick="waGui()">📤 Gửi tự động</button>'
+      +(d.q?'<div style="margin-top:10px;font-size:.84rem">Lần gửi trước: '+d.q.ok+' thành công, '+d.q.loi+' lỗi · '+new Date(d.q.t).toLocaleString('vi-VN')+'</div>'+waLoiHtml(d.q):'');
+  });
+}
+function waGui(){
+  var th=waThang(), lai=document.getElementById('waLai').checked;
+  if(!confirm('Gửi bill tháng '+th+' tự động qua WhatsApp'+(lai?' (gồm cả căn đã gửi)':'')+'?\nMỗi tin thành công Meta tính phí.')) return;
+  document.getElementById('waXem').innerHTML='⏳ Đang bắt đầu gửi…';
+  waApi('wagui',{thang:th, guiLai:lai?1:0}).then(function(d){ if(d&&d.ok) waTheoDoi(th); else document.getElementById('waXem').innerHTML='⚠️ '+esc((d&&(d.msg||d.err))||'Không gửi được'); });
+}
+function waLoiHtml(q){ return q.loiDs&&q.loiDs.length?'<details style="margin-top:6px"><summary style="color:#b91c1c">'+q.loiDs.length+' căn lỗi</summary><div style="font-size:.8rem;max-height:200px;overflow:auto">'+q.loiDs.map(function(x){ return '• <b>'+esc(x.room)+'</b> ('+esc(x.so)+'): '+esc(x.err); }).join('<br>')+'</div></details>':''; }
+function waTheoDoi(th){
+  var ve=function(q){ var el=document.getElementById('waXem'); if(!el||!q) return;
+    var pc=q.tong?Math.round((q.ok+q.loi)*100/q.tong):0;
+    el.innerHTML='<div style="background:#eef7f4;border-radius:12px;padding:10px">'+(q.xong?'✅ <b>Đã xong</b>':'⏳ <b>Đang gửi nền</b> — có thể đóng app, máy chủ vẫn gửi tiếp')+'<div style="height:10px;background:#dfe9ec;border-radius:6px;margin:8px 0;overflow:hidden"><div style="height:100%;width:'+pc+'%;background:#128c7e"></div></div>'
+      +'Thành công <b>'+q.ok+'</b> · Lỗi <b>'+q.loi+'</b> · Còn chờ <b>'+q.cho+'</b> / '+q.tong+'</div>'+waLoiHtml(q)
+      +(q.xong?'':'<button style="'+WAB+'background:#fde8e8;color:#b91c1c" onclick="waDung()">⏹ Dừng gửi</button>');
+    if(q.xong && WA.poll){ clearInterval(WA.poll); WA.poll=null; try{ blogLoad(th); }catch(e){} }
+  };
+  var tai=function(){ waApi('watt',{thang:th}).then(function(d){ if(d&&d.ok) ve(d.q); }); };
+  tai(); if(WA.poll) clearInterval(WA.poll); WA.poll=setInterval(tai,6000);
+}
+function waDung(){ if(!confirm('Dừng gửi? Các căn chưa gửi sẽ không được gửi.')) return; waApi('wadung',{thang:waThang()}).then(function(){ toast('Đã dừng'); }); }
+
 function errAuth(o){ o=o||{}; if(NVTOK){ o.tok=NVTOK; o.dev=devId(); o.devname=devName(); } else { o.pw=PW; } return o; }
 function errLoad(thang){
   if(!window.luxApi||!thang) return;
