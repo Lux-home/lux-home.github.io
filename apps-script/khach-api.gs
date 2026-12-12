@@ -535,22 +535,22 @@ const K_PERSON = ['E', 'F', 'G', 'H', 'I', 'J', 'K', 'N'];      // cột thông 
 function khQueue_(p) {
   if (p.type === 'unitout') {
     const ma = String(p.ma || '').toUpperCase().trim(); if (!ma) return { ok: false, err: 'nothing' };
-    const item = { t: Date.now(), type: 'unitout', ma: ma, guests: (p.guests || []).map(khSnap_).slice(0, 12), note: String(p.note || '').slice(0, 300), openUnit: p.openUnit !== false, by: p.by || '' };
+    const item = { t: +p._t || Date.now(), type: 'unitout', ma: ma, guests: (p.guests || []).map(khSnap_).slice(0, 12), note: String(p.note || '').slice(0, 300), openUnit: p.openUnit !== false, by: p.by || '' };
     const key = KQ_PREFIX + item.t + '_' + Math.random().toString(36).slice(2, 7);
     PropertiesService.getScriptProperties().setProperty(key, JSON.stringify(item));
-    return { ok: true, id: key, t: item.t, pending: khPending_().length };
+    return { ok: true, id: key, t: item.t, pending: p._t ? 0 : khPending_().length };
   }
   if (p.type === 'add') {
     const guests = (p.guests || []).map(g => { const f = {}; (p.full ? K_EDIT : K_ADD).forEach(k => { if (g[k] != null && String(g[k]).trim() !== '') f[k] = String(g[k]).trim(); }); return f; }).filter(f => f.ten);
     if (!p.ma || !guests.length) return { ok: false, err: 'nothing', msg: 'Chưa có mã phòng hoặc khách' };
-    const item = { t: Date.now(), type: 'add', ma: String(p.ma).toUpperCase().trim(), guests: guests, force: !!p.force, file: String(p.file || '').slice(0, 200), by: p.by || 'Admin', mode: p.mode || '', step: p.step === 'giayto' || p.step === 'pay' ? p.step : '' };
+    const item = { t: +p._t || Date.now(), type: 'add', ma: String(p.ma).toUpperCase().trim(), guests: guests, force: !!p.force, file: String(p.file || '').slice(0, 200), by: p.by || 'Admin', mode: p.mode || '', step: p.step === 'giayto' || p.step === 'pay' ? p.step : '' };
     const key = KQ_PREFIX + item.t + '_' + Math.random().toString(36).slice(2, 7);
     PropertiesService.getScriptProperties().setProperty(key, JSON.stringify(item));
-    return { ok: true, id: key, t: item.t, pending: khPending_().length };
+    return { ok: true, id: key, t: item.t, pending: p._t ? 0 : khPending_().length };
   }
   const row = +p.row;
   if (!(row > 8)) return { ok: false, err: 'badrow' };
-  const item = { t: Date.now(), type: p.type === 'out' ? 'out' : 'save', row: row, expect: p.expect || {} };
+  const item = { t: +p._t || Date.now(), type: p.type === 'out' ? 'out' : 'save', row: row, expect: p.expect || {} };
   if (item.type === 'save') {
     const f = {}; Object.keys(p.fields || {}).forEach(k => { if (K_EDIT.indexOf(k) >= 0) f[k] = p.fields[k]; });
     if (!Object.keys(f).length) return { ok: false, err: 'nothing' };
@@ -561,7 +561,7 @@ function khQueue_(p) {
   }
   const key = KQ_PREFIX + item.t + '_' + Math.random().toString(36).slice(2, 7);
   PropertiesService.getScriptProperties().setProperty(key, JSON.stringify(item));
-  return { ok: true, id: key, t: item.t, pending: khPending_().length };
+  return { ok: true, id: key, t: item.t, pending: p._t ? 0 : khPending_().length };
 }
 function khPending_() {
   const all = PropertiesService.getScriptProperties().getProperties();

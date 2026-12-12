@@ -503,15 +503,17 @@ function renderProps(){
   api('khproplist',{}).then(function(d){
     if(!d||!d.ok){ $('main').innerHTML=backBar()+'<div class="warn">'+esc(errMsg(d))+'</div>'; return; }
     PROPN=d.pending.length;
-    var card=function(o,act){ return '<div class="olist"><b>'+esc(o.who?o.who.ten:'?')+'</b> <span class="muted">'+esc(o.who?o.who.ma:'')+' · '+tf(o.t)+'</span><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>'+typeLab(o)+'</b> '+stLab(o)+(o.status==='duyet'&&['unitout','out','save'].indexOf(o.type)>=0?'<button class="btn red sm" style="padding:4px 12px;font-size:.8rem;margin-left:auto" onclick="huyLenh(\''+o.id+'\')">↩️ Huỷ lệnh</button>':'')+'</div>'+propBody(o)
+    PENDS=d.pending; SEL={};
+    var card=function(o,act){ return '<div class="olist" data-pid="'+o.id+'">'+(act?'<label style="float:right;display:flex;align-items:center;gap:4px;font-size:.82rem;cursor:pointer"><input type="checkbox" class="selp" data-id="'+o.id+'" onchange="selUpd()" style="width:20px;height:20px"> Chọn</label>':'')+'<b>'+esc(o.who?o.who.ten:'?')+'</b> <span class="muted">'+esc(o.who?o.who.ma:'')+' · '+tf(o.t)+'</span><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>'+typeLab(o)+'</b> '+stLab(o)+(o.status==='duyet'&&['unitout','out','save'].indexOf(o.type)>=0?'<button class="btn red sm" style="padding:4px 12px;font-size:.8rem;margin-left:auto" onclick="huyLenh(\''+o.id+'\')">↩️ Huỷ lệnh</button>':'')+'</div>'+propBody(o)
       +(act?'<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1;background:#15803d" onclick="decide(\''+o.id+'\',1)">✓ Duyệt</button><button class="btn red" style="flex:1" onclick="decide(\''+o.id+'\',0)">✕ Từ chối</button></div>':'')+'</div>'; };
     var lo={}, le=[]; d.pending.forEach(function(o){ if(o.type==='add'&&o.lo){ (lo[o.lo]=lo[o.lo]||[]).push(o); } else le.push(o); });
     var loHtml=Object.keys(lo).map(function(k){ var g=lo[k], o=g[0], nk=g.reduce(function(a,x){ return a+((x.add||{}).guests||[]).length; },0);
-      return '<div class="olist" style="border:2px solid #15803d"><b>📁 Lô DS Check-in</b> <span class="tag t-amb">⏳ Chờ duyệt</span><div><b>'+esc(o.who?o.who.ten:'?')+'</b> <span class="muted">'+esc(o.who?o.who.ma:'')+' · '+tf(o.t)+'</span></div>'
+      return '<div class="olist lo" style="border:2px solid #15803d"><label style="float:right;display:flex;align-items:center;gap:4px;font-size:.82rem;cursor:pointer"><input type="checkbox" onchange="selLo(this)" style="width:20px;height:20px"> Chọn cả lô</label><b>📁 Lô DS Check-in</b> <span class="tag t-amb">⏳ Chờ duyệt</span><div><b>'+esc(o.who?o.who.ten:'?')+'</b> <span class="muted">'+esc(o.who?o.who.ma:'')+' · '+tf(o.t)+'</span></div>'
         +'<div class="muted">'+esc(o.src||'')+' · <b>'+g.length+'</b> căn · '+nk+' khách. Khách đã có trong file (trùng tên) sẽ được ghi đè.</div>'
         +'<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1;background:#15803d" onclick="decideLo(\''+esc(k)+'\',1,'+g.length+')">✓ Duyệt cả lô ('+g.length+' căn)</button><button class="btn red" style="flex:1" onclick="decideLo(\''+esc(k)+'\',0,'+g.length+')">✕ Từ chối cả lô</button></div>'
         +'<details style="margin-top:8px"><summary style="cursor:pointer">Xem / duyệt từng căn</summary>'+g.map(function(x){ return card(x,true); }).join('')+'</details></div>'; }).join('');
-    $('main').innerHTML=backBar()+'<h3 style="margin:6px 0">🔔 Chờ duyệt ('+d.pending.length+')</h3>'
+    $('main').innerHTML=backBar()+'<h3 id="propHead" style="margin:6px 0">🔔 Chờ duyệt ('+d.pending.length+')</h3>'
+      +(d.pending.length?bulkBar(d.pending.length):'')
       +(d.pending.length?loHtml+le.map(function(o){return card(o,true);}).join(''):'<p class="muted">Không có đề xuất nào đang chờ.</p>')
       +(d.recent.length?'<h3 style="margin:16px 0 6px">Đã xử lý gần đây</h3>'+d.recent.map(function(o){return card(o,false);}).join(''):'');
   }).catch(function(){ $('main').innerHTML=backBar()+'<div class="warn">Không kết nối được máy chủ.</div>'; });
@@ -538,16 +540,59 @@ function huyLenh(id){
     load(true).then(function(){ VIEW='props'; render(); });
   }).catch(function(){ busy(false); toast('Mất kết nối — tải lại để xem kết quả',6000); });
 }
+/* ---------- DUYỆT HÀNG LOẠT ---------- */
+var PENDS=[], SEL={};
+function bulkBar(n){
+  return '<div id="bulkBar" style="position:sticky;top:0;z-index:5;background:#ecfdf5;border:2px solid #15803d;border-radius:12px;padding:10px;margin:6px 0 10px">'
+    +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:6px;font-weight:700;cursor:pointer"><input type="checkbox" id="selAll" onchange="selAllTg(this.checked)" style="width:22px;height:22px"> Chọn tất cả</label>'
+    +'<span id="selN" class="muted">Chưa chọn</span></div>'
+    +'<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">'
+    +'<button class="btn" id="bApp" style="flex:1;min-width:140px;background:#15803d" onclick="bulkDecide(1)" disabled>✓ Duyệt đã chọn</button>'
+    +'<button class="btn red" id="bRej" style="flex:1;min-width:140px" onclick="bulkDecide(0)" disabled>✕ Từ chối đã chọn</button></div>'
+    +'<button class="btn gh" style="width:100%;margin-top:8px" onclick="selAllTg(true);bulkDecide(1)">⚡ Duyệt tất cả '+n+' đề xuất</button></div>';
+}
+function selBoxes(){ return Array.prototype.slice.call(document.querySelectorAll('.selp')); }
+function selUpd(){
+  SEL={}; selBoxes().forEach(function(b){ if(b.checked) SEL[b.dataset.id]=1; });
+  var n=Object.keys(SEL).length, all=selBoxes().length;
+  if($('selN')) $('selN').textContent=n?('Đã chọn '+n+'/'+all):'Chưa chọn';
+  if($('selAll')) $('selAll').checked=n&&n===all;
+  if($('bApp')){ $('bApp').disabled=!n; $('bApp').textContent='✓ Duyệt đã chọn'+(n?' ('+n+')':''); }
+  if($('bRej')){ $('bRej').disabled=!n; $('bRej').textContent='✕ Từ chối đã chọn'+(n?' ('+n+')':''); }
+}
+function selAllTg(v){ selBoxes().forEach(function(b){ b.checked=v; }); document.querySelectorAll('.lo input[onchange^="selLo"]').forEach(function(b){ b.checked=v; }); selUpd(); }
+function selLo(el){ el.closest('.lo').querySelectorAll('.selp').forEach(function(b){ b.checked=el.checked; }); selUpd(); }
+function propHeadUpd(){ var n=document.querySelectorAll('.selp').length; PROPN=n; if($('propHead')) $('propHead').textContent='🔔 Chờ duyệt ('+n+')'; if(!n&&$('bulkBar')) $('bulkBar').remove();
+  document.querySelectorAll('.lo').forEach(function(l){ if(!l.querySelector('.selp')) l.remove(); }); }
+function cardsOf(ids){ return ids.map(function(id){ return document.querySelector('[data-pid="'+id+'"]'); }).filter(Boolean); }
+function dim(els,on){ els.forEach(function(e){ e.style.opacity=on?'.4':''; e.style.pointerEvents=on?'none':''; }); }
+function bulkDecide(ok){
+  var ids=Object.keys(SEL); if(!ids.length) return toast('Chưa chọn đề xuất nào');
+  var reason='';
+  if(!ok){ reason=prompt('Lý do từ chối '+ids.length+' đề xuất (nhân viên sẽ thấy):',''); if(reason===null) return; }
+  else if(!confirm('Duyệt '+ids.length+' đề xuất đã chọn?\n\nCác thay đổi sẽ được ghi vào file QUAN LY KHACH HANG 1 lần ở nền.')) return;
+  var els=cardsOf(ids); dim(els,true);
+  toast((ok?'⏳ Đang duyệt ':'⏳ Đang từ chối ')+ids.length+' đề xuất…',4000);
+  api('khdecidemany',{ids:ids,approve:ok?1:0,reason:reason},true).then(function(d){
+    if(!d||!d.ok){ dim(els,false); return toast(errMsg(d),6000); }
+    els.forEach(function(e){ e.remove(); }); propHeadUpd(); selUpd();
+    if(ok){
+      if(d.queued){ PENDING+=d.queued; RELOAD_AFTER=true; kick(); }
+      if(d.loi) alert('Đã duyệt '+(d.n-d.loi)+'/'+d.n+'.\n\nLỗi:\n'+(d.errs||[]).join('\n'));
+      else toast('✓ Đã duyệt '+d.n+' đề xuất'+(d.queued?' — đang ghi vào file ở nền (xem góc trên)':''),5000);
+    } else toast('Đã từ chối '+d.n+' đề xuất',4000);
+  }).catch(function(){ dim(els,false); toast('Mất kết nối — tải lại để xem kết quả',6000); });
+}
+// Duyệt / từ chối 1 đề xuất: thẻ mờ đi ngay, không chặn màn hình, không tải lại cả danh sách
 function decide(id,ok){
   var reason=''; if(!ok){ reason=prompt('Lý do từ chối (nhân viên sẽ thấy):',''); if(reason===null) return; }
-  busy(true, ok?'Đang duyệt…':'Đang từ chối…');
+  var els=cardsOf([id]); dim(els,true);
   api('khdecide',{id:id,approve:!!ok,reason:reason,queueOnly:1},true).then(function(d){
-    busy(false);
-    if(!d||!d.ok) return toast(errMsg(d),5000);
-    if(ok && d.queued){ toast('✓ Đã duyệt — đang ghi vào file ở nền (xem góc trên)',3500); RELOAD_AFTER=true; PENDING++; kick(); renderProps(); return; }
-    toast(ok?(d.status==='loi'?'⚠️ Đã duyệt nhưng không ghi được: '+d.err:'✓ Đã duyệt'+(d.err?' — '+d.err:'')):'Đã từ chối',5000);
-    if(ok) load(true).then(function(){ VIEW='props'; render(); }); else renderProps();
-  }).catch(function(){ busy(false); toast('Không kết nối được máy chủ'); });
+    if(!d||!d.ok){ dim(els,false); return toast(errMsg(d),5000); }
+    els.forEach(function(e){ e.remove(); }); propHeadUpd(); selUpd();
+    if(ok && d.queued){ toast('✓ Đã duyệt — đang ghi vào file ở nền',2500); RELOAD_AFTER=true; PENDING++; kick(); return; }
+    toast(ok?(d.status==='loi'?'⚠️ Đã duyệt nhưng không ghi được: '+d.err:'✓ Đã duyệt'+(d.err?' — '+d.err:'')):'Đã từ chối',4000);
+  }).catch(function(){ dim(els,false); toast('Không kết nối được máy chủ'); });
 }
 
 var OUTG=[];

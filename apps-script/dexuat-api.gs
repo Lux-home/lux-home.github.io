@@ -180,6 +180,60 @@ function kpDecideLo_(p) {
   try { nkAppend_('ADMIN', 'Admin', 'Duyệt lô DS Check-in', nv + ' · ' + src + ' · ghi ' + ok + '/' + ds.length + ' căn' + (loi ? ' · ' + loi + ' lỗi' : ''), 'khach.html', ''); } catch (e) {}
   return { ok: true, n: ds.length, ghi: ok, loi: loi, errs: ds.filter(o => o.status === 'loi').map(o => (o.add.ma || '') + ': ' + o.err), pending: !r || !r.ok };
 }
+/** Lệnh ghi file tương ứng với 1 đề xuất (dùng chung cho duyệt nhiều) */
+function kpCmd_(o) {
+  const nv = 'NV ' + (o.who ? o.who.ten : '');
+  if (o.type === 'add') return Object.assign({}, o.add, { by: nv });
+  if (o.type === 'unitout') return { type: 'unitout', ma: o.ma, guests: o.guests, note: (o.note || '') + ' (' + nv + ' đề xuất)', openUnit: true, by: nv };
+  if (o.type === 'out') return { type: 'out', row: o.row, guest: Object.assign({}, o.guest, { ma: o.expect.ma, ten: o.expect.ten }), note: (o.note || '') + ' (' + nv + ' đề xuất)', openUnit: o.openUnit };
+  return { type: 'save', row: o.row, expect: o.expect, fields: o.fields };
+}
+/** Admin DUYỆT / TỪ CHỐI HÀNG LOẠT — chỉ xếp hàng (vài giây cho cả chục đề xuất), lưu 1 lần,
+ *  ghi Nhật ký 1 lần, gửi 1 thông báo gộp cho mỗi nhân viên. File được ghi 1 lần ở nền (khapply). */
+function kpDecideMany_(p) {
+  let ids = p.ids; if (typeof ids === 'string') { try { ids = JSON.parse(ids); } catch (e) { ids = ids.split(','); } }
+  const want = {}; (ids || []).forEach(i => { want[String(i)] = 1; });
+  const ds = kpAll_().filter(o => want[o.id] && o.status === 'cho').reverse();   // cũ trước → ghi đúng thứ tự gửi
+  if (!ds.length) return { ok: false, err: 'done', msg: 'Các đề xuất đã chọn đã được xử lý' };
+  const approve = p.approve === true || p.approve === 1 || p.approve === '1' || p.approve === 'true';
+  const reason = String(p.reason || '').slice(0, 300), now = Date.now(), save = {}, logs = [], feed = [], byNv = {};
+  let queued = 0, loi = 0;
+  ds.forEach((o, i) => {
+    o.decidedAt = now;
+    const ma = o.ma || (o.add && o.add.ma) || (o.expect || {}).ma || '';
+    if (!approve) { o.status = 'tuchoi'; o.reason = reason; feed.push(['Admin TỪ CHỐI: ' + kpLabel_(o).replace(/^Đề xuất\s*/i, '') + ' · ' + ma + (reason ? ' — ' + reason : ''), o.who ? o.who.ten : '']); }
+    else if (o.type === 'export') o.status = 'duyet';
+    else if (o.type === 'thuhoi') {
+      let r = null; try { r = khOutUndo_({ rows: o.rows }); } catch (e) { r = { ok: false, msg: String(e.message || e) }; }
+      if (r && r.ok) { o.status = 'duyet'; o.err = r.catalog && r.catalog.length ? 'Catalog: ' + r.catalog.join(', ') : ''; }
+      else { o.status = 'loi'; o.err = (r && (r.msg || r.err)) || 'Không thu hồi được'; }
+    } else {
+      const q = khQueue_(Object.assign(kpCmd_(o), { _t: now + i }));
+      if (q.ok) { o.status = 'duyet'; o.qt = q.t; o.err = ''; queued++; } else { o.status = 'loi'; o.err = 'Không đưa được vào hàng chờ'; }
+    }
+    if (o.status === 'loi') loi++;
+    o.tgD = o.status;                                   // đã thông báo gộp bên dưới → không báo lẻ từng cái
+    const c = Object.assign({}, o); delete c.id; save[o.id] = JSON.stringify(c);
+    logs.push([(approve ? 'Duyệt: ' : 'Từ chối: ') + kpLabel_(o), (o.who ? o.who.ten + ' · ' : '') + kpDetail_(o) + (o.status === 'loi' ? ' · LỖI: ' + o.err : '') + (reason ? ' · lý do: ' + reason : '') + ' (hàng loạt)']);
+    if (o.who && o.who.ma) { const g = byNv[o.who.ma] = byNv[o.who.ma] || []; if (ma && g.indexOf(ma) < 0) g.push(ma); g.n = (g.n || 0) + 1; }
+  });
+  PropertiesService.getScriptProperties().setProperties(save);
+  const clip = (s, n) => String(s == null ? '' : s).replace(/[\r\n]+/g, ' ').slice(0, n);
+  try {
+    const sh = nkSheet_(), ts = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm:ss');
+    sh.getRange(sh.getLastRow() + 1, 1, logs.length, 7).setValues(logs.map(l => [ts, 'ADMIN', 'Admin', clip(l[0], 60), "'" + clip(l[1], 500), 'khach.html', '']));
+  } catch (e) {}
+  if (feed.length) try {
+    const sh = feedSheet_(), ts = Utilities.formatDate(new Date(now), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
+    sh.getRange(sh.getLastRow() + 1, 1, feed.length, 5).setValues(feed.map(f => [now, ts, 'tuchoi', "'" + clip(f[0], 300), "'" + clip(f[1], 60)]));
+  } catch (e) {}
+  Object.keys(byNv).forEach(m => { try {
+    const g = byNv[m];
+    lxNotify_(m, (approve ? '✅ Admin đã DUYỆT ' : '✕ Admin TỪ CHỐI ') + g.n + ' đề xuất của bạn' + (g.length ? ': ' + g.slice(0, 8).join(', ') + (g.length > 8 ? '…' : '') : '')
+      + (reason ? '\n📝 Lý do: ' + reason : ''), ['Xem đề xuất của tôi', TG_APP + 'khach.html?view=mine']);
+  } catch (e) {} });
+  return { ok: true, n: ds.length, queued: queued, loi: loi, errs: ds.filter(o => o.status === 'loi').map(o => (o.ma || (o.add && o.add.ma) || (o.expect || {}).ma || '') + ': ' + o.err) };
+}
 /** Admin: tóm tắt mọi việc đang chờ (chuông thông báo trên app) */
 function tbSum_(p) {
   const de = kpAll_().filter(o => o.status === 'cho').map(o => ({ t: o.t, who: o.who ? o.who.ten : '', lb: kpLabel_(o), dt: String(kpDetail_(o) || '').slice(0, 160), lo: o.lo || '', src: o.src || '' }));

@@ -1,6 +1,6 @@
 // LUXHOME app tổng — service worker (shell cache cho cài đặt PWA)
-const CACHE = "luxhome-v219";
-const SHELL = ["./index.html", "./modules.js", "./luutru.html", "./bill.html", "./nv.html", "./nvadmin.html", "./thongbao.html", "./noibo.html", "./hopdong.html", "./congno.html", "./catalog.html", "./canho.html", "./quanlycanho.html", "./quanlythanhtoan.html", "./checkin.html", "./canhoql.html", "./khach.html", "./checkinout.html", "./nhatky.html", "./phanquyen.html", "./hdkho.html", "./canho-api.js", "./luxui.css", "./luxbell.js", "./luxdate.js", "./saoke-lib.js", "./manifest.webmanifest", "./manifest-nv.webmanifest", "./icon-192.png", "./icon-512.png"];
+const CACHE = "luxhome-v220";
+const SHELL = ["./index.html", "./modules.js", "./luutru.html", "./bill.html", "./nv.html", "./nvadmin.html", "./thongbao.html", "./noibo.html", "./hopdong.html", "./congno.html", "./catalog.html", "./canho.html", "./quanlycanho.html", "./quanlythanhtoan.html", "./checkin.html", "./canhoql.html", "./khach.html", "./checkinout.html", "./nhatky.html", "./phanquyen.html", "./hdkho.html", "./canho-api.js", "./luxui.css", "./luxbell.js", "./luxdate.js", "./saoke-lib.js", "./manifest.webmanifest", "./manifest-nv.webmanifest", "./icon-192.png", "./icon-512.png", "./badge-96.png"];
 
 // Cài đặt: chiếm quyền NGAY, nạp shell từng file (một file lỗi do mạng yếu không làm hỏng cập nhật)
 self.addEventListener("install", e => {
@@ -29,7 +29,7 @@ self.addEventListener("fetch", e => {
 // ===== THÔNG BÁO ĐẨY (Web Push): máy chủ gửi "cú hích" không nội dung → lấy nội dung theo mã máy (sid) rồi hiện =====
 const LX_API = "https://script.google.com/macros/s/AKfycbzaTUFKx22skc9TsRs1dXl8cKMgeBrDCsPBihN3bMtJ9hLvVecgnC7G0925BWYqbQp5gw/exec";
 self.addEventListener("push", e => {
-  const opt = { icon: "./icon-192.png", badge: "./icon-192.png", vibrate: [200, 100, 200] };
+  const opt = { icon: "./icon-192.png", badge: "./badge-96.png", vibrate: [200, 100, 200] };
   e.waitUntil(
     caches.open("lx-push").then(c => c.match("./__sid")).then(r => r ? r.text() : "")
       .then(sid => sid ? fetch(LX_API + "?a=pushmsg&sid=" + encodeURIComponent(sid) + "&t=" + Date.now(), { cache: "no-store" })
