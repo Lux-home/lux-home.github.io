@@ -20,8 +20,8 @@
     '#lxBell .c{position:absolute;top:-3px;right:-3px;min-width:21px;height:21px;padding:0 6px;border-radius:999px;background:#dc2626;color:#fff;font:800 .74rem/21px system-ui,sans-serif;box-shadow:0 0 0 2px #fff}' +
     '#lxPanel{position:fixed;top:calc(env(safe-area-inset-top,0px) + 66px);right:12px;z-index:9001;width:min(380px,calc(100vw - 24px));max-height:75vh;overflow:auto;' +
     'background:#fff;color:#13242a;border-radius:18px;box-shadow:0 18px 50px rgba(0,30,45,.30);display:none;font-family:-apple-system,"Segoe UI",Roboto,system-ui,sans-serif}' +
-    '#lxPanel.on{display:block}#lxPanel h4{margin:0;padding:14px 16px;font-size:1rem;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e8eef0;position:sticky;top:0;background:#fff;border-radius:18px 18px 0 0}' +
-    '#lxPanel h4 button{border:0;background:#eef5f7;border-radius:999px;padding:5px 10px;font-weight:700;cursor:pointer;color:#0e7ba8}' +
+    '#lxPanel.on{display:block}#lxPanel h4{margin:0;padding:14px 16px;font-size:1rem;display:flex;flex-direction:column;align-items:flex-start;gap:8px;white-space:nowrap;border-bottom:1px solid #e8eef0;position:sticky;top:0;background:#fff;border-radius:18px 18px 0 0}' +
+    '#lxPanel h4 span{display:flex;gap:6px;flex-wrap:nowrap}#lxPanel h4 button{white-space:nowrap;border:0;background:#eef5f7;border-radius:999px;padding:5px 10px;font-weight:700;cursor:pointer;color:#0e7ba8}' +
     '.lxS{display:block;text-decoration:none;color:inherit;padding:12px 16px;border-bottom:1px solid #f0f4f5}.lxS:hover{background:#f6fbfc}' +
     '.lxS .t{display:flex;align-items:center;gap:10px;font-weight:800;font-size:.92rem}.lxS .t i{font-style:normal;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex:none}' +
     '.lxS .t b{margin-left:auto;min-width:24px;height:24px;border-radius:999px;color:#fff;font-size:.78rem;display:flex;align-items:center;justify-content:center;padding:0 7px}' +
@@ -222,7 +222,7 @@
     if (TGV) return;
     var n = tong(), c = bell.querySelector('.c');
     c.textContent = n > 99 ? '99+' : n; c.style.display = n ? 'block' : 'none';
-    var h = '<h4>🔔 Chờ duyệt & đã duyệt<span><button onclick="event.stopPropagation();window.lxPush()">📲 Bật thông báo</button> <button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></span></h4>' + cbHtml('checkin.html');
+    var h = '<h4>🔔 Chờ duyệt & đã duyệt<span><button onclick="event.stopPropagation();window.lxPush()">📲 Bật thông báo</button><button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></span></h4>' + cbHtml('checkin.html');
     if (D.de && D.de.length) {
       var lo = {}, le = [];
       D.de.forEach(function (o) { if (o.lo) { (lo[o.lo] = lo[o.lo] || { who: o.who, src: o.src, t: o.t, n: 0 }).n++; } else le.push(o); });
@@ -277,7 +277,7 @@
       if (TGV) return;
       var n = chuaXem(), c = bell.querySelector('.c');
       c.textContent = n > 99 ? '99+' : n; c.style.display = n ? 'block' : 'none';
-      var h = '<h4>🔔 Thông báo<span><button onclick="event.stopPropagation();window.lxPush()">📲 Bật thông báo</button> <button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></span></h4>' + cbHtml('checkin.html' + tq);
+      var h = '<h4>🔔 Thông báo<span><button onclick="event.stopPropagation();window.lxPush()">📲 Bật thông báo</button><button onclick="event.stopPropagation();window.lxBellTai(1)">↻ Làm mới</button></span></h4>' + cbHtml('checkin.html' + tq);
       if (!NV.items.length) h += '<div class="lxE">' + (NV.at ? 'Chưa có thông báo' : '⏳ Đang tải…') + '</div>';
       NV.items.slice(0, 40).forEach(function (x) {
         var st = STL[x.st] || [x.st, '#5f727a'];
