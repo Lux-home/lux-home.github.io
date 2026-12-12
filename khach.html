@@ -546,6 +546,9 @@ function bulkBar(n){
   return '<div id="bulkBar" style="position:sticky;top:0;z-index:5;background:#ecfdf5;border:2px solid #15803d;border-radius:12px;padding:10px;margin:6px 0 10px">'
     +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:6px;font-weight:700;cursor:pointer"><input type="checkbox" id="selAll" onchange="selAllTg(this.checked)" style="width:22px;height:22px"> Chọn tất cả</label>'
     +'<span id="selN" class="muted">Chưa chọn</span></div>'
+    +'<div style="display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap"><span style="font-weight:700">Chọn nhanh</span>'
+    +'<input id="selCnt" type="number" min="1" max="'+n+'" inputmode="numeric" placeholder="số lượng" style="width:90px;padding:6px 8px;border:1px solid #9ca3af;border-radius:8px;font-size:1rem">'
+    +'<span class="muted">đề xuất</span><button class="btn gh sm" onclick="selSoLuong(0)">⬆ Mới nhất</button><button class="btn gh sm" onclick="selSoLuong(1)">⬇ Cũ nhất</button></div>'
     +'<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">'
     +'<button class="btn" id="bApp" style="flex:1;min-width:140px;background:#15803d" onclick="bulkDecide(1)" disabled>✓ Duyệt đã chọn</button>'
     +'<button class="btn red" id="bRej" style="flex:1;min-width:140px" onclick="bulkDecide(0)" disabled>✕ Từ chối đã chọn</button></div>'
@@ -561,6 +564,15 @@ function selUpd(){
   if($('bRej')){ $('bRej').disabled=!n; $('bRej').textContent='✕ Từ chối đã chọn'+(n?' ('+n+')':''); }
 }
 function selAllTg(v){ selBoxes().forEach(function(b){ b.checked=v; }); document.querySelectorAll('.lo input[onchange^="selLo"]').forEach(function(b){ b.checked=v; }); selUpd(); }
+// Chọn đúng N đề xuất: mới nhất (trên cùng) hoặc cũ nhất (gửi sớm nhất)
+function selSoLuong(cuNhat){
+  var n=parseInt(($('selCnt')||{}).value,10); if(!(n>0)) return toast('Nhập số lượng muốn chọn');
+  var tt={}; PENDS.forEach(function(o){ tt[o.id]=o.t; });
+  var bx=selBoxes().sort(function(a,b){ return cuNhat?(tt[a.dataset.id]-tt[b.dataset.id]):(tt[b.dataset.id]-tt[a.dataset.id]); });
+  bx.forEach(function(b,i){ b.checked=i<n; });
+  document.querySelectorAll('.lo').forEach(function(l){ var c=l.querySelectorAll('.selp'), k=l.querySelector('input[onchange^="selLo"]'); if(k) k.checked=c.length&&Array.prototype.every.call(c,function(b){ return b.checked; }); });
+  selUpd(); toast('Đã chọn '+Math.min(n,bx.length)+' đề xuất '+(cuNhat?'cũ nhất':'mới nhất'),2500);
+}
 function selLo(el){ el.closest('.lo').querySelectorAll('.selp').forEach(function(b){ b.checked=el.checked; }); selUpd(); }
 function propHeadUpd(){ var n=document.querySelectorAll('.selp').length; PROPN=n; if($('propHead')) $('propHead').textContent='🔔 Chờ duyệt ('+n+')'; if(!n&&$('bulkBar')) $('bulkBar').remove();
   document.querySelectorAll('.lo').forEach(function(l){ if(!l.querySelector('.selp')) l.remove(); }); }
