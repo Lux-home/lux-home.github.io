@@ -10,8 +10,8 @@ window.LUX_HD = {
     msKD: "038086014412",
     diaChi: "STH 39.16, đường số 7, khu đô thị Lê Hồng Phong, phường Nam Nha Trang, tỉnh Khánh Hòa",
     dienThoai: "0986.958.979",
-    taiKhoan: "19031009123011",
-    nganHang: "Techcombank",
+    taiKhoan: "8887990378",
+    nganHang: "BIDV",
     chuTK: "Hộ kinh doanh Luxhome"
   },
 

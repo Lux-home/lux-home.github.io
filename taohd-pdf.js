@@ -177,7 +177,7 @@
     // PL05
     KEEP.push(title(5, HD.pl05));
     var G = HD.gia;
-    function v(x, bold) { return x === "" || x == null ? cell(DOTS, C_) : cell(String(x), Object.assign({ bold: !!bold }, C_)); }
+    function v(x, bold) { return x === "" || x == null ? cell("…………", C_) : cell(String(x), Object.assign({ bold: !!bold }, C_)); }
     var r5 = [
       [{ vi: "Mã căn hộ", en: "Apartment code" }, null, v(maCH, true), null],
       [{ vi: "Đơn giá thuê phòng (GT)", en: "Monthly rent (GT)" }, { vi: "đồng/tháng", en: "VND/month" }, v(fmt(d.GT), true), { vi: "Tính 1 tháng bằng 30 ngày", en: "1 month = 30 days" }],
