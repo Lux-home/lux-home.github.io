@@ -198,6 +198,8 @@ window.LUX_HD = {
           en: "This Contract consists of 10 Articles and 06 Appendices (which form an integral part of it) and is made in one (01) original. Party A keeps the original and sends a photo; both parties confirm it as a true copy via messaging apps such as Zalo, WhatsApp, WeChat." },
         { vi: "Bên B xác nhận đã đọc, được giải thích và hiểu rõ toàn bộ nội dung hợp đồng cùng các phụ lục, và tự nguyện ký kết.",
           en: "Party B confirms having read, been explained and fully understood the Contract and its appendices, and signs it voluntarily." },
+        { vi: "Hai bên đồng ý giao kết hợp đồng này bằng chữ ký điện tử (ký trên thiết bị của bên A hoặc ký qua đường link do bên A gửi). Chữ ký điện tử có giá trị như chữ ký tay; bản hợp đồng điện tử đã ký được lưu trữ là bản gốc của hợp đồng.",
+          en: "The parties agree to enter into this Contract by electronic signature (signed on Party A's device or via a link sent by Party A). Electronic signatures have the same effect as handwritten signatures; the signed electronic contract as stored is the original of this Contract." },
         { vi: "Hợp đồng được lập bằng tiếng Việt và tiếng Anh. Nếu có sự khác biệt, nội dung tiếng Việt được ưu tiên áp dụng.",
           en: "This Contract is made in Vietnamese and English. In case of any discrepancy, the Vietnamese version prevails.", onlySong: true }
       ]}

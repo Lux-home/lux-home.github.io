@@ -69,6 +69,17 @@
   .chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:700;font-size:.9rem}
   .chk input{width:20px;height:20px}
   .addr{font-size:.82rem;color:var(--muted);margin-top:4px;min-height:1em}
+  .th.pdf{background:#f4f7f8;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#13242a;font-size:.7rem;text-align:center;padding:6px}
+  .th.pdf b{font-size:1.6rem}
+  .kybox{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+  @media (max-width:520px){ .kybox{grid-template-columns:1fr} }
+  .kyc{border:1px dashed var(--line);border-radius:12px;padding:8px;text-align:center}
+  .kyc img{max-width:100%;height:60px;object-fit:contain;background:#fff;border-radius:6px}
+  .kyc .btn{width:100%;margin-top:6px}
+  .pad{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:96;display:none;align-items:center;justify-content:center;padding:12px}
+  .pad.show{display:flex}
+  .pad .in{background:#fff;color:#111;border-radius:16px;padding:12px;width:100%;max-width:720px}
+  .pad canvas{width:100%;height:46vh;max-height:340px;border:2px dashed #b8c6cc;border-radius:12px;touch-action:none;background:#fff;display:block}
   .legend{display:inline-block;background:var(--yel);border:1px solid var(--yelb);border-radius:6px;padding:0 6px;font-size:.75rem;font-weight:700;color:inherit}
 </style>
 <link rel="stylesheet" href="luxui.css">
@@ -93,6 +104,8 @@
   <button class="btn ghost" id="shClose">Đóng</button>
 </div></div>
 
+<div class="pad" id="pad"><div class="in"><div style="font-weight:800;margin-bottom:8px" id="padT">Ký tên</div><canvas id="padC"></canvas>
+  <div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" id="padXoa" style="flex:1">Xóa, ký lại</button><button class="btn ghost" id="padHuy" style="flex:1">Hủy</button><button class="btn gold" id="padOk" style="flex:2">✅ Xác nhận chữ ký</button></div></div></div>
 <script src="canho-api.js"></script>
 <script src="taohd-toa.js"></script>
 <script src="taohd-noidung.js"></script>
@@ -106,6 +119,30 @@ if (TOK) document.getElementById('backLink').href = 'hopdong.html?tok=' + encode
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function pw() { try { return localStorage.getItem(PWKEY) || ''; } catch (e) { return ''; } }
+// ---- Loại căn hộ tự lấy từ KHO ẢNH CĂN HỘ (catalog) theo mã căn ----
+function devId() { try { var k = localStorage.getItem('nv_devid'); if (!k) { k = ((window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random())).replace(/-/g, ''); localStorage.setItem('nv_devid', k); } return k; } catch (e) { return 'nodev'; } }
+function auth(o) { o = o || {}; if (TOK) { o.tok = TOK; o.dev = devId(); } else o.pw = pw(); return o; }
+var LOAI_MAP = null, LOAI_DANG = null;
+function loaiKey(ma) { return String(ma || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^P(?=\d)/, ''); }
+function taiLoai() {
+  if (LOAI_MAP) return Promise.resolve(LOAI_MAP);
+  if (LOAI_DANG) return LOAI_DANG;
+  LOAI_DANG = luxApi('loaican', auth({}), true).then(function (d) { LOAI_DANG = null; if (d && d.ok && d.map) { LOAI_MAP = d.map; try { localStorage.setItem('luxLoaiCan', JSON.stringify({ t: Date.now(), m: d.map })); } catch (e) {} } return LOAI_MAP; })
+    .catch(function () { LOAI_DANG = null; return null; });
+  return LOAI_DANG;
+}
+try { var _c = JSON.parse(localStorage.getItem('luxLoaiCan') || 'null'); if (_c && Date.now() - _c.t < 6 * 3600 * 1000) LOAI_MAP = _c.m; } catch (e) {}
+var LOAI_V = { 'Studio': 'studio', '1 phòng ngủ': '1pn', '2 phòng ngủ': '2pn' };
+function capNhatLoai() {
+  if (!D.CAN_HO || !D.MA_TOA) return;
+  var ma = D.CAN_HO + '-' + D.MA_TOA;
+  taiLoai().then(function (m) {
+    if (!m || ma !== D.CAN_HO + '-' + D.MA_TOA) return;
+    var l = m[loaiKey(ma)], v = LOAI_V[l], el = $('loaiTu');
+    if (v) { D.LOAI = v; seg('segLoai', v, function (x) { D.LOAI = x; save(); }); if (el) el.textContent = '✓ Lấy từ KHO ẢNH CĂN HỘ: ' + l; save(); }
+    else if (el) el.textContent = '⚠️ KHO ẢNH CĂN HỘ chưa có loại căn cho ' + ma + ' — chọn tay';
+  });
+}
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 function iso(t) { return t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()); }
 function today() { return iso(new Date()); }
@@ -119,10 +156,16 @@ function blank() {
   var t = today();
   return { NGAY_KY: t, MA_TOA: '', CAN_HO: '', TOA_DIACHI: '', LOAI: '', B_TEN: '', B_NGAYSINH: '', B_LOAIGT: 'hc', B_SOGT: '', B_QUOCTICH: '', B_DIACHI: '',
            LH_APP: 'Zalo', LH_SO: '', NV_TEN: (function () { try { return localStorage.getItem('luxTaoHD_nv') || ''; } catch (e) { return ''; } })(), GT: '', COC: '', COC_TAY: false, SO_NGUOI: '', NGAY_KT: '', CHI_SO_DIEN: '', X_NGAY: t, Y_NGAY: cuoiThang(t), T: '', T_TAY: false,
-           SONG: false, KEM_ANH: false, _xAuto: true, _yAuto: true, TB: window.LUX_HD.pl01.items.map(function () { return { co: null, sl: '', gc: '' }; }) };
+           SONG: false, KEM_ANH: true, KY: {}, _xAuto: true, _yAuto: true, TB: window.LUX_HD.pl01.items.map(function () { return { co: null, sl: '', gc: '' }; }) };
 }
-function save() { try { localStorage.setItem(DRAFT, JSON.stringify({ d: D, anh: ANH })); } catch (e) { try { localStorage.setItem(DRAFT, JSON.stringify({ d: D, anh: [] })); } catch (e2) {} } }
+// Ảnh / PDF đính kèm + chữ ký lưu trong IndexedDB (dung lượng lớn), phần chữ lưu localStorage
+function idb() { return new Promise(function (ok, no) { var r = indexedDB.open('luxTaoHD', 1); r.onupgradeneeded = function () { r.result.createObjectStore('kv'); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; }); }
+function idbSet(k, v) { return idb().then(function (db) { return new Promise(function (ok) { var t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = ok; t.onerror = ok; }); }).catch(function () {}); }
+function idbGet(k) { return idb().then(function (db) { return new Promise(function (ok) { var r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = function () { ok(r.result); }; r.onerror = function () { ok(null); }; }); }).catch(function () { return null; }); }
+var saveT = null;
+function save() { var d2 = Object.assign({}, D, { KY: {} }); try { localStorage.setItem(DRAFT, JSON.stringify({ d: d2 })); } catch (e) {} clearTimeout(saveT); saveT = setTimeout(function () { idbSet('anh', ANH); idbSet('ky', D.KY || {}); }, 300); }
 function loadDraft() { try { var o = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (o && o.d) { D = Object.assign(blank(), o.d); ANH = o.anh || []; return; } } catch (e) {} D = blank(); ANH = []; }
+function loadIdb() { return Promise.all([idbGet('anh'), idbGet('ky')]).then(function (r) { if (r[0] && r[0].length && !ANH.length) ANH = r[0]; if (r[1]) D.KY = r[1]; }); }
 
 // ===== Đăng nhập (giống kho HĐ) =====
 function showLogin(msg) {
@@ -148,8 +191,7 @@ function render() {
     + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="bCam">📷 Chụp ảnh</button><button class="btn ghost" id="bLib">🖼 Chọn ảnh có sẵn</button>'
     + '<button class="btn ghost" id="bRead" style="display:none">🔎 Đọc lại thông tin</button></div>'
     + '<input type="file" id="fCam" accept="image/*" capture="environment" hidden><input type="file" id="fLib" accept="image/*" multiple hidden>'
-    + '<div class="thumbs" id="thumbs"></div><div class="msg" id="gtMsg"></div>'
-    + '<label class="chk"><input type="checkbox" id="kemAnh"> Đính kèm ảnh giấy tờ vào cuối file PDF</label></div>';
+    + '<div class="thumbs" id="thumbs"></div><div class="msg" id="gtMsg"></div></div>';
   // 2. Ngôn ngữ
   H += '<div class="card"><h3><span class="n">2</span>Bản hợp đồng</h3>'
     + '<div class="seg" id="segLang"><button data-v="vi">🇻🇳 Tiếng Việt</button><button data-v="song">🇻🇳🇬🇧 Song ngữ Việt – Anh</button></div>'
@@ -167,7 +209,7 @@ function render() {
     + '<div class="hint" id="kyHan" style="margin-top:4px"></div>'
     + '<div class="row"><div><label>Mã tòa</label><select class="y" id="MA_TOA">' + toaOpts() + '</select></div><div><label>Số căn hộ</label><input class="y" id="CAN_HO" placeholder="vd 301" autocomplete="off"></div></div>'
     + '<div class="addr" id="addr"></div>'
-    + '<label>Loại căn hộ</label><div class="seg y" id="segLoai"><button data-v="studio">Studio</button><button data-v="1pn">1 phòng ngủ</button><button data-v="2pn">2 phòng ngủ</button></div>'
+    + '<label>Loại căn hộ <span class="hint" id="loaiTu" style="font-weight:600"></span></label><div class="seg y" id="segLoai"><button data-v="studio">Studio</button><button data-v="1pn">1 phòng ngủ</button><button data-v="2pn">2 phòng ngủ</button></div>'
     + '<div class="row3"><div><label>Giá thuê / tháng (GT)</label><input class="y" id="GT" inputmode="numeric" placeholder="đồng"></div>'
     + '<div><label>Tiền đặt cọc</label><input class="y" id="COC" inputmode="numeric" placeholder="đồng"></div>'
     + '<div><label>Số người ở</label><input class="y" id="SO_NGUOI" inputmode="numeric"></div></div>'
@@ -181,6 +223,23 @@ function render() {
   H += '<div class="card"><details id="dTB"><summary><h3 style="margin:0"><span class="n">6</span>Trang thiết bị (Phụ lục 01) <span class="hint" id="tbCount"></span> ▾</h3></summary>'
     + '<div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"><button class="btn sm" id="tbAll">✅ Tất cả CÓ, SL 1</button><button class="btn sm ghost" id="tbClear">Bỏ chọn hết</button></div>'
     + '<div class="hint">Bỏ trống thì trong HĐ để ô □ trống để ghi tay.</div><table class="tb" id="tb"></table></details></div>';
+  // 7. Đính kèm
+  H += '<div class="card"><h3><span class="n">7</span>Đính kèm: bill chuyển tiền, công tơ, giấy tờ khác</h3>'
+    + '<div class="hint">Ảnh (chụp hoặc chọn) hoặc file PDF. Mỗi ảnh nằm 1 trang. Thứ tự trong file PDF: giấy tờ tùy thân → hợp đồng → ảnh công tơ → bill chuyển tiền → giấy tờ khác.</div>'
+    + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm" data-dk="bill">💸 Bill chuyển tiền</button><button class="btn sm" data-dk="cto">⚡ Ảnh công tơ điện</button><button class="btn sm" data-dk="khac">📎 Giấy tờ khác</button></div>'
+    + '<input type="file" id="fDk" accept="image/*,application/pdf" multiple hidden>'
+    + '<div class="thumbs" id="thumbs2"></div>'
+    + '<label class="chk"><input type="checkbox" id="kemAnh"> Gộp giấy tờ tùy thân + mục đính kèm vào file PDF hợp đồng</label>'
+    + '<div class="hint">Bỏ tick nếu chỉ muốn gửi khách bản hợp đồng để xem trước.</div></div>';
+  // 8. Ký điện tử
+  H += '<div class="card"><h3><span class="n">8</span>Ký điện tử trên máy (tùy chọn)</h3>'
+    + '<div class="hint">Mỗi người ký bằng ngón tay ngay trên màn hình; chữ ký được in vào chỗ ký cuối hợp đồng kèm thời điểm ký. Không ký thì để trống để ký tay.</div>'
+    + '<div class="kybox" id="kybox"></div></div>';
+  // 9. Ký từ xa qua link
+  H += '<div class="card"><h3><span class="n">9</span>Gửi link cho khách ký từ xa</h3>'
+    + '<div class="hint">Khách mở link trên điện thoại (không cần cài app, giao diện Việt – Anh), đọc hợp đồng, tick đồng ý và ký bằng ngón tay. Bạn nhận thông báo; bản PDF khách đã ký tự lưu vào Drive (thư mục LUXHOME KÝ HĐ ĐIỆN TỬ). Link hết hạn sau 14 ngày. Nên để chủ / nhân viên ký ở mục 8 trước khi gửi link.</div>'
+    + '<button class="btn" id="bLink" style="width:100%;margin-top:10px">📨 Tạo link ký & gửi khách</button>'
+    + '<div id="kyLink" style="margin-top:8px"><div class="hint">Đang tải…</div></div></div>';
   $('main').innerHTML = H;
   $('bar').style.display = 'flex';
   bind();
@@ -207,6 +266,10 @@ function bind() {
   $('bCam').onclick = function () { $('fCam').click(); }; $('bLib').onclick = function () { $('fLib').click(); };
   $('fCam').onchange = $('fLib').onchange = function () { themAnh(this.files); this.value = ''; };
   $('bRead').onclick = function () { docLai(); };
+  document.querySelectorAll('[data-dk]').forEach(function (b) { b.onclick = function () { DK_LOAI = b.dataset.dk; $('fDk').click(); }; });
+  $('fDk').onchange = function () { themDinhKem(this.files, DK_LOAI); this.value = ''; };
+  veKy();
+  $('bLink').onclick = taoLink; taiDsKy();
   $('tbAll').onclick = function () { D.TB.forEach(function (t) { t.co = true; t.sl = t.sl || 1; }); veTB(); save(); };
   $('tbClear').onclick = function () { D.TB.forEach(function (t) { t.co = null; t.sl = ''; t.gc = ''; }); veTB(); save(); };
   gtHint(); veAnh(); veTB(); onChange('');
@@ -234,6 +297,7 @@ function onChange(k) {
   }
   if (k === 'COC') D.COC_TAY = D.COC !== D.GT;
   if (k === 'T') D.T_TAY = D.T !== D.GT;
+  if (k === 'MA_TOA' || k === 'CAN_HO') { clearTimeout(window._lt); window._lt = setTimeout(capNhatLoai, 500); }
   var toa = window.LUX_TOA.filter(function (t) { return t[0] === D.MA_TOA; })[0];
   D.TOA_DIACHI = toa ? toa[1] : '';
   $('addr').textContent = toa ? '📍 ' + toa[1] + (D.CAN_HO ? '  ·  Mã căn hộ: ' + D.CAN_HO + '-' + D.MA_TOA : '') : '';
@@ -251,10 +315,26 @@ function onChange(k) {
 
 // ===== Ảnh giấy tờ =====
 function msg(t, kind) { var m = $('gtMsg'); m.className = 'msg show ' + (kind || 'info'); m.innerHTML = t; }
+var DK_LOAI = 'bill', TEN_LOAI = { hc: 'Hộ chiếu', cccd: 'CCCD', bill: 'Bill CK', cto: 'Công tơ', khac: 'Giấy tờ khác' };
+function laGiayTo(a) { return a.loai === 'hc' || a.loai === 'cccd'; }
 function veAnh() {
-  $('thumbs').innerHTML = ANH.map(function (a, i) { return '<div class="th"><img src="' + a.src + '"><span class="tag">' + (a.loai === 'cccd' ? 'CCCD' : 'Hộ chiếu') + '</span><button data-i="' + i + '">×</button></div>'; }).join('');
-  $('thumbs').querySelectorAll('button').forEach(function (b) { b.onclick = function () { ANH.splice(+b.dataset.i, 1); veAnh(); save(); }; });
-  $('bRead').style.display = ANH.length ? '' : 'none';
+  var tile = function (a, i) { return a.pdf ? '<div class="th pdf"><b>📄</b>' + esc((a.name || 'PDF').slice(0, 28)) + '<span class="tag">' + TEN_LOAI[a.loai] + '</span><button data-i="' + i + '">×</button></div>'
+                                         : '<div class="th"><img src="' + a.src + '"><span class="tag">' + TEN_LOAI[a.loai] + '</span><button data-i="' + i + '">×</button></div>'; };
+  var h1 = '', h2 = '';
+  ANH.forEach(function (a, i) { if (laGiayTo(a)) h1 += tile(a, i); else h2 += tile(a, i); });
+  $('thumbs').innerHTML = h1; if ($('thumbs2')) $('thumbs2').innerHTML = h2;
+  document.querySelectorAll('#thumbs button,#thumbs2 button').forEach(function (b) { b.onclick = function () { ANH.splice(+b.dataset.i, 1); veAnh(); save(); }; });
+  $('bRead').style.display = ANH.some(laGiayTo) ? '' : 'none';
+}
+function themDinhKem(files, loai) {
+  files = Array.prototype.slice.call(files || []); if (!files.length) return;
+  busy('⏳ Đang nạp ' + files.length + ' file…');
+  files.reduce(function (p, f) {
+    return p.then(function () { return readFile(f); }).then(function (src) {
+      if (/pdf/i.test(f.type) || /\.pdf$/i.test(f.name)) { ANH.push({ pdf: src, name: f.name, loai: loai }); return; }
+      return LUX_GT.nen(src, 1800, 0.85).then(function (small) { ANH.push({ src: small, loai: loai, name: f.name }); });
+    });
+  }, Promise.resolve()).then(function () { busy(); veAnh(); save(); }).catch(function (e) { busy(); alert('Không nạp được file: ' + (e && e.message || e)); });
 }
 function readFile(f) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = no; r.readAsDataURL(f); }); }
 function themAnh(files) {
@@ -265,7 +345,7 @@ function themAnh(files) {
     return p.then(function () { return readFile(f); }).then(function (src) { goc.push(src); return LUX_GT.nen(src, 1600, 0.85); }).then(function (small) { ANH.push({ src: small, loai: loai }); });
   }, Promise.resolve()).then(function () { busy(); veAnh(); save(); return docAnh(goc, loai); }).catch(function (e) { busy(); msg('Không nạp được ảnh: ' + esc(e && e.message || e), 'err'); });
 }
-function docLai() { var loai = D.B_LOAIGT === 'cccd' ? 'cccd' : 'hc'; docAnh(ANH.filter(function (a) { return a.loai === loai; }).map(function (a) { return a.src; }), loai); }
+function docLai() { var loai = D.B_LOAIGT === 'cccd' ? 'cccd' : 'hc'; docAnh(ANH.filter(function (a) { return a.loai === loai && a.src; }).map(function (a) { return a.src; }), loai); }
 function docAnh(srcs, loai) {
   if (!srcs.length) return;
   var found = null, i = 0;
@@ -347,23 +427,149 @@ function xuat() {
   busy('⏳ Đang tạo file PDF…');
   initPdf().then(function () {
     var d = Object.assign({}, D, { B_TEN: (D.B_TEN || '').toUpperCase(), B_LIENHE: D.LH_SO ? D.LH_APP + ': ' + D.LH_SO : '' });
-    var dd = window.LUX_HD_BUILD(window.LUX_HD, d, { song: D.SONG, anh: D.KEM_ANH ? ANH.map(function (a) { return a.src; }) : [] });
-    return new Promise(function (ok) { pdfMake.createPdf(dd).getBlob(ok); });
+    var kem = D.KEM_ANH ? ANH : [], thu = ['cto', 'bill', 'khac'];
+    var truoc = kem.filter(function (a) { return laGiayTo(a) && a.src; }).map(function (a) { return a.src; });
+    var sau = []; thu.forEach(function (l) { kem.forEach(function (a) { if (a.loai === l && a.src) sau.push(a.src); }); });
+    var pdfs = []; thu.forEach(function (l) { kem.forEach(function (a) { if (a.loai === l && a.pdf) pdfs.push(a.pdf); }); });
+    var dd = window.LUX_HD_BUILD(window.LUX_HD, d, { song: D.SONG, truoc: truoc, sau: sau, ky: D.KY || {} });
+    return new Promise(function (ok) { pdfMake.createPdf(dd).getBuffer(ok); }).then(function (buf) { return ghepPdf(buf, pdfs); });
   }).then(function (blob) {
     busy();
     LAST = { blob: blob, name: tenFile() };
     if (LAST.url) URL.revokeObjectURL(LAST.url); LAST.url = URL.createObjectURL(blob);
     $('shName').textContent = '✅ ' + LAST.name;
-    $('shInfo').textContent = (D.SONG ? 'Bản song ngữ Việt – Anh' : 'Bản tiếng Việt') + ' · ' + Math.round(blob.size / 1024) + ' KB · in ra, khách chỉ cần ký tay.';
+    $('shInfo').textContent = (D.SONG ? 'Bản song ngữ Việt – Anh' : 'Bản tiếng Việt') + ' · ' + Math.round(blob.size / 1024) + ' KB · ' + (D.KY && (D.KY.b || D.KY.chu || D.KY.nv) ? 'đã có chữ ký điện tử.' : 'in ra, khách chỉ cần ký tay.');
     var f = null; try { f = new File([blob], LAST.name, { type: 'application/pdf' }); } catch (e) {}
     $('shShare').style.display = (f && navigator.canShare && navigator.canShare({ files: [f] })) ? '' : 'none';
     $('sheet').classList.add('show');
     if (window.luxNvLog) luxNvLog('taohd', 'Tạo HĐ ' + LAST.name);
   }).catch(function (e) { busy(); alert('Không tạo được PDF: ' + (e && e.message || e)); });
 }
+// Ghép thêm các file PDF đính kèm (bill, giấy tờ khác) vào cuối hợp đồng
+function ghepPdf(buf, pdfs) {
+  if (!pdfs.length) return new Blob([buf], { type: 'application/pdf' });
+  busy('⏳ Đang ghép ' + pdfs.length + ' file PDF đính kèm…');
+  return (window.PDFLib ? Promise.resolve() : loadScript('lib/pdf-lib.min.js')).then(function () {
+    var L = window.PDFLib;
+    return L.PDFDocument.load(buf).then(function (out) {
+      return pdfs.reduce(function (p, du) {
+        return p.then(function () {
+          var bytes = Uint8Array.from(atob(du.split(',')[1]), function (c) { return c.charCodeAt(0); });
+          return L.PDFDocument.load(bytes, { ignoreEncryption: true }).then(function (src) {
+            return out.copyPages(src, src.getPageIndices()).then(function (pages) { pages.forEach(function (pg) { out.addPage(pg); }); });
+          }).catch(function () { alert('Bỏ qua 1 file PDF đính kèm không mở được.'); });
+        });
+      }, Promise.resolve()).then(function () { return out.save(); });
+    });
+  }).then(function (bytes) { return new Blob([bytes], { type: 'application/pdf' }); });
+}
+// ===== Ký điện tử trên máy =====
+var KY_NGUOI = [['chu', 'Chủ căn hộ (bên A)'], ['nv', 'Nhân viên (bên A)'], ['b', 'Khách thuê (bên B)']], KY_CUR = null;
+function nowVN() { var t = new Date(); return pad(t.getDate()) + '/' + pad(t.getMonth() + 1) + '/' + t.getFullYear() + ' ' + pad(t.getHours()) + ':' + pad(t.getMinutes()); }
+function veKy() {
+  var K = D.KY || (D.KY = {}); if (!$('kybox')) return;
+  $('kybox').innerHTML = KY_NGUOI.map(function (x) {
+    var img = K[x[0]];
+    return '<div class="kyc"><b style="font-size:.85rem">' + x[1] + '</b><div style="margin-top:6px">' + (img ? '<img src="' + img + '"><div class="hint">' + esc(K[x[0] + 'At'] || '') + '</div>' : '<div class="hint" style="height:60px;display:flex;align-items:center;justify-content:center">Chưa ký</div>') + '</div>'
+      + '<button class="btn sm' + (img ? ' ghost' : '') + '" data-ky="' + x[0] + '">' + (img ? '✍️ Ký lại' : '✍️ Ký') + '</button>' + (img ? '<button class="btn sm ghost" data-kyx="' + x[0] + '">Xóa chữ ký</button>' : '') + '</div>';
+  }).join('');
+  document.querySelectorAll('[data-ky]').forEach(function (b) { b.onclick = function () { moPad(b.dataset.ky); }; });
+  document.querySelectorAll('[data-kyx]').forEach(function (b) { b.onclick = function () { delete D.KY[b.dataset.kyx]; delete D.KY[b.dataset.kyx + 'At']; veKy(); save(); }; });
+}
+function moPad(ai) {
+  KY_CUR = ai; var ten = KY_NGUOI.filter(function (x) { return x[0] === ai; })[0][1];
+  $('padT').textContent = '✍️ ' + ten + ' ký vào ô dưới đây';
+  $('pad').classList.add('show');
+  var cv = $('padC'), r = cv.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+  cv.width = Math.round(r.width * k); cv.height = Math.round(r.height * k);
+  var x = cv.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); x.lineWidth = 2.6; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#0a2a8a';
+  cv._co = false;
+}
+(function () {
+  var cv = $('padC'), ve = false, last = null;
+  function pt(e) { var r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  cv.addEventListener('pointerdown', function (e) { ve = true; last = pt(e); try { cv.setPointerCapture(e.pointerId); } catch (er) {} var x = cv.getContext('2d'); x.beginPath(); x.arc(last[0], last[1], 1.2, 0, 7); x.fillStyle = '#0a2a8a'; x.fill(); cv._co = true; });
+  cv.addEventListener('pointermove', function (e) { if (!ve) return; var p = pt(e), x = cv.getContext('2d'); x.beginPath(); x.moveTo(last[0], last[1]); x.lineTo(p[0], p[1]); x.stroke(); last = p; cv._co = true; });
+  ['pointerup', 'pointercancel'].forEach(function (ev) { cv.addEventListener(ev, function () { ve = false; }); });
+  $('padXoa').onclick = function () { var x = cv.getContext('2d'); x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cv.width, cv.height); x.restore(); cv._co = false; };
+  $('padHuy').onclick = function () { $('pad').classList.remove('show'); };
+  $('padOk').onclick = function () {
+    if (!cv._co) { alert('Chưa có chữ ký'); return; }
+    // cắt sát nét ký để in gọn trong ô chữ ký
+    var x = cv.getContext('2d'), d = x.getImageData(0, 0, cv.width, cv.height).data, x0 = cv.width, y0 = cv.height, x1 = 0, y1 = 0;
+    for (var y = 0; y < cv.height; y += 2) for (var xx = 0; xx < cv.width; xx += 2) if (d[(y * cv.width + xx) * 4 + 3] > 20) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    var m = 10, w = Math.max(10, x1 - x0 + 2 * m), h = Math.max(10, y1 - y0 + 2 * m), R = 120 / 52;   // khung chữ ký cố định tỉ lệ 120:52 để 3 chỗ ký in thẳng hàng
+    var W2 = Math.round(Math.max(w, h * R)), H2 = Math.round(W2 / R), o = document.createElement('canvas'); o.width = W2; o.height = H2;
+    var ox = o.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, W2, H2); ox.drawImage(cv, x0 - m, y0 - m, w, h, (W2 - w) / 2, (H2 - h) / 2, w, h);
+    D.KY = D.KY || {}; D.KY[KY_CUR] = o.toDataURL('image/png'); D.KY[KY_CUR + 'At'] = nowVN();
+    $('pad').classList.remove('show'); veKy(); save();
+  };
+})();
+// ===== Gửi link cho khách ký từ xa =====
+function dOut() { return Object.assign({}, D, { KY: undefined, B_TEN: (D.B_TEN || '').toUpperCase(), B_LIENHE: D.LH_SO ? D.LH_APP + ': ' + D.LH_SO : '' }); }
+function linkKy(x) { return location.origin + location.pathname.replace(/[^\/]*$/, '') + 'ky.html?s=' + encodeURIComponent(x.id) + '&k=' + encodeURIComponent(x.k); }
+var KY_DS = [];
+function veLink() {
+  var el = $('kyLink'); if (!el) return;
+  var TT = { cho: ['⏳ Chờ khách ký', '#b45309'], daky: ['✅ Đã ký', '#15803d'], huy: ['✖ Đã huỷ', '#777'] };
+  el.innerHTML = KY_DS.length ? KY_DS.map(function (x, i) {
+    var t = TT[x.status] || ['', '#333'];
+    return '<div style="border-top:1px solid var(--line);padding:8px 0;font-size:.88rem"><b>' + esc(x.ma || '') + '</b> · ' + esc(x.ten || '') + ' <span style="color:' + t[1] + ';font-weight:800">' + t[0] + (x.signedAt ? ' ' + esc(x.signedAt) : '') + '</span>'
+      + '<div class="hint">Tạo ' + esc(x.at) + (x.by ? ' · ' + esc(x.by) : '') + (x.xem ? ' · khách mở link ' + esc(x.xem) : ' · khách chưa mở') + (x.status === 'cho' ? ' · hết hạn ' + esc(x.het) : '') + '</div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'
+      + (x.status === 'cho' ? '<button class="btn sm ghost" data-kl="' + i + '">🔗 Gửi lại link</button><button class="btn sm ghost" data-kh="' + i + '">Huỷ link</button>' : '')
+      + (x.status === 'daky' ? '<button class="btn sm" data-kg="' + i + '">⬇️ Lấy chữ ký khách vào HĐ đang mở</button>' + (x.pdf ? '<a class="btn sm ghost" style="text-decoration:none" target="_blank" href="' + esc(x.pdf) + '">📄 PDF khách đã ký (Drive)</a>' : '') : '')
+      + '</div></div>';
+  }).join('') : '<div class="hint">Chưa có link ký nào.</div>';
+  el.querySelectorAll('[data-kl]').forEach(function (b) { b.onclick = function () { guiLink(KY_DS[+b.dataset.kl]); }; });
+  el.querySelectorAll('[data-kh]').forEach(function (b) { b.onclick = function () { var x = KY_DS[+b.dataset.kh]; if (!confirm('Huỷ link ký của ' + x.ten + '?')) return;
+    luxApi('kyhuy', auth({ s: x.id }), true).then(function () { taiDsKy(); }); }; });
+  el.querySelectorAll('[data-kg]').forEach(function (b) { b.onclick = function () { layChuKy(KY_DS[+b.dataset.kg]); }; });
+}
+function taiDsKy() {
+  if (!$('kyLink')) return;
+  luxApi('kyds', auth({}), true).then(function (r) { if (r && r.ok) { KY_DS = r.list || []; veLink(); } else $('kyLink').innerHTML = '<div class="hint">' + esc((r && (r.msg || r.err)) || 'Không tải được danh sách') + '</div>'; })
+    .catch(function () { $('kyLink').innerHTML = '<div class="hint">Không kết nối được máy chủ</div>'; });
+}
+function guiLink(x) {
+  var url = linkKy(x), txt = 'LUXHOME: Hợp đồng thuê căn hộ ' + (x.ma || '') + ' — vui lòng mở link để đọc và ký / Please open the link to read and sign your lease:\n' + url;
+  if (navigator.share) navigator.share({ title: 'Ký hợp đồng LUXHOME', text: txt }).catch(function () {});
+  else { try { navigator.clipboard.writeText(txt); alert('Đã chép link — dán gửi khách qua Zalo / WhatsApp / WeChat:\n\n' + url); } catch (e) { prompt('Chép link gửi khách:', url); } }
+}
+function taoLink() {
+  var L = thieu(); if (L.length && !confirm('Còn thiếu: ' + L.join(', ') + '.\nVẫn tạo link cho khách ký?')) return;
+  if (D.KY && D.KY.b && !confirm('Hợp đồng này đã có chữ ký khách trên máy. Vẫn tạo link ký từ xa?')) return;
+  busy('⏳ Đang tạo link ký…');
+  var K = D.KY || {}, kyA = {}; ['chu', 'nv'].forEach(function (k) { if (K[k]) { kyA[k] = K[k]; kyA[k + 'At'] = K[k + 'At'] || ''; } });
+  luxApi('kytao', auth({ d: dOut(), song: !!D.SONG, kyA: kyA }), true).then(function (r) {
+    busy();
+    if (!r || !r.ok) { alert('Không tạo được link: ' + ((r && (r.msg || r.err)) || '')); return; }
+    D.KY_PHIEN = r.id; save();
+    guiLink({ id: r.id, k: r.k, ma: (D.CAN_HO && D.MA_TOA) ? D.CAN_HO + '-' + D.MA_TOA : D.CAN_HO });
+    taiDsKy();
+  }).catch(function () { busy(); alert('Không kết nối được máy chủ'); });
+}
+function layChuKy(x) {
+  busy('⏳ Đang lấy chữ ký khách…');
+  luxApi('kylay', auth({ s: x.id }), true).then(function (r) {
+    busy();
+    if (!r || !r.ok || !r.bSig) { alert('Chưa lấy được chữ ký'); return; }
+    var cung = String(r.d.B_TEN || '').toUpperCase() === String(D.B_TEN || '').toUpperCase() && r.d.CAN_HO === D.CAN_HO;
+    if (!cung) {
+      if (!confirm('Hợp đồng đang mở khác hợp đồng khách đã ký (' + (r.d.B_TEN || '') + ').\nMở lại đúng hợp đồng khách đã ký? (ảnh giấy tờ / bill đang nạp vẫn giữ)')) return;
+      var tb = D.TB, kem = D.KEM_ANH; D = Object.assign(blank(), r.d); D.TB = r.d.TB || tb; D.KEM_ANH = kem; D.SONG = !!r.song;
+    }
+    D.KY = Object.assign({}, r.kyA || {}, D.KY && cung ? { chu: D.KY.chu, chuAt: D.KY.chuAt, nv: D.KY.nv, nvAt: D.KY.nvAt } : {});
+    if (!D.KY.chu && r.kyA && r.kyA.chu) { D.KY.chu = r.kyA.chu; D.KY.chuAt = r.kyA.chuAt; }
+    if (!D.KY.nv && r.kyA && r.kyA.nv) { D.KY.nv = r.kyA.nv; D.KY.nvAt = r.kyA.nvAt; }
+    D.KY.b = r.bSig; D.KY.bAt = r.signedAt + ' (qua link)';
+    save(); render(); toast2('✅ Đã lấy chữ ký khách — bấm "Xuất hợp đồng PDF" để ra bản đầy đủ (kèm giấy tờ, bill)');
+  }).catch(function () { busy(); alert('Không kết nối được máy chủ'); });
+}
+function toast2(t) { alert(t); }
 function busy(t) { if (t) { $('busyT').textContent = t; $('busy').classList.add('show'); } else $('busy').classList.remove('show'); }
 $('bPdf').onclick = xuat;
-$('bReset').onclick = function () { if (!confirm('Xóa toàn bộ dữ liệu đang nhập để làm hợp đồng mới?')) return; D = blank(); ANH = []; save(); render(); window.scrollTo(0, 0); };
+$('bReset').onclick = function () { if (!confirm('Xóa toàn bộ dữ liệu đang nhập để làm hợp đồng mới?')) return; D = blank(); ANH = []; save(); idbSet('anh', []); idbSet('ky', {}); render(); window.scrollTo(0, 0); };
 $('shClose').onclick = function () { $('sheet').classList.remove('show'); };
 $('sheet').onclick = function (e) { if (e.target === $('sheet')) $('sheet').classList.remove('show'); };
 $('shOpen').onclick = function () { if (LAST) window.open(LAST.url, '_blank'); };
@@ -373,7 +579,7 @@ $('shShare').onclick = function () {
   navigator.share({ files: [f], title: LAST.name, text: 'Hợp đồng thuê căn hộ LUXHOME' }).catch(function () {});
 };
 
-function start() { loadDraft(); render(); }
+function start() { loadDraft(); loadIdb().then(function () { render(); }); }
 if (!TOK && !pw()) showLogin(); else start();
 if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
 </script>

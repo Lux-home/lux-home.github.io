@@ -1,0 +1,138 @@
+/**
+ * LUXHOME — KÝ HỢP ĐỒNG TỪ XA QUA LINK (thêm vào CÙNG dự án Apps Script, sau các file khác)
+ * ------------------------------------------------------------------
+ *  - Nhân viên / chủ (trang Tạo HĐ mới) tạo "phiên ký": lưu dữ liệu hợp đồng + chữ ký bên A (nếu đã ký)
+ *    vào thư mục Drive "LUXHOME KÝ HĐ ĐIỆN TỬ", nhận link ky.html?s=<mã>&k=<khoá bí mật> gửi khách.
+ *  - Khách mở link (không cần đăng nhập): xem hợp đồng, tick đồng ý, ký bằng ngón tay → máy chủ ghi
+ *    chữ ký + thời điểm + thiết bị; khoá phiên (không ký lại được); báo Admin qua app/Telegram.
+ *  - Trình duyệt của khách tạo PDF hợp đồng đã ký và gửi lên → lưu vào Drive cạnh phiên ký.
+ *  - Link hết hạn sau 14 ngày.
+ */
+const KY_FOLDER = 'LUXHOME KÝ HĐ ĐIỆN TỬ';
+const KY_HAN_NGAY = 14;
+
+function kyFolder_() {
+  const P = PropertiesService.getScriptProperties(), id = P.getProperty('ky_root');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  const it = DriveApp.getFoldersByName(KY_FOLDER), f = it.hasNext() ? it.next() : DriveApp.createFolder(KY_FOLDER);
+  P.setProperty('ky_root', f.getId());
+  return f;
+}
+function kyFile_(id) {
+  if (!/^[A-Za-z0-9]{6,40}$/.test(String(id || ''))) return null;
+  const it = kyFolder_().getFilesByName(id + '.json');
+  return it.hasNext() ? it.next() : null;
+}
+function kyRead_(id) { const f = kyFile_(id); if (!f) return null; try { const o = JSON.parse(f.getBlob().getDataAsString('UTF-8')); o._f = f; return o; } catch (e) { return null; } }
+function kyWrite_(o) {
+  const f = o._f; delete o._f;
+  const js = JSON.stringify(o);
+  if (f) f.setContent(js); else kyFolder_().createFile(o.id + '.json', js, 'application/json');
+  return o;
+}
+function kyRand_(n) { let s = ''; while (s.length < n) s += Utilities.getUuid().replace(/-/g, ''); return s.slice(0, n); }   // mã ngẫu nhiên (hex)
+function kyNow_() { return Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm'); }
+function kyPublic_(o) {      // phần khách được xem (không có khoá, không có ghi chú nội bộ)
+  return { ok: true, id: o.id, d: o.d, song: !!o.song, kyA: o.kyA || {}, status: o.status, signedAt: o.signedAt || '', bSig: o.bSig || '', pdfOk: !!o.pdfId, het: o.het };
+}
+function kyCheck_(p) {
+  const o = kyRead_(p.s);
+  if (!o || !p.k || String(p.k) !== o.k) return { err: { ok: false, err: 'notfound', msg: 'Link không đúng hoặc đã bị huỷ / Invalid or cancelled link' } };
+  if (o.status === 'huy') return { err: { ok: false, err: 'huy', msg: 'Link đã bị huỷ / This link was cancelled' } };
+  return { o: o };
+}
+
+/** Nhân viên / chủ: tạo phiên ký từ dữ liệu hợp đồng đang nhập. */
+function kyTao_(p) {
+  const who = hdAuth_(p, ['hopdong']);
+  if (!who) return { ok: false, err: 'noperm' };
+  const d = p.d || {};
+  if (!d.B_TEN) return { ok: false, err: 'nothing', msg: 'Chưa có tên khách' };
+  const js = JSON.stringify(d); if (js.length > 400000) return { ok: false, err: 'big', msg: 'Dữ liệu quá lớn' };
+  const ma = (d.CAN_HO && d.MA_TOA) ? d.CAN_HO + '-' + d.MA_TOA : (d.CAN_HO || '');
+  const o = { id: Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyMMdd') + kyRand_(8), k: kyRand_(24), t: Date.now(), at: kyNow_(),
+    het: Utilities.formatDate(new Date(Date.now() + KY_HAN_NGAY * 864e5), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy'),
+    by: { ma: who.ma, ten: who.ten }, ma: ma, ten: String(d.B_TEN || ''), d: d, song: !!p.song, kyA: {}, status: 'cho' };
+  ['chu', 'nv'].forEach(k => { const v = (p.kyA || {})[k]; if (v && String(v).length < 300000) { o.kyA[k] = v; o.kyA[k + 'At'] = String((p.kyA || {})[k + 'At'] || ''); } });
+  kyWrite_(o);
+  try { nkAppend_(who.ma, who.ten, 'Gửi link ký HĐ', ma + ' · ' + o.ten, 'taohd.html', p.devname || ''); } catch (e) {}
+  return { ok: true, id: o.id, k: o.k, het: o.het };
+}
+/** Khách: xem hợp đồng theo link. */
+function kyXem_(p) {
+  const c = kyCheck_(p); if (c.err) return c.err;
+  const o = c.o;
+  if (o.status === 'cho' && Date.now() - o.t > KY_HAN_NGAY * 864e5) return { ok: false, err: 'het', msg: 'Link đã hết hạn / This link has expired' };
+  if (!o.xem) { o.xem = kyNow_(); kyWrite_(o); }
+  return kyPublic_(o);
+}
+/** Khách: ký. Chỉ ký 1 lần. */
+function kyKy_(p) {
+  const c = kyCheck_(p); if (c.err) return c.err;
+  const o = c.o;
+  if (o.status === 'daky') return { ok: false, err: 'daky', msg: 'Hợp đồng đã được ký / Already signed', signedAt: o.signedAt };
+  if (Date.now() - o.t > KY_HAN_NGAY * 864e5) return { ok: false, err: 'het', msg: 'Link đã hết hạn / This link has expired' };
+  const sig = String(p.sig || '');
+  if (!/^data:image\/png;base64,/.test(sig) || sig.length > 300000) return { ok: false, err: 'sig', msg: 'Chữ ký không hợp lệ / Invalid signature' };
+  if (!p.dongy) return { ok: false, err: 'dongy', msg: 'Chưa xác nhận đồng ý / Please confirm you agree' };
+  o.bSig = sig; o.signedAt = kyNow_(); o.status = 'daky'; o.tKy = Date.now();
+  o.bInfo = { ua: String(p.ua || '').slice(0, 300), lang: String(p.lang || '').slice(0, 20), tz: String(p.tz || '').slice(0, 60), ten: String(p.tenXN || '').slice(0, 120) };
+  kyWrite_(o);
+  try { feedAdd_('kyhd', 'Khách đã ký HĐ ' + o.ma + ' · ' + o.ten, o.ten); } catch (e) {}
+  try { lxNotify_('ADMIN', '✍️ Khách <b>' + tgEsc_(o.ten) + '</b> đã ký hợp đồng <b>' + tgEsc_(o.ma) + '</b> lúc ' + o.signedAt, ['Mở Tạo HĐ mới', TG_APP + 'taohd.html']); } catch (e) {}
+  return kyPublic_(o);
+}
+/** Khách: gửi file PDF đã ký (trình duyệt khách tạo) để lưu vào Drive. */
+function kyLuu_(p) {
+  const c = kyCheck_(p); if (c.err) return c.err;
+  const o = c.o;
+  if (o.status !== 'daky') return { ok: false, err: 'chuaky' };
+  if (o.pdfId) return { ok: true, pdfOk: true };
+  const b64 = String(p.pdf || ''); if (!b64 || b64.length > 25e6) return { ok: false, err: 'pdf' };
+  const name = 'HD_' + String(o.ma || 'HD').replace(/[^A-Za-z0-9-]/g, '') + '_' + String(o.ten || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').slice(0, 30) + '_DA_KY_' + o.id + '.pdf';
+  const f = kyFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(b64), 'application/pdf', name));
+  o.pdfId = f.getId(); o.pdfName = name; kyWrite_(o);
+  return { ok: true, pdfOk: true };
+}
+/** Nhân viên / chủ: danh sách phiên ký gần đây. */
+function kyDs_(p) {
+  const who = hdAuth_(p, ['hopdong']);
+  if (!who) return { ok: false, err: 'noperm' };
+  const out = [], it = kyFolder_().getFilesByType('application/json');
+  const fs = []; while (it.hasNext()) { const f = it.next(); fs.push(f); }
+  fs.sort((a, b) => b.getLastUpdated() - a.getLastUpdated());
+  fs.slice(0, 40).forEach(f => {
+    try {
+      const o = JSON.parse(f.getBlob().getDataAsString('UTF-8'));
+      if (!who.owner && o.by && o.by.ma !== who.ma) return;      // nhân viên chỉ thấy phiên mình tạo
+      out.push({ id: o.id, k: o.k, ma: o.ma, ten: o.ten, at: o.at, het: o.het, status: o.status, signedAt: o.signedAt || '', xem: o.xem || '', by: (o.by || {}).ten || '',
+        pdf: o.pdfId ? 'https://drive.google.com/file/d/' + o.pdfId + '/view' : '' });
+    } catch (e) {}
+  });
+  return { ok: true, list: out };
+}
+/** Nhân viên / chủ: lấy chữ ký khách về máy để xuất bản đầy đủ (kèm giấy tờ, bill…). */
+function kyLay_(p) {
+  const who = hdAuth_(p, ['hopdong']);
+  if (!who) return { ok: false, err: 'noperm' };
+  const o = kyRead_(p.s); if (!o) return { ok: false, err: 'notfound' };
+  return { ok: true, id: o.id, d: o.d, song: !!o.song, kyA: o.kyA || {}, bSig: o.bSig || '', signedAt: o.signedAt || '', status: o.status };
+}
+function kyHuy_(p) {
+  const who = hdAuth_(p, ['hopdong']);
+  if (!who) return { ok: false, err: 'noperm' };
+  const o = kyRead_(p.s); if (!o) return { ok: false, err: 'notfound' };
+  if (o.status === 'daky') return { ok: false, err: 'daky', msg: 'Khách đã ký — không huỷ được' };
+  o.status = 'huy'; o.huy = kyNow_(); kyWrite_(o);
+  return { ok: true };
+}
+function kyRoute_(a, p) {
+  if (a === 'kytao') return kyTao_(p);
+  if (a === 'kyxem') return kyXem_(p);
+  if (a === 'kyky')  return withLock_(() => kyKy_(p));
+  if (a === 'kyluu') return kyLuu_(p);
+  if (a === 'kyds')  return kyDs_(p);
+  if (a === 'kylay') return kyLay_(p);
+  if (a === 'kyhuy') return kyHuy_(p);
+  return { ok: false, err: 'unknown' };
+}

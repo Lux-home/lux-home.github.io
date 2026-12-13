@@ -79,7 +79,8 @@ function handle_(a, p) {
   if (a === 'khadd')     return khAddRoute_(p);
   if (a === 'setavail')  return withLock_(() => setAvail_(p));
   if (a === 'khaddst')   return khAddStatus_(p);
-  if (a === 'loaican')   return loaiCanRoute_(p);      // mã căn → Studio / 1 phòng ngủ / 2 phòng ngủ (catalog)
+  if (a === 'loaican')   return loaiCanRoute_(p);
+  if (/^ky(tao|xem|ky|luu|ds|lay|huy)$/.test(a)) return kyRoute_(a, p);   // ký hợp đồng từ xa qua link (kyhd-api.gs)      // mã căn → Studio / 1 phòng ngủ / 2 phòng ngủ (catalog)
   if (a === 'khaddrun')  return khAddRun_(p);
   if (a === 'tdsave')    return tdSave_(p);
   if (a === 'tdmail')    return tdMailCfg_(p);

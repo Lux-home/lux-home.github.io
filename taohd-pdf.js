@@ -2,7 +2,8 @@
 // LUX_HD_BUILD(HD, d, opt) -> docDefinition cho pdfmake
 //   HD  = window.LUX_HD (nội dung, file taohd-noidung.js)
 //   d   = dữ liệu đã nhập (xem taohd.html)
-//   opt = { song: true/false (song ngữ), anh: [dataURL ảnh giấy tờ đính kèm cuối file] }
+//   opt = { song: true/false (song ngữ), truoc: [ảnh giấy tờ tùy thân — đầu file], sau: [ảnh công tơ, bill, giấy tờ khác — cuối file],
+//           ky: { chu, nv, b: ảnh chữ ký điện tử (dataURL), chuAt, nvAt, bAt: thời điểm ký } }
 (function (root) {
   var DOTS = "……………………";
 
@@ -37,8 +38,9 @@
     function box(v) { return loai === v ? "■" : "□"; }
     var V = {
       CAN_HO: d.CAN_HO || DOTS, TOA_DIACHI: d.TOA_DIACHI || DOTS + DOTS,
-      LOAI_VI: box("studio") + " Studio    " + box("1pn") + " 1 phòng ngủ    " + box("2pn") + " 2 phòng ngủ",
-      LOAI_EN: box("studio") + " Studio    " + box("1pn") + " 1 bedroom    " + box("2pn") + " 2 bedrooms",
+      // đã chọn loại căn → chỉ in đúng 1 loại; chưa chọn → in 3 ô □ để đánh dấu tay
+      LOAI_VI: loai ? "**" + { studio: "Studio", "1pn": "1 phòng ngủ", "2pn": "2 phòng ngủ" }[loai] + "**" : box("studio") + " Studio    " + box("1pn") + " 1 phòng ngủ    " + box("2pn") + " 2 phòng ngủ",
+      LOAI_EN: loai ? "**" + { studio: "Studio", "1pn": "1 bedroom", "2pn": "2 bedrooms" }[loai] + "**" : box("studio") + " Studio    " + box("1pn") + " 1 bedroom    " + box("2pn") + " 2 bedrooms",
       A_TK: A.taiKhoan, A_NH: A.nganHang, A_CHUTK: A.chuTK
     };
     function fill(s) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return V[k] != null ? V[k] : m; }); }
@@ -112,22 +114,24 @@
     // ---- Khối chữ ký ----
     function sig() {
       var KY = SONG ? "(Ký, ghi rõ họ tên / Sign and full name)" : "(Ký, ghi rõ họ tên)";
-      function nguoi(vi, en, name) {      // 1 người ký: chức danh, chỗ ký, họ tên
-        return { stack: [
-          { text: SONG ? vi + " / " + en : vi, bold: true, fontSize: Z.td + 0.5 },
-          { text: " ", margin: [0, 0, 0, 58] },
-          { text: name || "………………………………", bold: true }
-        ], alignment: "center" };
+      var KYD = opt.ky || {};
+      function nguoi(vi, en, name, img, at) {      // 1 người ký: chức danh, chỗ ký (ảnh chữ ký điện tử nếu có), họ tên
+        // ô ký luôn cao như nhau (có hay không có chữ ký điện tử) để 3 tên thẳng hàng
+        var cho = img ? { image: img, fit: [120, 52], alignment: "center", margin: [0, 3, 0, 1] } : { text: " ", fontSize: 1, margin: [0, 0, 0, 55] };
+        var st = [{ text: SONG ? vi + " / " + en : vi, bold: true, fontSize: Z.td + 0.5 }, cho];
+        st.push({ text: img && at ? (SONG ? "Ký điện tử / e-signed " : "Ký điện tử ") + at : " ", italics: true, fontSize: 7.5, color: "#555" });
+        st.push({ text: name || "………………………………", bold: true });
+        return { stack: st, alignment: "center" };
       }
       var benA = { width: "*", stack: [
         { text: SONG ? "ĐẠI DIỆN BÊN A / PARTY A" : "ĐẠI DIỆN BÊN A", bold: true, alignment: "center" },
         { text: KY, italics: true, fontSize: 9.5, alignment: "center", margin: [0, 0, 0, 4] },
-        { columns: [nguoi("Chủ căn hộ", "Owner", A.ten), nguoi("Nhân viên", "Staff", d.NV_TEN)], columnGap: 8 }
+        { columns: [nguoi("Chủ căn hộ", "Owner", A.ten, KYD.chu, KYD.chuAt), nguoi("Nhân viên", "Staff", d.NV_TEN, KYD.nv, KYD.nvAt)], columnGap: 8 }
       ] };
       var benB = { width: "34%", stack: [
         { text: SONG ? "ĐẠI DIỆN BÊN B / PARTY B" : "ĐẠI DIỆN BÊN B", bold: true, alignment: "center" },
         { text: KY, italics: true, fontSize: 9.5, alignment: "center", margin: [0, 0, 0, 4] },
-        nguoi("Bên thuê", "Lessee", d.B_TEN)
+        nguoi("Bên thuê", "Lessee", d.B_TEN, KYD.b, KYD.bAt)
       ] };
       return { columns: [benA, benB], columnGap: 14, margin: [0, 14, 0, 0], unbreakable: true };
     }
@@ -225,12 +229,12 @@
     // ---- Chữ ký (cuối hợp đồng, sau các phụ lục) ----
     C.push(sig());
 
-    // ---- Ảnh giấy tờ đính kèm ----
-    (opt.anh || []).forEach(function (src, i) {
-      if (i === 0) C.push({ text: SONG ? "ẢNH GIẤY TỜ TÙY THÂN BÊN B / PARTY B'S IDENTITY DOCUMENTS" : "ẢNH GIẤY TỜ TÙY THÂN BÊN B", bold: true, alignment: "center", fontSize: 12, pageBreak: "before", margin: [0, 0, 0, 8] });
-      C.push({ image: src, fit: [500, 330], alignment: "center", margin: [0, 0, 0, 10] });
-    });
-
+    // ---- Ảnh đính kèm: giấy tờ tùy thân ở ĐẦU file (như bộ HĐ scan: trang 1 hộ chiếu, trang 2 dấu nhập cảnh),
+    //      ảnh công tơ, bill chuyển tiền, giấy tờ khác ở CUỐI file — mỗi ảnh 1 trang
+    var FIT = SONG ? [535, 770] : [523, 762];
+    var dau = (opt.truoc || []).map(function (src) { return { image: src, fit: FIT, alignment: "center", pageBreak: "after" }; });
+    C = dau.concat(C);
+    (opt.sau || []).forEach(function (src) { C.push({ image: src, fit: FIT, alignment: "center", pageBreak: "before" }); });
     return {
       pageSize: "A4",
       pageMargins: SONG ? [30, 26, 30, 32] : [36, 30, 36, 36],

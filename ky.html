@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LUXHOME · Ký hợp đồng / Sign contract</title>
+<meta name="theme-color" content="#0e7ba8">
+<meta name="robots" content="noindex,nofollow">
+<style>
+  :root{ --bg:#eef3f4; --card:#fff; --fg:#13242a; --muted:#5f727a; --line:#e2eaec; --cyan:#0e7ba8; --cyan2:#28c3dd; --red:#b91c1c; --ok:#15803d; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI",Roboto,system-ui,sans-serif;line-height:1.45}
+  .top{background:linear-gradient(135deg,var(--cyan2),var(--cyan));color:#fff;padding:calc(env(safe-area-inset-top,0px) + 18px) 16px 16px;text-align:center}
+  .brand{font-size:1.5rem;font-weight:800;letter-spacing:2px;color:#ffd977}
+  .brand small{display:block;font-size:.75rem;font-weight:600;letter-spacing:1px;color:#eafbff;margin-top:2px}
+  .wrap{max-width:680px;margin:0 auto;padding:14px 12px 60px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  .card h3{margin:0 0 8px;font-size:1.02rem}
+  .en{color:var(--muted);font-style:italic;font-size:.9em}
+  .sum{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:.92rem}
+  .sum span{color:var(--muted)} .sum b{word-break:break-word}
+  .btn{border:0;border-radius:12px;padding:13px 14px;font:inherit;font-weight:800;cursor:pointer;color:#fff;background:var(--cyan);width:100%;margin-top:8px}
+  .btn.ghost{background:transparent;color:var(--cyan);border:1px solid var(--cyan)}
+  .btn.gold{background:linear-gradient(135deg,#e8b54d,#c98a1f)}
+  .btn:disabled{opacity:.45}
+  .chk{display:flex;gap:10px;align-items:flex-start;font-weight:700;margin-top:6px}
+  .chk input{width:22px;height:22px;flex:0 0 auto;margin-top:2px}
+  input[type=text]{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font:inherit;margin-top:6px}
+  canvas{width:100%;height:220px;border:2px dashed #b8c6cc;border-radius:12px;touch-action:none;background:#fff;display:block;margin-top:8px}
+  .msg{border-radius:10px;padding:10px 12px;font-size:.9rem;margin-top:10px}
+  .msg.err{background:#fdecec;color:var(--red)} .msg.ok{background:#e7f6ec;color:var(--ok)} .msg.info{background:#e6f3f9;color:#0b5f82}
+  .busy{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:95;display:none;align-items:center;justify-content:center;color:#fff;font-weight:800;text-align:center;padding:20px}
+  .busy.show{display:flex}
+  .row2{display:flex;gap:8px} .row2 .btn{flex:1}
+</style>
+</head>
+<body>
+<div class="top"><div class="brand">LUXHOME<small>KÝ HỢP ĐỒNG THUÊ CĂN HỘ · SIGN YOUR LEASE</small></div></div>
+<div class="wrap" id="main"><div class="card">⏳ Đang tải hợp đồng… <span class="en">Loading your contract…</span></div></div>
+<div class="busy" id="busy"><div id="busyT">⏳</div></div>
+
+<script src="canho-api.js"></script>
+<script src="taohd-noidung.js"></script>
+<script src="taohd-pdf.js"></script>
+<script>
+var Q = new URLSearchParams(location.search), S = Q.get('s') || '', K = Q.get('k') || '', H = null, URLX = null, URLK = null;
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function busy(t) { if (t) { $('busyT').textContent = t; $('busy').classList.add('show'); } else $('busy').classList.remove('show'); }
+function dmy(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? m[3] + '/' + m[2] + '/' + m[1] : (s || ''); }
+var FMT = function (n) { return window.LUX_HD_FMT(n); };
+
+// ---- PDF (giống trang Tạo HĐ mới) ----
+var pdfReady = null;
+function loadScript(u) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = function () { no(new Error('load ' + u)); }; document.head.appendChild(s); }); }
+function b64(buf) { var s = '', a = new Uint8Array(buf), k = 0x8000; for (var i = 0; i < a.length; i += k) s += String.fromCharCode.apply(null, a.subarray(i, i + k)); return btoa(s); }
+function initPdf() {
+  if (pdfReady) return pdfReady;
+  var F = ['LiberationSerif-Regular.ttf', 'LiberationSerif-Bold.ttf', 'LiberationSerif-Italic.ttf', 'LiberationSerif-BoldItalic.ttf'];
+  pdfReady = (window.pdfMake ? Promise.resolve() : loadScript('lib/pdfmake.min.js')).then(function () {
+    return Promise.all(F.map(function (f) { return fetch('fonts/' + f).then(function (r) { return r.arrayBuffer(); }).then(function (b) { return [f, b64(b)]; }); }));
+  }).then(function (arr) {
+    var v = {}; arr.forEach(function (x) { v[x[0]] = x[1]; }); pdfMake.vfs = v;
+    pdfMake.fonts = { LS: { normal: F[0], bold: F[1], italics: F[2], bolditalics: F[3] } };
+  });
+  return pdfReady;
+}
+function taoPdf(withB) {
+  return initPdf().then(function () {
+    var ky = Object.assign({}, H.kyA || {});
+    if (withB && H.bSig) { ky.b = H.bSig; ky.bAt = H.signedAt; }
+    var dd = window.LUX_HD_BUILD(window.LUX_HD, H.d, { song: H.song, ky: ky });
+    return new Promise(function (ok) { pdfMake.createPdf(dd).getBuffer(function (buf) { ok(buf); }); });
+  });
+}
+function tenFile(da) { var d = H.d, ma = (d.CAN_HO && d.MA_TOA) ? d.CAN_HO + '-' + d.MA_TOA : 'HD'; return 'LUXHOME_HD_' + ma + (da ? '_signed' : '') + '.pdf'; }
+function moFile(url, name) { var a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; if (name) a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+
+// ---- Giao diện ----
+function loi(m) { $('main').innerHTML = '<div class="card"><div class="msg err">' + esc(m) + '</div></div>'; }
+function tomTat() {
+  var d = H.d, c = window.LUX_HD_TINH(d), ma = (d.CAN_HO && d.MA_TOA) ? d.CAN_HO + '-' + d.MA_TOA : d.CAN_HO;
+  var L = { studio: 'Studio', '1pn': '1 phòng ngủ / 1 bedroom', '2pn': '2 phòng ngủ / 2 bedrooms' };
+  return '<div class="card"><h3>📄 Hợp đồng thuê căn hộ <span class="en">/ Apartment lease</span></h3><div class="sum">'
+    + '<span>Bên thuê / Tenant</span><b>' + esc(String(d.B_TEN || '').toUpperCase()) + '</b>'
+    + '<span>Căn hộ / Apartment</span><b>' + esc(ma || '') + (d.LOAI ? ' · ' + esc(L[d.LOAI] || '') : '') + '</b>'
+    + '<span>Địa chỉ / Address</span><b>' + esc(d.TOA_DIACHI || '') + '</b>'
+    + '<span>Giá thuê / Rent</span><b>' + (d.GT !== '' ? FMT(d.GT) + ' VND / tháng (month)' : '') + '</b>'
+    + '<span>Tiền cọc / Deposit</span><b>' + (d.COC !== '' ? FMT(d.COC) + ' VND' : '') + '</b>'
+    + '<span>Thời hạn / Term</span><b>' + esc(dmy(d.NGAY_KY)) + ' → ' + esc(dmy(d.NGAY_KT)) + '</b>'
+    + '<span>Thanh toán đợt 1 / 1st payment</span><b>' + (c.tong !== '' ? FMT(c.tong) + ' VND' : '') + '</b>'
+    + '</div><button class="btn ghost" id="bXem">👁 Đọc toàn bộ hợp đồng (PDF) · <span style="font-weight:600">Read the full contract</span></button></div>';
+}
+function veChuaKy() {
+  $('main').innerHTML = tomTat()
+    + '<div class="card"><h3>✍️ Ký tên <span class="en">/ Sign</span></h3>'
+    + '<label class="chk"><input type="checkbox" id="cDY"><span>Tôi đã đọc, hiểu và đồng ý toàn bộ hợp đồng cùng các phụ lục; đồng ý ký bằng chữ ký điện tử.<br><span class="en">I have read, understood and agree to the whole contract and its appendices, and agree to sign electronically.</span></span></label>'
+    + '<input type="text" id="iTen" placeholder="Gõ lại họ tên của bạn / Type your full name" autocomplete="name">'
+    + '<div style="margin-top:10px;font-weight:700">Ký vào ô dưới đây bằng ngón tay <span class="en">/ Sign below with your finger</span></div>'
+    + '<canvas id="cv"></canvas><div class="row2"><button class="btn ghost" id="bXoa">Xóa · Clear</button><button class="btn gold" id="bKy">✅ Ký hợp đồng · Sign</button></div>'
+    + '<div id="m"></div></div>';
+  $('bXem').onclick = function () { if (URLX) moFile(URLX); };
+  pad($('cv'));
+  $('bXoa').onclick = function () { xoa($('cv')); };
+  $('bKy').onclick = ky;
+}
+function veDaKy() {
+  $('main').innerHTML = '<div class="card"><div class="msg ok">✅ Hợp đồng đã được ký lúc <b>' + esc(H.signedAt) + '</b>.<br><span class="en">The contract was signed at ' + esc(H.signedAt) + '. Thank you!</span></div>'
+    + '<button class="btn gold" id="bTai">⬇️ Tải hợp đồng đã ký · Download signed contract</button>'
+    + '<div class="en" style="margin-top:8px">Bên A đã nhận được thông báo. Vui lòng lưu lại file này. <br>LUXHOME has been notified. Please keep this file.</div></div>' + tomTat();
+  $('bXem').onclick = function () { if (URLK || URLX) moFile(URLK || URLX); };
+  $('bTai').onclick = function () { if (URLK) moFile(URLK, tenFile(true)); };
+}
+
+// ---- Bảng ký ----
+function pad(cv) {
+  var r = cv.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+  cv.width = Math.round(r.width * k); cv.height = Math.round(r.height * k);
+  var x = cv.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); x.lineWidth = 2.6; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#0a2a8a'; x.fillStyle = '#0a2a8a';
+  var ve = false, last = null; cv._co = false;
+  function pt(e) { var b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }
+  cv.addEventListener('pointerdown', function (e) { ve = true; last = pt(e); try { cv.setPointerCapture(e.pointerId); } catch (er) {} x.beginPath(); x.arc(last[0], last[1], 1.2, 0, 7); x.fill(); cv._co = true; });
+  cv.addEventListener('pointermove', function (e) { if (!ve) return; var p = pt(e); x.beginPath(); x.moveTo(last[0], last[1]); x.lineTo(p[0], p[1]); x.stroke(); last = p; });
+  ['pointerup', 'pointercancel'].forEach(function (ev) { cv.addEventListener(ev, function () { ve = false; }); });
+}
+function xoa(cv) { var x = cv.getContext('2d'); x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cv.width, cv.height); x.restore(); cv._co = false; }
+function catChuKy(cv) {      // cắt sát nét ký, khung tỉ lệ 120:52 (giống ký trên máy)
+  var x = cv.getContext('2d'), d = x.getImageData(0, 0, cv.width, cv.height).data, x0 = cv.width, y0 = cv.height, x1 = 0, y1 = 0;
+  for (var y = 0; y < cv.height; y += 2) for (var xx = 0; xx < cv.width; xx += 2) if (d[(y * cv.width + xx) * 4 + 3] > 20) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  var m = 10, w = Math.max(10, x1 - x0 + 2 * m), h = Math.max(10, y1 - y0 + 2 * m), R = 120 / 52;
+  var W2 = Math.round(Math.max(w, h * R)), H2 = Math.round(W2 / R), o = document.createElement('canvas'); o.width = W2; o.height = H2;
+  var ox = o.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, W2, H2); ox.drawImage(cv, x0 - m, y0 - m, w, h, (W2 - w) / 2, (H2 - h) / 2, w, h);
+  var out = o; if (W2 > 600) { out = document.createElement('canvas'); out.width = 600; out.height = Math.round(600 / R); out.getContext('2d').drawImage(o, 0, 0, out.width, out.height); }
+  return out.toDataURL('image/png');
+}
+function ky() {
+  var m = $('m');
+  if (!$('cDY').checked) { m.innerHTML = '<div class="msg err">Vui lòng tick xác nhận đồng ý. <span class="en">Please tick to confirm you agree.</span></div>'; return; }
+  if (!$('cv')._co) { m.innerHTML = '<div class="msg err">Vui lòng ký vào ô. <span class="en">Please sign in the box.</span></div>'; return; }
+  busy('⏳ Đang gửi chữ ký… / Sending signature…');
+  luxApi('kyky', { s: S, k: K, sig: catChuKy($('cv')), dongy: 1, tenXN: $('iTen').value.trim(), ua: navigator.userAgent, lang: navigator.language, tz: (Intl.DateTimeFormat().resolvedOptions() || {}).timeZone || '' }, true)
+    .then(function (r) {
+      if (!r || !r.ok) { busy(); m.innerHTML = '<div class="msg err">' + esc((r && r.msg) || 'Lỗi, vui lòng thử lại / Error, please try again') + '</div>'; return; }
+      H = r; busy('⏳ Đang tạo hợp đồng đã ký… / Creating signed contract…');
+      return taoPdf(true).then(function (buf) {
+        URLK = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' }));
+        busy(); veDaKy();
+        return luxApi('kyluu', { s: S, k: K, pdf: b64(buf) }, true).catch(function () {});
+      });
+    }).catch(function () { busy(); m.innerHTML = '<div class="msg err">Không kết nối được. Kiểm tra mạng rồi thử lại. <span class="en">Connection failed — please try again.</span></div>'; });
+}
+
+// ---- Khởi động ----
+if (!S || !K) loi('Link không đúng / Invalid link');
+else luxApi('kyxem', { s: S, k: K }, true).then(function (r) {
+  if (!r || !r.ok) { loi((r && r.msg) || 'Không mở được hợp đồng / Cannot open the contract'); return; }
+  H = r;
+  return taoPdf(H.status === 'daky').then(function (buf) {
+    var u = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' }));
+    if (H.status === 'daky') { URLK = u; veDaKy(); if (!H.pdfOk) luxApi('kyluu', { s: S, k: K, pdf: b64(buf) }, true).catch(function () {}); }
+    else { URLX = u; veChuaKy(); }
+  });
+}).catch(function () { loi('Không kết nối được. Vui lòng thử lại. / Connection failed — please try again.'); });
+</script>
+</body>
+</html>
