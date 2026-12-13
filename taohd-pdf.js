@@ -110,15 +110,25 @@
 
     // ---- Khối chữ ký ----
     function sig() {
-      function col(vi, en, name) {
+      var KY = SONG ? "(Ký, ghi rõ họ tên / Sign and full name)" : "(Ký, ghi rõ họ tên)";
+      function nguoi(vi, en, name) {      // 1 người ký: chức danh, chỗ ký, họ tên
         return { stack: [
-          { text: SONG ? vi + " / " + en : vi, bold: true },
-          { text: SONG ? "(Ký, ghi rõ họ tên / Sign and full name)" : "(Ký, ghi rõ họ tên)", italics: true, fontSize: 9.5 },
-          { text: " ", margin: [0, 0, 0, 62] },
-          { text: name || "……………………………………", bold: true }
+          { text: SONG ? vi + " / " + en : vi, bold: true, fontSize: Z.td + 0.5 },
+          { text: " ", margin: [0, 0, 0, 58] },
+          { text: name || "………………………………", bold: true }
         ], alignment: "center" };
       }
-      return { columns: [col("ĐẠI DIỆN BÊN A", "PARTY A", A.ten), col("ĐẠI DIỆN BÊN B", "PARTY B", d.B_TEN)], margin: [0, 14, 0, 0], unbreakable: true };
+      var benA = { width: "*", stack: [
+        { text: SONG ? "ĐẠI DIỆN BÊN A / PARTY A" : "ĐẠI DIỆN BÊN A", bold: true, alignment: "center" },
+        { text: KY, italics: true, fontSize: 9.5, alignment: "center", margin: [0, 0, 0, 4] },
+        { columns: [nguoi("Chủ căn hộ", "Owner", A.ten), nguoi("Nhân viên", "Staff", d.NV_TEN)], columnGap: 8 }
+      ] };
+      var benB = { width: "34%", stack: [
+        { text: SONG ? "ĐẠI DIỆN BÊN B / PARTY B" : "ĐẠI DIỆN BÊN B", bold: true, alignment: "center" },
+        { text: KY, italics: true, fontSize: 9.5, alignment: "center", margin: [0, 0, 0, 4] },
+        nguoi("Bên thuê", "Lessee", d.B_TEN)
+      ] };
+      return { columns: [benA, benB], columnGap: 14, margin: [0, 14, 0, 0], unbreakable: true };
     }
     // ---- Phụ lục ----
     var TH = { bold: true, alignment: "center", fontSize: Z.td };

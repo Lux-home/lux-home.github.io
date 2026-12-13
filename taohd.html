@@ -118,7 +118,7 @@ var D = null, ANH = [];   // ANH: [{src (đã nén), loai:'hc'|'cccd'}]
 function blank() {
   var t = today();
   return { NGAY_KY: t, MA_TOA: '', CAN_HO: '', TOA_DIACHI: '', LOAI: '', B_TEN: '', B_NGAYSINH: '', B_LOAIGT: 'hc', B_SOGT: '', B_QUOCTICH: '', B_DIACHI: '',
-           LH_APP: 'Zalo', LH_SO: '', GT: '', COC: '', COC_TAY: false, SO_NGUOI: '', NGAY_KT: '', CHI_SO_DIEN: '', X_NGAY: t, Y_NGAY: cuoiThang(t), T: '', T_TAY: false,
+           LH_APP: 'Zalo', LH_SO: '', NV_TEN: (function () { try { return localStorage.getItem('luxTaoHD_nv') || ''; } catch (e) { return ''; } })(), GT: '', COC: '', COC_TAY: false, SO_NGUOI: '', NGAY_KT: '', CHI_SO_DIEN: '', X_NGAY: t, Y_NGAY: cuoiThang(t), T: '', T_TAY: false,
            SONG: false, KEM_ANH: false, _xAuto: true, _yAuto: true, TB: window.LUX_HD.pl01.items.map(function () { return { co: null, sl: '', gc: '' }; }) };
 }
 function save() { try { localStorage.setItem(DRAFT, JSON.stringify({ d: D, anh: ANH })); } catch (e) { try { localStorage.setItem(DRAFT, JSON.stringify({ d: D, anh: [] })); } catch (e2) {} } }
@@ -171,7 +171,7 @@ function render() {
     + '<div class="row3"><div><label>Giá thuê / tháng (GT)</label><input class="y" id="GT" inputmode="numeric" placeholder="đồng"></div>'
     + '<div><label>Tiền đặt cọc</label><input class="y" id="COC" inputmode="numeric" placeholder="đồng"></div>'
     + '<div><label>Số người ở</label><input class="y" id="SO_NGUOI" inputmode="numeric"></div></div>'
-    + '<div class="row"><div><label>Chỉ số điện lúc nhận phòng (kWh)</label><input class="y" id="CHI_SO_DIEN" inputmode="decimal"></div><div></div></div></div>';
+    + '<div class="row"><div><label>Chỉ số điện lúc nhận phòng (kWh)</label><input class="y" id="CHI_SO_DIEN" inputmode="decimal"></div><div><label>Nhân viên ký bên A (tên in dưới chữ ký)</label><input id="NV_TEN" autocomplete="off" placeholder="để trống = ghi tay"></div></div></div>';
   // 5. Đợt 1
   H += '<div class="card"><h3><span class="n">5</span>Thanh toán đợt 1 (Phụ lục 06)</h3>'
     + '<div class="row3"><div><label>Ngày check-in (x)</label><input class="y" id="X_NGAY" type="date"></div><div><label>Kết thúc đợt 1 (y)</label><input class="y" id="Y_NGAY" type="date"></div>'
@@ -186,7 +186,7 @@ function render() {
   bind();
 }
 
-var FIELDS = ['B_TEN', 'B_NGAYSINH', 'B_SOGT', 'B_QUOCTICH', 'B_DIACHI', 'LH_APP', 'LH_SO', 'NGAY_KY', 'NGAY_KT', 'MA_TOA', 'CAN_HO', 'GT', 'COC', 'SO_NGUOI', 'CHI_SO_DIEN', 'X_NGAY', 'Y_NGAY', 'T'];
+var FIELDS = ['NV_TEN', 'B_TEN', 'B_NGAYSINH', 'B_SOGT', 'B_QUOCTICH', 'B_DIACHI', 'LH_APP', 'LH_SO', 'NGAY_KY', 'NGAY_KT', 'MA_TOA', 'CAN_HO', 'GT', 'COC', 'SO_NGUOI', 'CHI_SO_DIEN', 'X_NGAY', 'Y_NGAY', 'T'];
 var MONEY = { GT: 1, COC: 1, T: 1 };
 function bind() {
   FIELDS.forEach(function (k) {
@@ -195,6 +195,7 @@ function bind() {
     el.addEventListener('input', function () {
       if (MONEY[k]) { var n = num(el.value), pos = el.value.length - el.selectionStart; D[k] = n; el.value = n === '' ? '' : fmt(n); try { var p = Math.max(0, el.value.length - pos); el.setSelectionRange(p, p); } catch (e) {} }
       else D[k] = el.value;
+      if (k === 'NV_TEN') { try { localStorage.setItem('luxTaoHD_nv', el.value); } catch (e) {} }
       onChange(k);
     });
     el.addEventListener('change', function () { onChange(k); });
