@@ -48,7 +48,7 @@
       return out;
     }
     // Bản song ngữ dùng cỡ chữ nhỏ hơn một chút để gọn trong 8 trang
-    var Z = SONG ? { body: 10, en: 10, td: 8.5, tdEn: 8.5, lh: 0.98 } : { body: 10.5, en: 9.5, td: 9.5, tdEn: 8.5, lh: 1.08 };
+    var Z = SONG ? { body: 11, en: 11, td: 9.5, tdEn: 9.5, lh: 1.0 } : { body: 10.5, en: 9.5, td: 9.5, tdEn: 8.5, lh: 1.08 };
     var EN = { italics: true, fontSize: Z.en };
     // Một đoạn 2 thứ tiếng
     function bi(o, viStyle) {
@@ -221,13 +221,13 @@
 
     return {
       pageSize: "A4",
-      pageMargins: SONG ? [28, 22, 28, 30] : [36, 30, 36, 36],
+      pageMargins: SONG ? [30, 26, 30, 32] : [36, 30, 36, 36],
       info: { title: "Hợp đồng thuê căn hộ " + maCH + (d.B_TEN ? " - " + d.B_TEN : ""), author: "LUXHOME", subject: "Hợp đồng thuê căn hộ" },
       defaultStyle: { font: "LS", fontSize: Z.body, lineHeight: Z.lh, alignment: "justify" },
       content: C,
       footer: function (cur, tot) {
         return { columns: [{ text: "LUXHOME · HĐ " + (maCH || ""), fontSize: 8, color: "#777" },
-                           { text: (SONG ? "Trang/Page " : "Trang ") + cur + "/" + tot, fontSize: 8, color: "#777", alignment: "right" }], margin: SONG ? [28, 10, 28, 0] : [36, 10, 36, 0] };
+                           { text: (SONG ? "Trang/Page " : "Trang ") + cur + "/" + tot, fontSize: 8, color: "#777", alignment: "right" }], margin: SONG ? [30, 10, 30, 0] : [36, 10, 36, 0] };
       },
       pageBreakBefore: function (node, follow) {
         // không để tiêu đề Điều / Phụ lục nằm trơ ở cuối trang
