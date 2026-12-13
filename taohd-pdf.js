@@ -53,7 +53,8 @@
     // Một đoạn 2 thứ tiếng
     function bi(o, viStyle) {
       if (!SONG) return { text: rich(o.vi, viStyle) };
-      return { stack: [{ text: rich(o.vi, viStyle) }, { text: rich(o.en, EN), margin: [0, 1, 0, 0] }] };
+      var enS = viStyle && viStyle.fontSize ? Object.assign({}, EN, { fontSize: viStyle.fontSize }) : EN;   // cỡ chữ tiếng Anh theo cỡ đoạn tiếng Việt
+      return { stack: [{ text: rich(o.vi, viStyle) }, { text: rich(o.en, enS), margin: [0, 1, 0, 0] }] };
     }
     function label(vi, en) { return SONG ? vi + "/" + en : vi; }
 
@@ -180,9 +181,10 @@
     // PL04
     KEEP.push(title(4, HD.pl04));
     var b4 = [[hcell("STT", "No."), hcell("Nội dung", "Description"), hcell("Đơn vị", "Unit"), hcell("Đơn giá", "Price"), hcell("Ghi chú", "Note")]];
-    HD.pl04.rows.forEach(function (r, i) { b4.push([cell(String(i + 1), C_), cell(r[0]), cell(r[1], C_), cell(r[2], C_), cell(r[3])]); });
+    HD.pl04.rows.filter(function (r) { return !r[4] || !loai || r[4] === loai; })      // đã chọn loại căn → chỉ in 1 dòng giá vệ sinh sàn đúng loại
+      .forEach(function (r, i) { b4.push([cell(String(i + 1), C_), cell(r[0]), cell(r[1], C_), cell(r[2], C_), cell(r[3])]); });
     KEEP.push({ table: { headerRows: 1, dontBreakRows: true, widths: [24, "*", 50, 70, 80], body: b4 }, layout: LAY });
-    KEEP.push(Object.assign(bi(HD.pl04.note, { italics: true }), { fontSize: Z.td, margin: [0, 3, 0, 0] })); keepTogether();
+    KEEP.push(Object.assign(bi(HD.pl04.note, { italics: true, fontSize: Z.td }), { margin: [0, 3, 0, 0] })); keepTogether();
 
     // PL05
     KEEP.push(title(5, HD.pl05));

@@ -267,18 +267,19 @@ window.LUX_HD = {
        { vi: "Rách, gãy, ố bẩn, cháy tàn thuốc, ẩm mốc do để ướt, bẩn không giặt sạch được", en: "Tears, breakage, stains, cigarette burns, mould from wetness, dirt that cannot be washed out" }],
       [{ vi: "Vệ sinh điều hòa, máy giặt, tủ lạnh, sàn nhà, ga giường và rèm", en: "Cleaning of air conditioner, washing machine, fridge, floor, bedding and curtains" },
        { vi: "Bên A bàn giao sạch tại thời điểm ký hợp đồng", en: "Party A hands over clean at signing" },
-       { vi: "Bên B chịu trách nhiệm kể từ ngày ký hợp đồng; khi check-out chịu phí vệ sinh theo bảng giá tại Phụ lục 04 hoặc bàn giao sạch tương đương", en: "Party B is responsible from signing; at check-out Party B pays cleaning fees per Appendix 04 or hands back equally clean" }],
+       { vi: "Bên B chịu trách nhiệm kể từ ngày ký hợp đồng; khi check-out chịu phí vệ sinh theo bảng giá tại Phụ lục 04", en: "Party B is responsible from signing; at check-out Party B pays the cleaning fees in Appendix 04" }],
       [{ vi: "Công tác nhỏ: thay pin khóa cửa phòng, thay bóng đèn", en: "Minor works: door-lock batteries, light bulbs" },
        { vi: "Bên A bảo hành trong vòng 1 tháng từ ngày ký hợp đồng", en: "Party A warrants for 1 month from signing" },
        { vi: "Bên B chịu trách nhiệm thay thế nếu hỏng sau 1 tháng kể từ ngày ký hợp đồng", en: "Party B replaces if failing after 1 month from signing" }]
     ] },
 
+  // Dòng có thêm "studio" / "1pn" / "2pn" ở cuối = giá vệ sinh sàn theo loại căn: khi đã chọn loại căn hộ, HĐ chỉ in đúng 1 dòng đó
   pl04: { vi: "BẢNG GIÁ KHẤU TRỪ VÀO TIỀN ĐẶT CỌC KHI BÊN B TRẢ CĂN HỘ", en: "DEPOSIT DEDUCTION PRICES AT CHECK-OUT",
     rows: [
       [{ vi: "Vệ sinh máy lạnh khi bên B trả căn hộ", en: "Air-conditioner cleaning at check-out" }, { vi: "đồng/cái", en: "VND/unit" }, "200,000", null],
-      [{ vi: "Vệ sinh công nghiệp khi trả căn hộ – căn hộ studio", en: "Professional cleaning at check-out – studio" }, { vi: "đồng", en: "VND" }, "150,000", null],
-      [{ vi: "Vệ sinh công nghiệp khi trả căn hộ – căn hộ 1 phòng ngủ", en: "Professional cleaning at check-out – 1 bedroom" }, { vi: "đồng", en: "VND" }, "200,000", null],
-      [{ vi: "Vệ sinh công nghiệp khi trả căn hộ – căn hộ 2 phòng ngủ", en: "Professional cleaning at check-out – 2 bedrooms" }, { vi: "đồng", en: "VND" }, "250,000", null],
+      [{ vi: "Vệ sinh công nghiệp sàn nhà khi trả căn hộ – căn hộ studio", en: "Professional floor cleaning at check-out – studio" }, { vi: "đồng", en: "VND" }, "150,000", null, "studio"],
+      [{ vi: "Vệ sinh công nghiệp sàn nhà khi trả căn hộ – căn hộ 1 phòng ngủ", en: "Professional floor cleaning at check-out – 1 bedroom" }, { vi: "đồng", en: "VND" }, "200,000", null, "1pn"],
+      [{ vi: "Vệ sinh công nghiệp sàn nhà khi trả căn hộ – căn hộ 2 phòng ngủ", en: "Professional floor cleaning at check-out – 2 bedrooms" }, { vi: "đồng", en: "VND" }, "250,000", null, "2pn"],
       [{ vi: "Khấu trừ các thiệt hại, mất mát (nếu có) bên B gây ra trong quá trình sử dụng căn hộ", en: "Damage or loss (if any) caused by Party B during the tenancy" }, { vi: "đồng", en: "VND" }, { vi: "Theo thị trường", en: "Market price" }, null],
       [{ vi: "Giặt tẩy ga trải giường, rèm nếu có vết bẩn", en: "Stain removal for bed sheets, curtains" }, { vi: "đồng", en: "VND" }, { vi: "Theo thỏa thuận", en: "As agreed" }, null],
       [{ vi: "Bên B check-out sau 14h ngày kết thúc hợp đồng", en: "Check-out after 14:00 on the end date" }, { vi: "đồng", en: "VND" }, "50% × GT", { vi: "GT: giá thuê tháng", en: "GT: monthly rent" }]
