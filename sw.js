@@ -1,5 +1,5 @@
 // LUXHOME app tổng — service worker (shell cache cho cài đặt PWA)
-const CACHE = "luxhome-v225";
+const CACHE = "luxhome-v226";
 const SHELL = ["./index.html", "./modules.js", "./luutru.html", "./bill.html", "./nv.html", "./nvadmin.html", "./thongbao.html", "./noibo.html", "./hopdong.html", "./congno.html", "./catalog.html", "./canho.html", "./quanlycanho.html", "./quanlythanhtoan.html", "./checkin.html", "./canhoql.html", "./khach.html", "./checkinout.html", "./nhatky.html", "./phanquyen.html", "./hdkho.html", "./taohd.html", "./taohd-noidung.js", "./taohd-pdf.js", "./taohd-giayto.js", "./taohd-toa.js", "./lib/pdfmake.min.js", "./lib/jsQR.js", "./fonts/LiberationSerif-Regular.ttf", "./fonts/LiberationSerif-Bold.ttf", "./fonts/LiberationSerif-Italic.ttf", "./fonts/LiberationSerif-BoldItalic.ttf", "./canho-api.js", "./luxui.css", "./luxbell.js", "./luxdate.js", "./saoke-lib.js", "./manifest.webmanifest", "./manifest-nv.webmanifest", "./icon-192.png", "./icon-512.png", "./badge-app.png"];
 
 // Cài đặt: chiếm quyền NGAY, nạp shell từng file (một file lỗi do mạng yếu không làm hỏng cập nhật)

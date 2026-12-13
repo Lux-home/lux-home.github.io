@@ -47,7 +47,9 @@
       for (var i = 0; i < parts.length; i++) if (parts[i]) out.push(Object.assign({ text: parts[i] }, base || {}, i % 2 ? { bold: true } : {}));
       return out;
     }
-    var EN = { italics: true, color: "#3a4a52", fontSize: 9.5 };
+    // Bản song ngữ dùng cỡ chữ nhỏ hơn một chút để gọn trong 8 trang
+    var Z = SONG ? { body: 10, en: 8.8, td: 8.8, tdEn: 7.8, lh: 1.0 } : { body: 10.5, en: 9.5, td: 9.5, tdEn: 8.5, lh: 1.08 };
+    var EN = { italics: true, color: "#3a4a52", fontSize: Z.en };
     // Một đoạn 2 thứ tiếng
     function bi(o, viStyle) {
       if (!SONG) return { text: rich(o.vi, viStyle) };
@@ -59,7 +61,7 @@
       var st = [bi(it)];
       if (it.note) st.push(Object.assign(bi(it.note, { italics: true }), { margin: [0, 2, 0, 0] }));
       if (it.sub) st.push({ ul: it.sub.map(function (s) { return bi(s); }), margin: [4, 2, 0, 0], markerColor: "#000" });
-      return { stack: st, margin: [0, 0, 0, 2.5] };
+      return { stack: st, margin: [0, 0, 0, SONG ? 1.5 : 2.5] };
     }
     function block(b) {
       if (b.p) return Object.assign(bi(b.p), { margin: [0, 1, 0, 3] });
@@ -119,13 +121,15 @@
       return { columns: [col("ĐẠI DIỆN BÊN A", "PARTY A", A.ten), col("ĐẠI DIỆN BÊN B", "PARTY B", d.B_TEN)], margin: [0, 14, 0, 0], unbreakable: true };
     }
     // ---- Phụ lục ----
-    var TH = { bold: true, fillColor: "#d9d9d9", alignment: "center", fontSize: 9.5 };
-    var TD = { fontSize: 9.5, alignment: "left" };
+    var TH = { bold: true, fillColor: "#d9d9d9", alignment: "center", fontSize: Z.td };
+    var TD = { fontSize: Z.td, alignment: "left" };
     function cell(o, extra) {
       if (o == null) return Object.assign({ text: "" }, TD, extra || {});
       if (typeof o === "string") return Object.assign({ text: o }, TD, extra || {});
       if (!SONG) return Object.assign({ text: o.vi }, TD, extra || {});
-      return Object.assign({ stack: [{ text: o.vi }, { text: o.en, italics: true, color: "#3a4a52", fontSize: 8.5 }] }, TD, extra || {});
+      var enR = { text: o.en, italics: true, color: "#3a4a52", fontSize: Z.tdEn };
+      if (o.vi.length <= 60) return Object.assign({ text: [{ text: o.vi }, { text: " / " , color: "#3a4a52" }, enR] }, TD, extra || {});   // ô ngắn: tiếng Anh nối cùng dòng
+      return Object.assign({ stack: [{ text: o.vi }, enR] }, TD, extra || {});
     }
     function hcell(vi, en, extra) { return Object.assign({ text: SONG && en ? vi + "\n" + en : vi }, TH, extra || {}); }
     var LAY = { hLineWidth: function () { return 0.5; }, vLineWidth: function () { return 0.5; }, hLineColor: function () { return "#333"; }, vLineColor: function () { return "#333"; },
@@ -155,20 +159,23 @@
     C.push({ table: { headerRows: 1, dontBreakRows: true, widths: [24, "*", "*"], body: b2 }, layout: LAY, keepWithHeaderRows: 1 });
 
     // PL03
-    C.push(title(3, HD.pl03));
+    // Phụ lục 03–06: mỗi phụ lục (tên + bảng) nằm trọn trên một trang
+    var KEEP = [];
+    function keepTogether() { C.push({ stack: KEEP, unbreakable: true }); KEEP = []; }
+    KEEP.push(title(3, HD.pl03));
     var b3 = [[hcell("STT", "No."), hcell("Hạng mục", "Item"), hcell("Bên A (chủ nhà) chịu trách nhiệm", "Party A (landlord) responsible"), hcell("Bên B (người thuê) chịu trách nhiệm", "Party B (tenant) responsible")]];
     HD.pl03.rows.forEach(function (r, i) { b3.push([cell(String(i + 1), C_), cell(r[0]), cell(r[1]), cell(r[2])]); });
-    C.push({ table: { headerRows: 1, dontBreakRows: true, widths: [24, 120, "*", "*"], body: b3 }, layout: LAY, keepWithHeaderRows: 1 });
+    KEEP.push({ table: { headerRows: 1, dontBreakRows: true, widths: [24, 120, "*", "*"], body: b3 }, layout: LAY }); keepTogether();
 
     // PL04
-    C.push(title(4, HD.pl04));
+    KEEP.push(title(4, HD.pl04));
     var b4 = [[hcell("STT", "No."), hcell("Nội dung", "Description"), hcell("Đơn vị", "Unit"), hcell("Đơn giá", "Price"), hcell("Ghi chú", "Note")]];
     HD.pl04.rows.forEach(function (r, i) { b4.push([cell(String(i + 1), C_), cell(r[0]), cell(r[1], C_), cell(r[2], C_), cell(r[3])]); });
-    C.push({ table: { headerRows: 1, dontBreakRows: true, widths: [24, "*", 50, 70, 80], body: b4 }, layout: LAY, keepWithHeaderRows: 1 });
-    C.push(Object.assign(bi(HD.pl04.note, { italics: true }), { fontSize: 9.5, margin: [0, 3, 0, 0] }));
+    KEEP.push({ table: { headerRows: 1, dontBreakRows: true, widths: [24, "*", 50, 70, 80], body: b4 }, layout: LAY });
+    KEEP.push(Object.assign(bi(HD.pl04.note, { italics: true }), { fontSize: Z.td, margin: [0, 3, 0, 0] })); keepTogether();
 
     // PL05
-    C.push(title(5, HD.pl05));
+    KEEP.push(title(5, HD.pl05));
     var G = HD.gia;
     function v(x, bold) { return x === "" || x == null ? cell(DOTS, C_) : cell(String(x), Object.assign({ bold: !!bold }, C_)); }
     var r5 = [
@@ -189,10 +196,10 @@
     ];
     var b5 = [[hcell("STT", "No."), hcell("Nội dung", "Description"), hcell("Đơn vị tính", "Unit"), hcell("Đơn giá hoặc ngày", "Amount / date"), hcell("Ghi chú", "Note")]];
     r5.forEach(function (r, i) { b5.push([cell(String(i + 1), C_), cell(r[0]), cell(r[1], C_), r[2], cell(r[3])]); });
-    C.push({ table: { headerRows: 1, dontBreakRows: true, widths: [24, "*", 80, 90, 100], body: b5 }, layout: LAY, keepWithHeaderRows: 1 });
+    KEEP.push({ table: { headerRows: 1, dontBreakRows: true, widths: [24, "*", 80, 90, 100], body: b5 }, layout: LAY }); keepTogether();
 
     // PL06
-    C.push(title(6, HD.pl06));
+    KEEP.push(title(6, HD.pl06));
     var b6 = [
       [hcell("STT", "No.", { rowSpan: 2 }), hcell("Nội dung", "Description", { rowSpan: 2 }), hcell("Ngày check-in", "Check-in date"), hcell("Ngày kết thúc đợt 1", "End of 1st period"),
        hcell("Số ngày thuê đợt 1", "Days"), hcell("Đơn giá thuê", "Monthly rent"), hcell("Thành tiền", "Amount")],
@@ -201,7 +208,7 @@
       [cell("2", C_), cell({ vi: "Tiền đặt cọc (Y)", en: "Deposit (Y)" }), cell("", { colSpan: 4 }), {}, {}, {}, v(fmt(c.Y), true)],
       [cell(SONG ? "Tổng số tiền bên B thanh toán đợt 1 = X + Y\nTotal first payment by Party B = X + Y" : "Tổng số tiền bên B thanh toán đợt 1 = X + Y", { colSpan: 6, bold: true, alignment: "center" }), {}, {}, {}, {}, {}, v(fmt(c.tong), true)]
     ];
-    C.push({ table: { headerRows: 2, dontBreakRows: true, widths: [24, "*", 62, 66, 56, 62, 72], body: b6 }, layout: LAY, keepWithHeaderRows: 1 });
+    KEEP.push({ table: { headerRows: 2, dontBreakRows: true, widths: [24, "*", 62, 66, 56, 62, 72], body: b6 }, layout: LAY }); keepTogether();
 
     // ---- Chữ ký (cuối hợp đồng, sau các phụ lục) ----
     C.push(sig());
@@ -214,13 +221,13 @@
 
     return {
       pageSize: "A4",
-      pageMargins: [36, 30, 36, 36],
+      pageMargins: SONG ? [30, 24, 30, 32] : [36, 30, 36, 36],
       info: { title: "Hợp đồng thuê căn hộ " + maCH + (d.B_TEN ? " - " + d.B_TEN : ""), author: "LUXHOME", subject: "Hợp đồng thuê căn hộ" },
-      defaultStyle: { font: "LS", fontSize: 10.5, lineHeight: 1.08, alignment: "justify" },
+      defaultStyle: { font: "LS", fontSize: Z.body, lineHeight: Z.lh, alignment: "justify" },
       content: C,
       footer: function (cur, tot) {
         return { columns: [{ text: "LUXHOME · HĐ " + (maCH || ""), fontSize: 8, color: "#777" },
-                           { text: (SONG ? "Trang/Page " : "Trang ") + cur + "/" + tot, fontSize: 8, color: "#777", alignment: "right" }], margin: [36, 10, 36, 0] };
+                           { text: (SONG ? "Trang/Page " : "Trang ") + cur + "/" + tot, fontSize: 8, color: "#777", alignment: "right" }], margin: SONG ? [30, 10, 30, 0] : [36, 10, 36, 0] };
       },
       pageBreakBefore: function (node, follow) {
         // không để tiêu đề Điều / Phụ lục nằm trơ ở cuối trang
