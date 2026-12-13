@@ -27,12 +27,12 @@ const KF = {
   bd: 'L', kt: 'M', lt: 'N', coc: 'O', tp: 'P', sn: 'Q', dck: 'R', nuoc: 'S', bt: 'T', ttnp: 'U',
   sale: 'V', lh: 'W', sdt: 'X',
   tnbd: 'Y', tnkt: 'Z', dvbd: 'AB', dvkt: 'AC', dcu: 'AD', dmoi: 'AE', khac: 'AF', gc: 'AG', gdien: 'AH',
-  anh: 'AO', ngayanh: 'AP'
+  anh: 'AO', ngayanh: 'AP', loai: 'AQ'          // AQ: Loại căn hộ (Studio / 1 phòng ngủ / 2 phòng ngủ)
 };
 const K_DATE = ['bd', 'kt', 'lt', 'tnbd', 'tnkt', 'dvbd', 'dvkt'];          // ghi dạng ngày thật (công thức cần)
 const K_NUM  = ['coc', 'tp', 'sn', 'dck', 'nuoc', 'bt', 'dcu', 'dmoi', 'khac', 'gdien'];
 const K_EDIT = ['ten', 'ns', 'qt', 'gt', 'cccd', 'hc', 'dc', 'bd', 'kt', 'lt', 'coc', 'tp', 'sn', 'dck', 'nuoc', 'bt', 'ttnp',
-                'sale', 'lh', 'sdt', 'tnbd', 'tnkt', 'dvbd', 'dvkt', 'dcu', 'dmoi', 'khac', 'gc', 'gdien'];
+                'sale', 'lh', 'sdt', 'tnbd', 'tnkt', 'dvbd', 'dvkt', 'dcu', 'dmoi', 'khac', 'gc', 'gdien', 'loai'];
 // Kiểm tra cấu trúc file trước khi ghi — nếu ai đó chèn/xoá cột thì DỪNG, không ghi sai chỗ
 const K_CHECK = { D: 'maphong', E: 'tenkhach', L: 'batdauhd', N: 'thoihanluutru', Y: 'tienthuenha', AD: 'chisodien', AH: 'dongiadien' };
 
@@ -267,7 +267,7 @@ function xlsmSession_() {
       if (c >= colNum_('AI') && c <= colNum_('AN')) return { ok: false, err: 'formula', msg: 'Không được ghi vào cột công thức ' + L };
       const old = cells[c];
       if (old && /<f[ >]/.test(old.xml)) { if (opt.skipFormula) continue; return { ok: false, err: 'formula', msg: 'Ô ' + L + rowNum + ' là công thức — không ghi đè' }; }
-      byCol[c] = newCell(c, setV[L], old ? old.s : '0', kinds[L] || 'text');
+      byCol[c] = newCell(c, setV[L], old ? old.s : ((opt.baseS && opt.baseS[L]) || '0'), kinds[L] || 'text');
     }
     const paint = (c, color) => {
       if (setV[colName_(c)] != null && !/<f[ >]/.test((cells[c] || {}).xml || '')) return;   // ô vừa ghi đã có màu
@@ -498,7 +498,10 @@ function xlsmSession_() {
     if (out.length) dirty = true;
     return out;
   }
-  return { nhanNghin: nhanNghin, chuanHoa: chuanHoa, edit: edit, commit: commit, scanShifted: scanShifted, blockExtras: blockExtras, delRows: delRows, insRows: insRows, findBlock: findBlock, promote: promote };
+  /** Chữ ở ô tiêu đề (dòng tiêu đề của file) của cột L — dùng kiểm tra cột mới (vd AQ = Loại căn hộ) trước khi ghi */
+  function hdrText(L) { const c = hdr[colNum_(L)]; return c ? String(cellVal(c) || '').trim() : ''; }
+  function hdrStyle(L) { const c = hdr[colNum_(L)]; return c ? c.s : '0'; }
+  return { hdrText: hdrText, hdrStyle: hdrStyle, nhanNghin: nhanNghin, chuanHoa: chuanHoa, edit: edit, commit: commit, scanShifted: scanShifted, blockExtras: blockExtras, delRows: delRows, insRows: insRows, findBlock: findBlock, promote: promote };
 }
 /** Sửa 1 dòng và ghi ngay (dùng cho hàm thử). */
 function xlsmEditRow_(rowNum, expect, setV, kinds, opt) {
@@ -528,7 +531,7 @@ function outSpec_() {
   return { setV: setV, kinds: kinds };
 }
 const K_PAY = ['coc', 'tp', 'sn', 'dck', 'nuoc', 'bt', 'ttnp'];   // cột O–U: chỉ điền khi kiểm tra thanh toán đạt (bước 2)
-const K_ADD = ['ten', 'ns', 'qt', 'gt', 'cccd', 'hc', 'dc', 'bd', 'kt', 'lt', 'coc', 'tp', 'sn', 'dck', 'nuoc', 'bt', 'ttnp', 'sale', 'lh', 'sdt'];
+const K_ADD = ['ten', 'ns', 'qt', 'gt', 'cccd', 'hc', 'dc', 'bd', 'kt', 'lt', 'coc', 'tp', 'sn', 'dck', 'nuoc', 'bt', 'ttnp', 'sale', 'lh', 'sdt', 'loai'];
 const K_SNAP = ['ma'].concat(K_EDIT);          // lưu ĐỦ thông tin khách trước khi xoá → thu hồi được
 function khSnap_(g) { const o = {}; K_SNAP.forEach(k => { if (g && g[k] != null && String(g[k]) !== '') o[k] = String(g[k]).slice(0, 200); }); return o; }
 const K_PERSON = ['E', 'F', 'G', 'H', 'I', 'J', 'K', 'N'];      // cột thông tin riêng từng khách (tên, NS, QT, GT, CCCD, HC, địa chỉ, hạn lưu trú)
@@ -648,7 +651,7 @@ function khApply_() {
 function khApplyAdds_(adds) {
   const P = PropertiesService.getScriptProperties(), errs = khErrors_(), added = [];
   let done = 0, failed = 0; const runErr = [];
-  const S = xlsmSession_();
+  const S = xlsmSession_(), coCotLoai = norm_(S.hdrText(KF.loai)) === 'loaicanho';
   // khoá so tên: bỏ dấu, chỉ chữ/số, xếp từ theo ABC (tên đảo thứ tự vẫn khớp)
   const nk = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'D').toUpperCase()
     .replace(/\(.*?\)/g, ' ').replace(/[^A-Z0-9]+/g, ' ').trim().split(' ').filter(Boolean).sort().join(' ');
@@ -696,6 +699,10 @@ function khApplyAdds_(adds) {
           sp.setV.AG = 'Cho khách check in nhưng chưa kiểm tra thanh toán'; sp.kinds.AG = 'text';
         }
         sp.setV.D = it.ma; sp.kinds.D = 'text'; sp.setV.C = toa; sp.kinds.C = 'text';
+        if (r === blk[0].row) {                           // Loại căn hộ (cột AQ): lấy từ catalog nếu hợp đồng chưa ghi
+          if (!coCotLoai) delete sp.setV[KF.loai];
+          else if (!sp.setV[KF.loai]) { const lc = loaiCanOf_(it.ma); if (lc) { sp.setV[KF.loai] = lc; sp.kinds[KF.loai] = 'text'; } }
+        } else delete sp.setV[KF.loai];
         const x = S.edit(r, {}, sp.setV, sp.kinds, { colFill: cf, skipFormula: true });
         if (!x.ok) throw new Error(x.msg || x.err);
       };
@@ -1284,4 +1291,60 @@ function nhanNghinNuocDV() {
     Logger.log('Đã sửa ' + r.length + ' ô: ' + r.join(' | '));
     Logger.log('Ghi file: ' + JSON.stringify(S.commit()));
   } finally { lock.releaseLock(); }
+}
+
+
+/* ======================= LOẠI CĂN HỘ (cột AQ) =======================
+ * Giá trị: Studio / 1 phòng ngủ / 2 phòng ngủ — lấy từ cột "Loại căn" của catalog (Sheet KHO ẢNH CĂN HỘ - CSKH).
+ * Chạy tay 1 lần: themCotLoaiCanHo() → thêm tiêu đề cột AQ + điền loại căn cho mọi căn đang có trong file.
+ */
+function loaiKey_(ma) { return String(ma || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^P(?=\d)/, ''); }
+function loaiChuan_(v) {
+  const n = norm_(v);
+  if (!n) return '';
+  if (n.indexOf('studio') >= 0) return 'Studio';
+  if (/^2|2phong|2pn|2bed|haiphong/.test(n)) return '2 phòng ngủ';
+  if (/^1|1phong|1pn|1bed|motphong/.test(n)) return '1 phòng ngủ';
+  return String(v).trim();
+}
+let LOAI_MAP_ = null;
+function loaiMap_() {
+  if (LOAI_MAP_) return LOAI_MAP_;
+  const t = unitTable_(), C = t.C, m = {};
+  if (C.loai >= 0 && C.ma >= 0) for (let r = t.hr + 1; r < t.v.length; r++) {
+    const k = loaiKey_(t.v[r][C.ma]), l = loaiChuan_(t.v[r][C.loai]);
+    if (k && l && !m[k]) m[k] = l;
+  }
+  LOAI_MAP_ = m; return m;
+}
+function loaiCanOf_(ma) { try { return loaiMap_()[loaiKey_(ma)] || ''; } catch (e) { return ''; } }
+/** App: bảng mã căn → loại căn (catalog), cho trang check-in hiển thị. */
+function loaiCanRoute_(p) {
+  const who = roleOf_(p.pw) || hdAuth_(p, ['checkin', 'checkinout', 'hopdong']);
+  if (!who) return { ok: false, err: 'noperm' };
+  return { ok: true, map: loaiMap_() };
+}
+/** CHẠY TAY 1 LẦN: thêm cột AQ "Loại căn hộ" vào sheet DANH SACH LUU TRU và điền loại căn cho các căn. */
+function themCotLoaiCanHo() {
+  const S = xlsmSession_(), map = loaiMap_();
+  const L = KF.loai, st = S.hdrStyle('AP');
+  const hdrRow = 8;
+  if (norm_(S.hdrText(L)) !== 'loaicanho') {
+    if (S.hdrText(L)) throw new Error('Ô ' + L + hdrRow + ' đang có chữ "' + S.hdrText(L) + '" — dừng, không ghi đè.');
+    let r = S.edit(hdrRow, {}, { [L]: 'Loại căn hộ' }, { [L]: 'text' }, { baseS: { [L]: st } });
+    if (!r.ok) throw new Error(r.msg || r.err);
+    try { S.edit(hdrRow - 1, {}, { [L]: '[Loại căn hộ]' }, { [L]: 'text' }, { baseS: { [L]: st } }); } catch (e) {}
+  }
+  const rows = JSON.parse(JSON.stringify(khListDoc_().rows || []));
+  const seen = {}, thieu = []; let n = 0;
+  rows.forEach(o => {
+    if (!o.ma || seen[o.ma]) return; seen[o.ma] = 1;          // chỉ dòng đầu (dòng chính) của mỗi căn
+    if (o.loai) return;
+    const l = map[loaiKey_(o.ma)];
+    if (!l) { thieu.push(o.ma); return; }
+    const r = S.edit(o.row, { ma: o.ma }, { [L]: l }, { [L]: 'text' }, { skipFormula: true });
+    if (r.ok) n++;
+  });
+  const c = S.commit();
+  Logger.log('Đã thêm cột ' + L + ' "Loại căn hộ" · điền ' + n + ' căn · catalog chưa có loại cho ' + thieu.length + ' căn: ' + thieu.join(', ') + ' · ' + JSON.stringify(c));
 }

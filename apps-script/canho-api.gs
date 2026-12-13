@@ -79,6 +79,7 @@ function handle_(a, p) {
   if (a === 'khadd')     return khAddRoute_(p);
   if (a === 'setavail')  return withLock_(() => setAvail_(p));
   if (a === 'khaddst')   return khAddStatus_(p);
+  if (a === 'loaican')   return loaiCanRoute_(p);      // mã căn → Studio / 1 phòng ngủ / 2 phòng ngủ (catalog)
   if (a === 'khaddrun')  return khAddRun_(p);
   if (a === 'tdsave')    return tdSave_(p);
   if (a === 'tdmail')    return tdMailCfg_(p);

@@ -1232,11 +1232,11 @@ function hdDocTrang(pages){                          // pages: [{text, qr}] theo
       var dsBill=hdBillsTrang(t);
       if(dsBill.length){ dsBill.forEach(function(bl){ hd.ck.push({ so:bl.so, coc:/C[ỌO]C/i.test(t), trang:idx+1, ngay:bl.ngay||'', nd:bl.nd||'' }); }); return; }
     }
-    if(/APPENDIX\s*0?3|PH[ỤU]\s*L[ỤU]C\s*0?3|SERVICE\s*PRICE\s*TABLE/.test(U)){
+    if(/APPENDIX\s*0?3|PH[ỤU]\s*L[ỤU]C\s*0?3|SERVICE\s*PRICE\s*TABLE|APPENDIX\s*0?5|PH[ỤU]\s*L[ỤU]C\s*0?5|PRICE\s*SCHEDULE|Đ[ƠO]N\s*GI[ÁA]\s*D[ỊI]CH\s*V[ỤU]/.test(U)){   // HĐ mẫu mới (Tạo HĐ mới): bảng đơn giá là Phụ lục 05
       hd.coPL3=true;
       hd.phong = hd.phong || hdTienSau(t,/rental price|Đơn giá thuê phòng/i,300000);
       hd.coc = hd.coc || hdTienSau(t,/deposit|tiền đặt cọc/i,300000);
-      var sn=hdSau(t,/registered occupants|Số người đăng ký/i,120).match(/person\W*(\d{1,2})\b/i); if(sn) hd.soNguoi=sn[1];
+      var sn=hdSau(t,/registered occupants|Số người đăng ký/i,120).match(/(?:person|ng[ưu][ờo]i)\W*(\d{1,2})\b/i); if(sn) hd.soNguoi=sn[1];
       var dk=hdSau(t,/nhận phòng|meter reading/i,80).match(/\b(\d{2,6})(?:[.,]\d)?\b/); if(dk) hd.dien=dk[1];
       hd.nuoc = hd.nuoc || hdTienSau(t,/Đơn giá nước|water/i,1000);
       hd.dv = hd.dv || hdTienSau(t,/Service fee|Phí dịch vụ/i,1000);
@@ -1476,12 +1476,12 @@ function hdDocFile(h){
   });
 }
 function hdVe(){
-  setTimeout(bkVe,0);
+  setTimeout(bkVe,0); setTimeout(loaiTai,0);
   var el=document.getElementById('hdList');
   var the=HD.map(function(h,i){
     if(h.fromSv && h.moSua) return '<div class="hdC" id="hdC'+h.id+'"><div class="hdH"><b>📑 '+esc(h.file)+'</b><span style="display:flex;gap:6px;flex:none"><button class="btn o" style="padding:6px 12px;font-size:.84rem" onclick="hdXem('+h.id+')">👁 Xem lại hợp đồng</button><button class="btn o" style="padding:6px 12px;font-size:.84rem" onclick="HD['+i+'].moSua=false;hdVe()">Thu gọn</button></span></div>'+hdForm(h,i)+'</div>';
     if(h.fromSv) return '<div class="hdC" id="hdC'+h.id+'" style="padding:10px 12px"><div class="hdH"><b>📑 '+esc(h.file)+'</b><span style="display:flex;gap:6px;flex:none"><button class="btn o" style="padding:6px 12px;font-size:.84rem" onclick="hdMoSua('+h.id+')">✏️ Sửa / bổ sung</button><button class="btn o" style="padding:6px 12px;font-size:.84rem" onclick="hdXem('+h.id+')">👁 Xem lại hợp đồng</button></span></div>'
-      +'<div class="muted" style="font-size:.82rem">🚪 '+esc(h.room||'?')+' · '+((h.khach||[]).length?esc(h.khach.map(function(k){ return k.ten; }).join(', ')):'⚠️ chưa đọc được khách')+(h.nap?' · 📥 nạp '+esc(h.nap.at)+(h.nap.by?' bởi '+esc(h.nap.by):''):'')+'</div>'
+      +'<div class="muted" style="font-size:.82rem">🚪 '+esc(h.room||'?')+loaiTag(h.room)+' · '+((h.khach||[]).length?esc(h.khach.map(function(k){ return k.ten; }).join(', ')):'⚠️ chưa đọc được khách')+(h.nap?' · 📥 nạp '+esc(h.nap.at)+(h.nap.by?' bởi '+esc(h.nap.by):''):'')+'</div>'
       +'<div class="kpW y" style="margin-top:6px">'+(h.qlkh==='ok'?'📁 Đã bổ sung file Quản lý khách hàng':'⏳ Chờ kiểm tra thanh toán đợt 1')+'</div></div>';
     var head='<div class="hdH"><b>📑 '+esc(h.file)+'</b><span style="display:flex;gap:6px;flex:none"><button class="btn o" style="padding:6px 12px;font-size:.84rem" onclick="hdXem('+h.id+')">👁 Xem lại hợp đồng</button><button class="btn o kpX" onclick="hdBo('+i+')">✕</button></span></div>'+hdLuuTag(h);
     if(h.st==='cho') return '<div class="hdC">'+head+'<div class="muted">⏳ Đang chờ…</div></div>';
@@ -1699,7 +1699,15 @@ function hdTuDua(h){
 var TD=[], TD_URL='';
 function tdAuth(o){ if(TOK){ o.tok=TOK; o.dev=devId(); o.devname=devName(); } else o.ckpw=PW; return o; }
 function tdTim(h){ var f=h.file, r=String(h.room||'').toUpperCase(); return TD.filter(function(x){ return x.file===f; })[0] || TD.filter(function(x){ return x.room===r && (!h.start||!x.start||x.start===h.start); })[0] || null; }
-function tdTai(){
+/* Loại căn hộ (Studio / 1 phòng ngủ / 2 phòng ngủ) — lấy từ catalog, hiện cạnh mã phòng khi nhập check-in */
+var LOAI={}, LOAI_OK=false;
+function loaiKey(ma){ return String(ma||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^P(?=\d)/,''); }
+function loaiCan(ma){ return LOAI[loaiKey(ma)]||''; }
+function loaiTag(ma){ var l=loaiCan(ma); return l?' · <span style="display:inline-block;background:#e6f3f9;color:#0b5f82;border-radius:6px;padding:0 6px;font-weight:700">🏠 '+esc(l)+'</span>':''; }
+var LOAI_T=0;
+function loaiTai(){ if(LOAI_OK||!window.luxApi||(!TOK&&!PW)||Date.now()-LOAI_T<60000) return; LOAI_OK=true; LOAI_T=Date.now();
+  luxApi('loaican', tdAuth({}), true).then(function(d){ if(d&&d.ok&&d.map){ LOAI=d.map; hdVe(); bkVe(); if(window.DS&&DS.nhom) dsVe(); } else LOAI_OK=false; }).catch(function(){ LOAI_OK=false; }); }
+function tdTai(){ loaiTai();
   if(!window.luxApi||!window.LUX_CANHO_API) return;
   luxApi('tdlist',tdAuth({}),true).then(function(d){ if(!d||!d.ok) return; TD=d.rows||[]; TD_URL=d.url||''; tdVe(); if(HD.length) hdVe(); }).catch(function(){});
 }
@@ -1837,7 +1845,7 @@ function bkVe(){
     nhan = mau==='xanh' ? '✅ ĐẠT YÊU CẦU — thanh toán đợt 1 khớp sao kê, đủ dữ liệu' : q.ttOk===false ? '⛔ KHÔNG ĐẠT — thanh toán đợt 1 chưa đúng'+(thieu.length?' · thiếu dữ liệu':'') : thieu.length ? '⛔ KHÔNG ĐẠT — THIẾU DỮ LIỆU (thanh toán đã khớp)' : '⚠️ Tạm khớp theo ảnh chuyển khoản — chưa đối chiếu sao kê';
     var btn=bk2Buoc(h, q);
     btn='<button class="btn o" style="margin-top:10px;width:100%" onclick="hdXem('+h.id+')">👁 Xem lại hợp đồng</button>'+btn;
-    return '<div class="bkC '+mau+'"><div class="t">🚪 '+esc(h.room)+' · '+esc((h.khach[0]||{}).ten||'')+(h.khach.length>1?' +'+(h.khach.length-1)+' khách':'')+'</div>'
+    return '<div class="bkC '+mau+'"><div class="t">🚪 '+esc(h.room)+loaiTag(h.room)+' · '+esc((h.khach[0]||{}).ten||'')+(h.khach.length>1?' +'+(h.khach.length-1)+' khách':'')+'</div>'
       +(h.nap?'<div class="l muted">📥 Nạp '+esc(h.nap.at)+(h.nap.by?' bởi '+esc(h.nap.by):'')+'</div>':'')
       +'<div class="l muted">Vào '+esc(h.start||'?')+' · phải thu đợt 1 '+fm0(q.can||0)+' · đã nhận '+fm0(q.nhan||0)+'</div>'
       +'<div class="l" style="font-weight:800;color:'+(mau==='xanh'?'#15803d':mau==='do'?'#b91c1c':'#b45309')+'">'+nhan+'</div>'
@@ -2119,7 +2127,7 @@ function dsDoc(){
   DS.nhom.forEach(function(n,i){ n.key='DS:'+DS.ten.replace(/\.xls[xm]?$/i,'')+'|'+DS.sheet.trim()+'|'+n.ma+'|'+n.bd; DS.chon[i]=true; });
   dsVe();
 }
-function dsVe(){
+function dsVe(){ setTimeout(loaiTai,0);
   var el=document.getElementById('dsBox'); if(!el) return;
   if(!DS.wb){ el.innerHTML=''; return; }
   var sel=DS.chon, n=DS.nhom.filter(function(x,i){ return sel[i] && !(DS.kq[i]&&DS.kq[i].ok); }).length, nk=DS.nhom.reduce(function(a,x){ return a+x.khach.length; },0);
@@ -2134,7 +2142,7 @@ function dsVe(){
         :'<span style="color:'+(k.dup?'#b45309':'#b91c1c')+'">'+(k.dup?'⚠️ ':'⛔ ')+esc(k.msg)+'</span>'
           +(k.dup?' <button class="btn o" style="'+nb+'" onclick="dsGhi(['+i+'],false,\'ghide\')">✏️ Ghi đè</button> <button class="btn o" style="'+nb+'" onclick="DS.kq['+i+']={boqua:true};DS.chon['+i+']=false;dsVe()">Bỏ qua</button>'
             :(/chưa OUT/.test(k.msg)?' <button class="btn o" style="'+nb+'" onclick="dsGhi(['+i+'],true)">Vẫn ghi</button>':''))):'';
-      return '<label style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px solid var(--line);font-size:.86rem"><input type="checkbox" '+(sel[i]?'checked':'')+' '+(k&&k.ok?'disabled':'')+' onchange="DS.chon['+i+']=this.checked;dsVe()"><span><b>'+esc(x.ma)+'</b> · '+esc(x.khach.map(function(q){ return q.ten; }).join(', '))+(x.bd?' · vào '+esc(x.bd):'')+(tt?'<br>'+tt:'')+'</span></label>'; }).join('')+'</div>'
+      return '<label style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px solid var(--line);font-size:.86rem"><input type="checkbox" '+(sel[i]?'checked':'')+' '+(k&&k.ok?'disabled':'')+' onchange="DS.chon['+i+']=this.checked;dsVe()"><span><b>'+esc(x.ma)+'</b>'+loaiTag(x.ma)+' · '+esc(x.khach.map(function(q){ return q.ten; }).join(', '))+(x.bd?' · vào '+esc(x.bd):'')+(tt?'<br>'+tt:'')+'</span></label>'; }).join('')+'</div>'
     +'<button class="btn big ok" style="margin-top:8px" '+(n&&!DS.dang?'':'disabled style="margin-top:8px;opacity:.45;cursor:not-allowed"')+' onclick="dsGhi()">'+(DS.dang?'⏳ '+DS.dang:TOK?'📨 Gửi '+n+' căn cho Admin duyệt':'📁 Ghi '+n+' căn vào file QUAN LY KHACH HANG')+'</button>';
 }
 /* Nhân viên: gửi cả lô (mỗi căn 1 đề xuất cùng mã lô) → Admin duyệt cả lô ở mục Đề xuất chờ duyệt */

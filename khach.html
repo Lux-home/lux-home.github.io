@@ -110,7 +110,7 @@ var FIELDS=[
   ['ten','Tên khách','t',1],['qt','Quốc tịch','s:VN|NN',1],['ns','Năm sinh','t',1],['gt','Giới tính','s:Nam|Nữ',1],
   ['cccd','CCCD','t',1],['hc','Hộ chiếu','t',1],['dc','Địa chỉ / Quốc gia','t',1,'full'],
   ['lh','Liên hệ (kênh)','s:Zalo|WhatsApp|WeChat',1],['sdt','Số điện thoại','t',1],['sale','SALE / môi giới','t',1,'full'],
-  ['bd','Bắt đầu HĐ','d',2],['kt','Kết thúc HĐ','d',2],['lt','Hạn lưu trú (visa / tạm trú)','d',2,'full'],
+  ['loai','Loại căn hộ','s:Studio|1 phòng ngủ|2 phòng ngủ',2],['bd','Bắt đầu HĐ','d',2],['kt','Kết thúc HĐ','d',2],['lt','Hạn lưu trú (visa / tạm trú)','d',2,'full'],
   ['coc','Tiền cọc','m',2],['tp','Tiền phòng / tháng','m',2],['sn','Số người ở','n',2],['dck','Chỉ số điện check-in','n',2],
   ['nuoc','Đơn giá nước (người/tháng)','m',2],['bt','Phí bảo trì / dịch vụ (người/tháng)','m',2],['ttnp','Thanh toán khi nhận phòng','t',2,'full'],
   ['tnbd','Tiền thuê từ ngày','d',3],['tnkt','Tiền thuê đến ngày','d',3],['dvbd','Dịch vụ từ ngày','d',3],['dvkt','Dịch vụ đến ngày','d',3],
@@ -420,7 +420,7 @@ function doUnitOut(){
     if(!d||!d.ok) return toast(errMsg(d),5000);
     // hiển thị ngay: giữ 1 dòng trống của căn
     var rows=ROWS.filter(function(x){ return x.ma===ma; }), keep=rows[0];
-    if(keep){ FIELDS.forEach(function(f){ if(['phong','toa','ma','dcu','dmoi','khac','gc','gdien'].indexOf(f[0])<0) keep[f[0]]=''; }); keep.ten=''; }
+    if(keep){ FIELDS.forEach(function(f){ if(['phong','toa','ma','dcu','dmoi','khac','gc','gdien','loai'].indexOf(f[0])<0) keep[f[0]]=''; }); keep.ten=''; }
     ROWS=ROWS.filter(function(x){ return x.ma!==ma || x===keep; });
     closeSheet(true); list();
     toast('✓ Đã check-out căn '+ma+' · catalog → Đang có sẵn',4000);
@@ -439,7 +439,7 @@ function doOut(){
   }
   api('khqueue',{pw:pw(),type:'out',row:r.row,guest:snap,note:note,openUnit:op},true).then(function(d){
     if(!d||!d.ok) return toast(errMsg(d),5000);
-    var keep={row:r.row,phong:r.phong,toa:r.toa,ma:r.ma,dcu:r.dcu,dmoi:r.dmoi,khac:r.khac,gc:r.gc,gdien:r.gdien};
+    var keep={row:r.row,phong:r.phong,toa:r.toa,ma:r.ma,dcu:r.dcu,dmoi:r.dmoi,khac:r.khac,gc:r.gc,gdien:r.gdien,loai:r.loai};
     var con=ROWS.filter(function(x){ return x.ma===r.ma && x.ten && x!==r; });
     if(con.length){ ROWS=ROWS.filter(function(x){ return x!==r; }); toast('✓ Đã xoá '+snap.ten+' khỏi căn '+r.ma+' — đang ghi file, danh sách sẽ tải lại',4000); }
     else { FIELDS.forEach(function(f){ if(!(f[0] in keep)) r[f[0]]=''; }); Object.assign(r,keep); toast('✓ Đã OUT '+snap.ten+(op?' · căn sẽ được mở trên catalog':''),3500); }
