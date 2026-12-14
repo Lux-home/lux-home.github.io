@@ -91,8 +91,9 @@
 </div>
 <div class="wrap" id="main"><p class="hint">Đang tải…</p></div>
 <div class="bar" id="bar" style="display:none">
-  <button class="btn ghost" id="bReset" style="flex:0 0 auto">🗑 Làm mới</button>
-  <button class="btn gold" id="bPdf">📄 Xuất hợp đồng PDF</button>
+  <button class="btn ghost" id="bReset" style="flex:0 0 auto" title="Làm mới">🗑</button>
+  <button class="btn gold" id="bPdf">📄 Xuất PDF</button>
+  <button class="btn" id="bLink2">📨 Gửi link ký</button>
 </div>
 <div class="busy" id="busy"><div id="busyT">⏳ Đang xử lý…</div></div>
 <div class="sheet" id="sheet"><div class="in">
@@ -563,12 +564,13 @@ function layChuKy(x) {
     if (!D.KY.chu && r.kyA && r.kyA.chu) { D.KY.chu = r.kyA.chu; D.KY.chuAt = r.kyA.chuAt; }
     if (!D.KY.nv && r.kyA && r.kyA.nv) { D.KY.nv = r.kyA.nv; D.KY.nvAt = r.kyA.nvAt; }
     D.KY.b = r.bSig; D.KY.bAt = r.signedAt + ' (qua link)';
-    save(); render(); toast2('✅ Đã lấy chữ ký khách — bấm "Xuất hợp đồng PDF" để ra bản đầy đủ (kèm giấy tờ, bill)');
+    save(); render(); toast2('✅ Đã lấy chữ ký khách — bấm "Xuất PDF" để ra bản đầy đủ (kèm giấy tờ, bill)');
   }).catch(function () { busy(); alert('Không kết nối được máy chủ'); });
 }
 function toast2(t) { alert(t); }
 function busy(t) { if (t) { $('busyT').textContent = t; $('busy').classList.add('show'); } else $('busy').classList.remove('show'); }
 $('bPdf').onclick = xuat;
+$('bLink2').onclick = function () { taoLink(); var c = $('kyLink'); if (c) setTimeout(function () { c.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 400); };
 $('bReset').onclick = function () { if (!confirm('Xóa toàn bộ dữ liệu đang nhập để làm hợp đồng mới?')) return; D = blank(); ANH = []; save(); idbSet('anh', []); idbSet('ky', {}); render(); window.scrollTo(0, 0); };
 $('shClose').onclick = function () { $('sheet').classList.remove('show'); };
 $('sheet').onclick = function (e) { if (e.target === $('sheet')) $('sheet').classList.remove('show'); };
