@@ -60,7 +60,13 @@ function hdSession_(p) {
   });
   const loc = res.getAllHeaders()['Location'] || res.getAllHeaders()['location'];
   if (res.getResponseCode() !== 200 || !loc) return { ok: false, err: 'session', msg: res.getContentText().slice(0, 200) };
-  if (!who.owner) { try { nkAppend_(who.ma, who.ten, 'Lưu hợp đồng PDF', toa + ' / ' + lv2 + ' / ' + lv3 + ' · ' + name, 'checkin.html', p.devname); } catch (e) {} }
+  if (!who.owner) {
+    try { nkAppend_(who.ma, who.ten, 'Lưu hợp đồng PDF', toa + ' / ' + lv2 + ' / ' + lv3 + ' · ' + name, 'checkin.html', p.devname); } catch (e) {}
+    // Báo Admin: nhân viên vừa nạp hợp đồng → nhớ nhập khách vào file QUAN LY KHACH HANG để khai báo lưu trú
+    try { lxNotify_('ADMIN', '📄 <b>' + tgEsc_(who.ten) + '</b> vừa nạp hợp đồng căn <b>' + tgEsc_(String(p.room || (phong + '-' + toa)).toUpperCase()) + '</b>'
+      + (p.start ? ' (vào ' + tgEsc_(p.start) + ')' : '') + '\n⚠️ Nhập dữ liệu khách lên file QUAN LY KHACH HANG để khai báo lưu trú.',
+      ['Mở file QUAN LY KHACH HANG', 'https://drive.google.com/file/d/' + QLKH_ID + '/view']); } catch (e) {}
+  }
   return { ok: true, url: loc, path: toa + ' / ' + lv2 + ' / ' + lv3, tt: tt, dup: dup };
 }
 /** Duyệt kho: path = [] (tòa) | [tòa] (tháng) | [tòa, tháng] (phòng) | [tòa, tháng, phòng] (file) */
