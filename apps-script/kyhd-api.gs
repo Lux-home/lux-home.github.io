@@ -49,13 +49,14 @@ function kyTao_(p) {
   const d = p.d || {};
   if (!d.B_TEN) return { ok: false, err: 'nothing', msg: 'Chưa có tên khách' };
   const js = JSON.stringify(d); if (js.length > 400000) return { ok: false, err: 'big', msg: 'Dữ liệu quá lớn' };
-  const ma = (d.CAN_HO && d.MA_TOA) ? d.CAN_HO + '-' + d.MA_TOA : (d.CAN_HO || '');
+  const pl = d.LOAI_VB === 'pl';
+  const ma = (pl ? 'PL ' : '') + ((d.CAN_HO && d.MA_TOA) ? d.CAN_HO + '-' + d.MA_TOA : (d.CAN_HO || ''));
   const o = { id: Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyMMdd') + kyRand_(8), k: kyRand_(24), t: Date.now(), at: kyNow_(),
     het: Utilities.formatDate(new Date(Date.now() + KY_HAN_NGAY * 864e5), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy'),
     by: { ma: who.ma, ten: who.ten }, ma: ma, ten: String(d.B_TEN || ''), d: d, song: !!p.song, kyA: {}, status: 'cho' };
   ['chu', 'nv'].forEach(k => { const v = (p.kyA || {})[k]; if (v && String(v).length < 300000) { o.kyA[k] = v; o.kyA[k + 'At'] = String((p.kyA || {})[k + 'At'] || ''); } });
   kyWrite_(o);
-  try { nkAppend_(who.ma, who.ten, 'Gửi link ký HĐ', ma + ' · ' + o.ten, 'taohd.html', p.devname || ''); } catch (e) {}
+  try { nkAppend_(who.ma, who.ten, pl ? 'Gửi link ký phụ lục' : 'Gửi link ký HĐ', ma + ' · ' + o.ten, pl ? 'taopl.html' : 'taohd.html', p.devname || ''); } catch (e) {}
   return { ok: true, id: o.id, k: o.k, het: o.het };
 }
 /** Khách: xem hợp đồng theo link. */
@@ -78,8 +79,9 @@ function kyKy_(p) {
   o.bSig = sig; o.signedAt = kyNow_(); o.status = 'daky'; o.tKy = Date.now();
   o.bInfo = { ua: String(p.ua || '').slice(0, 300), lang: String(p.lang || '').slice(0, 20), tz: String(p.tz || '').slice(0, 60), ten: String(p.tenXN || '').slice(0, 120) };
   kyWrite_(o);
-  try { feedAdd_('kyhd', 'Khách đã ký HĐ ' + o.ma + ' · ' + o.ten, o.ten); } catch (e) {}
-  try { lxNotify_('ADMIN', '✍️ Khách <b>' + tgEsc_(o.ten) + '</b> đã ký hợp đồng <b>' + tgEsc_(o.ma) + '</b> lúc ' + o.signedAt, ['Mở Tạo HĐ mới', TG_APP + 'taohd.html']); } catch (e) {}
+  const pl = /^PL /.test(o.ma || '');
+  try { feedAdd_('kyhd', 'Khách đã ký ' + (pl ? 'phụ lục ' : 'HĐ ') + o.ma + ' · ' + o.ten, o.ten); } catch (e) {}
+  try { lxNotify_('ADMIN', '✍️ Khách <b>' + tgEsc_(o.ten) + '</b> đã ký ' + (pl ? 'phụ lục gia hạn' : 'hợp đồng') + ' <b>' + tgEsc_(o.ma) + '</b> lúc ' + o.signedAt, pl ? ['Mở Tạo PLHĐ mới', TG_APP + 'taopl.html'] : ['Mở Tạo HĐ mới', TG_APP + 'taohd.html']); } catch (e) {}
   return kyPublic_(o);
 }
 /** Khách: gửi file PDF đã ký (trình duyệt khách tạo) để lưu vào Drive. */

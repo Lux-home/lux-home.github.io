@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LUXHOME · Tạo PLHĐ mới</title>
+<meta name="theme-color" content="#0e7ba8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LUXHOME">
+<style>
+  :root{ --bg:#eef3f4; --card:#fff; --fg:#13242a; --muted:#5f727a; --line:#e2eaec; --cyan:#0e7ba8; --cyan2:#28c3dd; --gold:#d79f38; --yel:#fff6c7; --yelb:#e8c547; --red:#b91c1c; --ok:#15803d; }
+  @media (prefers-color-scheme:dark){:root{ --bg:#0c1518; --card:#13222a; --fg:#e8f1f3; --muted:#90a4ac; --line:#20333c; --yel:#3a3413; --yelb:#8a7420; }}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI",Roboto,"Be Vietnam Pro",system-ui,sans-serif;line-height:1.4}
+  .top{background:linear-gradient(135deg,var(--cyan2),var(--cyan));color:#fff;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px 16px}
+  .top a.back{display:inline-block;background:rgba(255,255,255,.22);color:#fff;text-decoration:none;font-weight:800;font-size:1.05rem;padding:9px 16px;border-radius:999px;margin-bottom:10px}
+  .brand{font-size:1.4rem;font-weight:800;letter-spacing:1px;color:#ffd977}
+  .brand small{display:block;font-size:.72rem;font-weight:600;letter-spacing:2px;color:#eafbff;margin-top:2px}
+  .wrap{max-width:820px;margin:0 auto;padding:14px 12px 120px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  .card h3{margin:0 0 10px;font-size:1.02rem;display:flex;align-items:center;gap:8px}
+  .card h3 .n{background:var(--cyan);color:#fff;border-radius:999px;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:.8rem;flex:0 0 auto}
+  label{display:block;font-size:.8rem;font-weight:700;color:var(--muted);margin:8px 0 3px}
+  input,select,textarea{padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--card);color:var(--fg);width:100%}
+  input.y,select.y{background:var(--yel);border-color:var(--yelb)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  @media (max-width:520px){ .row3{grid-template-columns:1fr 1fr} }
+  .btn{border:0;border-radius:11px;padding:11px 14px;font:inherit;font-weight:800;cursor:pointer;color:#fff;background:var(--cyan)}
+  .btn.ghost{background:transparent;color:var(--cyan);border:1px solid var(--cyan)}
+  .btn.gold{background:linear-gradient(135deg,#e8b54d,#c98a1f)}
+  .btn.sm{padding:7px 10px;font-size:.85rem;border-radius:9px}
+  .btn:disabled{opacity:.5}
+  .seg{display:flex;gap:8px;flex-wrap:wrap}
+  .seg button{flex:1;min-width:110px;border:2px solid var(--line);background:var(--card);color:var(--fg);border-radius:12px;padding:11px 8px;font:inherit;font-weight:800;cursor:pointer}
+  .seg button.on{border-color:var(--cyan);background:rgba(14,123,168,.1);color:var(--cyan)}
+  .seg.y button.on{border-color:var(--yelb);background:var(--yel);color:inherit}
+  .hint{color:var(--muted);font-size:.8rem}
+  .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .th{position:relative;width:104px;height:104px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#000}
+  .th img{width:100%;height:100%;object-fit:cover}
+  .th button{position:absolute;right:4px;top:4px;border:0;border-radius:999px;width:24px;height:24px;background:rgba(0,0,0,.6);color:#fff;font-weight:800;cursor:pointer}
+  .th .tag{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:.65rem;padding:1px 6px;border-radius:6px}
+  .msg{border-radius:10px;padding:9px 11px;font-size:.85rem;margin-top:10px;display:none}
+  .msg.show{display:block} .msg.info{background:#e6f3f9;color:#0b5f82} .msg.ok{background:#e7f6ec;color:var(--ok)} .msg.err{background:#fdecec;color:var(--red)} .msg.warn{background:#fdf3e1;color:#b45309}
+  .sum{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:.92rem;margin-top:10px;background:rgba(14,123,168,.06);border-radius:10px;padding:10px}
+  .sum b{text-align:right} .sum .tot{font-size:1.05rem;color:var(--cyan)}
+  table.tb{width:100%;border-collapse:collapse;font-size:.85rem}
+  table.tb td{border-bottom:1px solid var(--line);padding:5px 3px;vertical-align:middle}
+  table.tb td.c{text-align:center;white-space:nowrap}
+  table.tb input{padding:6px;width:54px;text-align:center}
+  table.tb .yn button{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:5px 8px;font:inherit;font-size:.78rem;font-weight:800;cursor:pointer}
+  table.tb .yn button.co.on{background:#e7f6ec;border-color:var(--ok);color:var(--ok)}
+  table.tb .yn button.ko.on{background:#fdecec;border-color:var(--red);color:var(--red)}
+  details summary{cursor:pointer;font-weight:800;list-style:none}
+  details summary::-webkit-details-marker{display:none}
+  .bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 10px);display:flex;gap:8px;justify-content:center;z-index:50}
+  .bar .btn{flex:1;max-width:390px;font-size:1.02rem;padding:13px}
+  .login{max-width:380px;margin:40px auto;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;text-align:center}
+  .login h2{margin:0 0 6px;color:var(--cyan)} .login input{margin:12px 0} .login .btn{width:100%}
+  .busy{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:95;display:none;align-items:center;justify-content:center;color:#fff;font-weight:800;text-align:center;padding:20px}
+  .busy.show{display:flex}
+  .sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:90;display:none;align-items:flex-end;justify-content:center}
+  .sheet.show{display:flex}
+  .sheet .in{background:var(--card);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 18px)}
+  .sheet .in .btn{width:100%;margin-top:8px}
+  .chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:700;font-size:.9rem}
+  .chk input{width:20px;height:20px}
+  .addr{font-size:.82rem;color:var(--muted);margin-top:4px;min-height:1em}
+  .th.pdf{background:#f4f7f8;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#13242a;font-size:.7rem;text-align:center;padding:6px}
+  .th.pdf b{font-size:1.6rem}
+  .kybox{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+  @media (max-width:520px){ .kybox{grid-template-columns:1fr} }
+  .kyc{border:1px dashed var(--line);border-radius:12px;padding:8px;text-align:center}
+  .kyc img{max-width:100%;height:60px;object-fit:contain;background:#fff;border-radius:6px}
+  .kyc .btn{width:100%;margin-top:6px}
+  .pad{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:96;display:none;align-items:center;justify-content:center;padding:12px}
+  .pad.show{display:flex}
+  .pad .in{background:#fff;color:#111;border-radius:16px;padding:12px;width:100%;max-width:720px}
+  .pad canvas{width:100%;height:46vh;max-height:340px;border:2px dashed #b8c6cc;border-radius:12px;touch-action:none;background:#fff;display:block}
+  .legend{display:inline-block;background:var(--yel);border:1px solid var(--yelb);border-radius:6px;padding:0 6px;font-size:.75rem;font-weight:700;color:inherit}
+</style>
+<link rel="stylesheet" href="luxui.css">
+</head>
+<body>
+<div class="top">
+  <a class="back" id="backLink" href="hopdong.html">← Tạo mới + lưu trữ HĐ</a>
+  <div class="brand">LUXHOME<small>PHỤ LỤC GIA HẠN · CONTRACT EXTENSION</small></div>
+</div>
+<div class="wrap" id="main"><p class="hint">Đang tải…</p></div>
+<div class="bar" id="bar" style="display:none">
+  <button class="btn ghost" id="bReset" style="flex:0 0 auto" title="Làm mới">🗑</button>
+  <button class="btn gold" id="bPdf">📄 Xuất PDF</button>
+  <button class="btn" id="bLink2">📨 Gửi link ký</button>
+</div>
+<div class="busy" id="busy"><div id="busyT">⏳ Đang xử lý…</div></div>
+<div class="sheet" id="sheet"><div class="in">
+  <div style="font-weight:800;font-size:1.05rem" id="shName">Phụ lục đã sẵn sàng</div>
+  <div class="hint" id="shInfo"></div>
+  <button class="btn gold" id="shShare">📤 Gửi cho khách (Zalo / WhatsApp / WeChat…)</button>
+  <button class="btn" id="shOpen">👁 Xem phụ lục</button>
+  <button class="btn ghost" id="shDown">⬇️ Tải file PDF về máy</button>
+  <button class="btn ghost" id="shClose">Đóng</button>
+</div></div>
+<div class="pad" id="pad"><div class="in"><div style="font-weight:800;margin-bottom:8px" id="padT">Ký tên</div><canvas id="padC"></canvas>
+  <div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" id="padXoa" style="flex:1">Xóa, ký lại</button><button class="btn ghost" id="padHuy" style="flex:1">Hủy</button><button class="btn gold" id="padOk" style="flex:2">✅ Xác nhận chữ ký</button></div></div></div>
+<script src="canho-api.js"></script>
+<script src="taohd-toa.js"></script>
+<script src="taohd-noidung.js"></script>
+<script src="taopl-pdf.js"></script>
+<script>
+var PWKEY = "luxAdminPw", DRAFT = "luxTaoPL_nhap", TOK = (new URLSearchParams(location.search)).get('tok') || '';
+if (TOK) $('backLink').href = 'hopdong.html?tok=' + encodeURIComponent(TOK);
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function pw() { try { return localStorage.getItem(PWKEY) || ''; } catch (e) { return ''; } }
+function devId() { try { var k = localStorage.getItem('nv_devid'); if (!k) { k = ((window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random())).replace(/-/g, ''); localStorage.setItem('nv_devid', k); } return k; } catch (e) { return 'nodev'; } }
+function auth(o) { o = o || {}; if (TOK) { o.tok = TOK; o.dev = devId(); } else o.pw = pw(); return o; }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function iso(t) { return t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()); }
+function today() { return iso(new Date()); }
+function num(v) { v = String(v == null ? '' : v).replace(/[^\d]/g, ''); return v === '' ? '' : Number(v); }
+function fmt(n) { return n === '' || n == null ? '' : Math.round(n).toLocaleString('en-US'); }
+function dmy(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+function busy(t) { if (t) { $('busyT').textContent = t; $('busy').classList.add('show'); } else $('busy').classList.remove('show'); }
+function nvTen() { try { return localStorage.getItem('luxTaoHD_nv') || ''; } catch (e) { return ''; } }
+
+var D = null;
+function blank() { return { SONG: false, SO_PL: '', SO_HD: '', NGAY_HD: '', NGAY_PL: today(), B_TEN: '', B_SOGT: '', B_QUOCTICH: '', LH_APP: 'Zalo', LH_SO: '', MA_TOA: '', CAN_HO: '', TOA_DIACHI: '',
+  THANG: 6, TU: '', DEN: '', DEN_TAY: false, GT: '', GT_CU: '', GC2_TAY: false, GC: ['', '', ''], NV_TEN: nvTen(), KY: {} }; }
+function save() { try { localStorage.setItem(DRAFT, JSON.stringify(D)); } catch (e) {} }
+function load() { try { var o = JSON.parse(localStorage.getItem(DRAFT) || 'null'); D = Object.assign(blank(), o || {}); } catch (e) { D = blank(); } }
+
+function showLogin(msg) {
+  $('bar').style.display = 'none';
+  $('main').innerHTML = '<div class="login"><h2>🔐 Đăng nhập</h2><div class="hint">Nhân viên: đăng nhập App nhân viên trên máy này là vào được. Chủ: nhập mật khẩu Admin.</div>'
+    + (msg ? '<div class="msg err show">' + esc(msg) + '</div>' : '') + '<input id="lp" type="password" placeholder="Mật khẩu Admin"><button class="btn" id="lb">Vào</button></div>';
+  var go = function () { var v = $('lp').value.trim(); if (!v) return; $('lb').disabled = true;
+    luxApi('login', { pw: v }).then(function (d) { if (d && d.ok && d.role === 'admin') { try { localStorage.setItem(PWKEY, v); } catch (e) {} start(); } else showLogin('Sai mật khẩu'); })
+      .catch(function () { showLogin('Không kết nối được máy chủ'); }); };
+  $('lb').onclick = go; $('lp').onkeydown = function (e) { if (e.key === 'Enter') go(); };
+}
+function toaOpts() { return '<option value="">— Chọn mã tòa —</option>' + window.LUX_TOA.map(function (t) { return '<option value="' + esc(t[0]) + '">' + esc(t[0]) + ' · ' + esc(t[1].split(',')[0]) + '</option>'; }).join(''); }
+function f(id, lab, o) { o = o || {}; return '<div><label for="' + id + '">' + lab + '</label><input id="' + id + '"' + (o.type ? ' type="' + o.type + '"' : '') + (o.num ? ' inputmode="numeric"' : '') + (o.y ? ' class="y"' : '') + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + '></div>'; }
+
+function render() {
+  $('bar').style.display = '';
+  var H = '';
+  H += '<div class="card"><h3><span class="n">1</span>Bản phụ lục</h3><div class="seg" id="segLang"><button data-v="vi">🇻🇳 Tiếng Việt</button><button data-v="song">🇻🇳🇬🇧 Song ngữ Việt – Anh</button></div>'
+    + '<button class="btn ghost sm" id="bLayHD" style="margin-top:10px;width:100%">📋 Lấy thông tin từ hợp đồng đang soạn ở "Tạo HĐ mới"</button>'
+    + '<div class="hint" style="margin-top:6px">Lấy tên khách, giấy tờ, liên lạc, căn hộ, giá thuê; ngày bắt đầu gia hạn = ngày sau ngày kết thúc HĐ cũ.</div></div>';
+  H += '<div class="card"><h3><span class="n">2</span>Căn cứ hợp đồng</h3><div class="row">' + f('SO_PL', 'Số phụ lục', { ph: 'VD: 01' }) + f('SO_HD', 'Số hợp đồng gốc', { ph: 'VD: 301-T121/2026' }) + '</div>'
+    + '<div class="row">' + f('NGAY_HD', 'Ngày ký hợp đồng gốc', { type: 'date' }) + f('NGAY_PL', 'Ngày ký phụ lục', { type: 'date' }) + '</div></div>';
+  H += '<div class="card"><h3><span class="n">3</span>Bên B (khách thuê)</h3>' + f('B_TEN', 'Họ và tên') + '<div class="row">' + f('B_SOGT', 'Hộ chiếu / CCCD số') + f('B_QUOCTICH', 'Quốc tịch') + '</div>'
+    + '<div class="row"><div><label for="LH_APP">Kênh liên lạc</label><select id="LH_APP"><option>Zalo</option><option>WhatsApp</option><option>WeChat</option><option>Telegram</option><option>Điện thoại</option></select></div>' + f('LH_SO', 'Số / tài khoản') + '</div></div>';
+  H += '<div class="card"><h3><span class="n">4</span>Căn hộ</h3><div class="row"><div><label for="MA_TOA">Mã tòa</label><select id="MA_TOA" class="y">' + toaOpts() + '</select></div>' + f('CAN_HO', 'Số căn hộ', { y: true, ph: 'VD: 301' }) + '</div><div class="addr" id="addr"></div></div>';
+  H += '<div class="card"><h3><span class="n">5</span>Gia hạn & đơn giá <span class="legend">bảng Điều 2</span></h3>'
+    + '<label>Gia hạn thêm</label><div class="seg y" id="segThang"><button data-v="1">1 tháng</button><button data-v="2">2 tháng</button><button data-v="3">3 tháng</button><button data-v="6">6 tháng</button><button data-v="12">12 tháng</button></div>'
+    + '<div class="row3">' + f('THANG', 'Số tháng', { num: true, y: true }) + f('TU', 'Từ ngày (bắt đầu)', { type: 'date', y: true }) + f('DEN', 'Đến ngày (kết thúc mới)', { type: 'date', y: true }) + '</div>'
+    + '<div class="hint">Ngày kết thúc tự tính = ngày bắt đầu + số tháng − 1 ngày (sửa tay được).</div>'
+    + '<div class="row">' + f('GT', 'Đơn giá thuê áp dụng (đồng/tháng)', { num: true, y: true }) + f('GC2', 'Ghi chú đơn giá', { ph: 'VD: Giữ nguyên / Tăng từ 7,000,000' }) + '</div>'
+    + '<div class="row">' + f('GC0', 'Ghi chú ngày bắt đầu') + f('GC1', 'Ghi chú ngày kết thúc') + '</div>'
+    + '<div class="sum" id="sum"></div></div>';
+  H += '<div class="card"><h3><span class="n">6</span>Ký điện tử trên máy (tùy chọn)</h3>' + f('NV_TEN', 'Nhân viên ký bên A') + '<div class="kybox" id="kybox"></div></div>';
+  H += '<div class="card"><h3><span class="n">7</span>Gửi link cho khách ký từ xa</h3><div class="hint">Khách mở link trên điện thoại (Việt – Anh), đọc phụ lục, tick đồng ý và ký. Bản PDF đã ký tự lưu vào Drive (thư mục LUXHOME KÝ HĐ ĐIỆN TỬ). Link hết hạn sau 14 ngày.</div>'
+    + '<button class="btn" id="bLink" style="width:100%;margin-top:10px">📨 Tạo link ký & gửi khách</button><div id="kyLink" style="margin-top:8px"><div class="hint">Đang tải…</div></div></div>';
+  $('main').innerHTML = H;
+  bind(); veKy(); tinh(); taiDsKy();
+}
+var FIELDS = ['SO_PL', 'SO_HD', 'NGAY_HD', 'NGAY_PL', 'B_TEN', 'B_SOGT', 'B_QUOCTICH', 'LH_APP', 'LH_SO', 'MA_TOA', 'CAN_HO', 'THANG', 'TU', 'DEN', 'GT', 'NV_TEN'];
+function bind() {
+  FIELDS.forEach(function (k) {
+    var el = $(k); if (!el) return;
+    el.value = k === 'GT' ? fmt(D.GT) : (D[k] == null ? '' : D[k]);
+    el.addEventListener('input', function () {
+      if (k === 'GT') { D.GT = num(el.value); ghiChuGia(); } else if (k === 'THANG') { D.THANG = num(el.value); } else D[k] = el.value;
+      if (k === 'DEN') D.DEN_TAY = !!el.value;
+      if (k === 'NV_TEN') { try { localStorage.setItem('luxTaoHD_nv', el.value); } catch (e) {} }
+      if (k === 'TU' || k === 'THANG') autoDen();
+      if (k === 'MA_TOA') toa();
+      if (k === 'THANG') seg('segThang', String(D.THANG), chonThang);
+      tinh(); save();
+    });
+    if (k === 'GT') el.addEventListener('change', function () { el.value = fmt(D.GT); });
+    if (k === 'NV_TEN') el.addEventListener('change', veKy);
+  });
+  [0, 1, 2].forEach(function (i) { var el = $('GC' + i); el.value = D.GC[i] || ''; el.oninput = function () { D.GC[i] = el.value; if (i === 2) D.GC2_TAY = !!el.value; save(); }; });
+  seg('segLang', D.SONG ? 'song' : 'vi', function (v) { D.SONG = v === 'song'; save(); });
+  seg('segThang', String(D.THANG), chonThang);
+  $('bLayHD').onclick = layHD; $('bLink').onclick = taoLink;
+  toa();
+}
+function chonThang(v) { D.THANG = +v; $('THANG').value = v; D.DEN_TAY = false; autoDen(); tinh(); save(); }
+function seg(id, val, cb) { var bs = document.querySelectorAll('#' + id + ' button'); bs.forEach(function (b) { b.classList.toggle('on', b.dataset.v === val); b.onclick = function () { bs.forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); cb(b.dataset.v); }; }); }
+function autoDen() { if (D.DEN_TAY) return; var e = window.LUX_PL_DEN(D.TU, D.THANG); D.DEN = e; if ($('DEN')) $('DEN').value = e; }
+function toa() { var t = window.LUX_TOA.filter(function (x) { return x[0] === D.MA_TOA; })[0]; D.TOA_DIACHI = t ? t[1] : ''; if ($('addr')) $('addr').textContent = D.TOA_DIACHI; }
+function tinh() {
+  var el = $('sum'); if (!el) return;
+  var n = +D.THANG || 0, tong = n && D.GT !== '' ? n * D.GT : '';
+  el.innerHTML = '<span>Thời gian gia hạn</span><b>' + (D.TU ? dmy(D.TU) : '…') + ' → ' + (D.DEN ? dmy(D.DEN) : '…') + '</b>'
+    + '<span>Tổng tiền thuê thời gian gia hạn</span><b class="tot">' + (tong !== '' ? fmt(tong) + ' đ' : '…') + '</b>';
+}
+function layHD() {
+  var o = null; try { o = JSON.parse(localStorage.getItem('luxTaoHD_nhap') || 'null'); } catch (e) {}
+  var h = o && o.d; if (!h || !h.B_TEN) { alert('Chưa có hợp đồng nào đang soạn ở "Tạo HĐ mới" trên máy này.'); return; }
+  if (D.B_TEN && !confirm('Ghi đè thông tin đang nhập bằng hợp đồng của ' + h.B_TEN + '?')) return;
+  ['B_TEN', 'B_SOGT', 'B_QUOCTICH', 'LH_APP', 'LH_SO', 'MA_TOA', 'CAN_HO', 'GT'].forEach(function (k) { if (h[k] !== undefined) D[k] = h[k]; });
+  D.B_TEN = String(D.B_TEN || '').toUpperCase(); D.NGAY_HD = h.NGAY_KY || ''; D.SONG = !!h.SONG;
+  if (h.NGAY_KT) { var m = h.NGAY_KT.match(/^(\d{4})-(\d{2})-(\d{2})$/); if (m) { D.TU = iso(new Date(+m[1], m[2] - 1, +m[3] + 1)); D.DEN_TAY = false; autoDen(); } }
+  D.GT_CU = h.GT !== '' && h.GT != null ? +h.GT : ''; D.GC2_TAY = false; ghiChuGia();
+  save(); render();
+}
+function ghiChuGia() {
+  if (D.GC2_TAY || D.GT_CU === '' || D.GT_CU == null) return;
+  D.GC[2] = D.GT === '' ? '' : D.GT === D.GT_CU ? 'Giữ nguyên' : (D.GT > D.GT_CU ? 'Tăng từ ' : 'Giảm từ ') + fmt(D.GT_CU);
+  if ($('GC2')) $('GC2').value = D.GC[2];
+}
+function dOut() { return { LOAI_VB: 'pl', SO_PL: D.SO_PL, SO_HD: D.SO_HD, NGAY_HD: D.NGAY_HD, NGAY_PL: D.NGAY_PL, B_TEN: (D.B_TEN || '').toUpperCase(), B_SOGT: D.B_SOGT, B_QUOCTICH: D.B_QUOCTICH,
+  B_LIENHE: D.LH_SO ? D.LH_APP + ': ' + D.LH_SO : '', MA_TOA: D.MA_TOA, CAN_HO: D.CAN_HO, TOA_DIACHI: D.TOA_DIACHI, THANG: D.THANG, TU: D.TU, DEN: D.DEN, GT: D.GT, GC: D.GC.slice(), NV_TEN: D.NV_TEN }; }
+function thieu() { var L = []; if (!D.B_TEN) L.push('Họ tên bên B'); if (!D.MA_TOA || !D.CAN_HO) L.push('Căn hộ'); if (!D.THANG) L.push('Số tháng gia hạn'); if (!D.TU || !D.DEN) L.push('Ngày gia hạn'); if (D.GT === '') L.push('Đơn giá thuê'); return L; }
+
+// ===== PDF =====
+var FONT_FILES = ['LiberationSerif-Regular.ttf', 'LiberationSerif-Bold.ttf', 'LiberationSerif-Italic.ttf', 'LiberationSerif-BoldItalic.ttf'], pdfReady = null;
+function loadScript(u) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = function () { no(new Error('Không tải được ' + u)); }; document.head.appendChild(s); }); }
+function b64(buf) { var s = '', a = new Uint8Array(buf), k = 0x8000; for (var i = 0; i < a.length; i += k) s += String.fromCharCode.apply(null, a.subarray(i, i + k)); return btoa(s); }
+function initPdf() {
+  if (pdfReady) return pdfReady;
+  pdfReady = (window.pdfMake ? Promise.resolve() : loadScript('lib/pdfmake.min.js')).then(function () {
+    return Promise.all(FONT_FILES.map(function (f) { return fetch('fonts/' + f).then(function (r) { return r.arrayBuffer(); }).then(function (b) { return [f, b64(b)]; }); }));
+  }).then(function (arr) { var v = {}; arr.forEach(function (x) { v[x[0]] = x[1]; }); pdfMake.vfs = v; pdfMake.fonts = { LS: { normal: FONT_FILES[0], bold: FONT_FILES[1], italics: FONT_FILES[2], bolditalics: FONT_FILES[3] } }; })
+    .catch(function (e) { pdfReady = null; throw e; });
+  return pdfReady;
+}
+function tenFile() {
+  var ten = (D.B_TEN || 'khach').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 30);
+  var ma = (D.CAN_HO && D.MA_TOA) ? D.CAN_HO + '-' + D.MA_TOA : 'PL';
+  return 'PLHD_giahan_' + ma.replace(/[^A-Za-z0-9-]/g, '') + '_' + ten + '_' + (D.NGAY_PL || today()).split('-').reverse().join('') + (D.SONG ? '_VI-EN' : '') + '.pdf';
+}
+var LAST = null;
+function xuat() {
+  var L = thieu(); if (L.length && !confirm('Còn thiếu: ' + L.join(', ') + '.\n\nVẫn xuất phụ lục? (Ô thiếu để dấu chấm …… để ghi tay)')) return;
+  busy('⏳ Đang tạo file PDF…');
+  initPdf().then(function () {
+    var dd = window.LUX_PL_BUILD(window.LUX_HD, dOut(), { song: D.SONG, ky: D.KY || {} });
+    return new Promise(function (ok) { pdfMake.createPdf(dd).getBuffer(ok); });
+  }).then(function (buf) {
+    busy(); var blob = new Blob([buf], { type: 'application/pdf' });
+    if (LAST && LAST.url) URL.revokeObjectURL(LAST.url);
+    LAST = { blob: blob, name: tenFile(), url: URL.createObjectURL(blob) };
+    $('shName').textContent = '✅ ' + LAST.name;
+    $('shInfo').textContent = (D.SONG ? 'Bản song ngữ Việt – Anh' : 'Bản tiếng Việt') + ' · ' + Math.round(blob.size / 1024) + ' KB';
+    var fl = null; try { fl = new File([blob], LAST.name, { type: 'application/pdf' }); } catch (e) {}
+    $('shShare').style.display = (fl && navigator.canShare && navigator.canShare({ files: [fl] })) ? '' : 'none';
+    $('sheet').classList.add('show');
+    if (window.luxNvLog) luxNvLog('taopl', 'Tạo PLHĐ ' + LAST.name);
+  }).catch(function (e) { busy(); alert('Không tạo được PDF: ' + (e && e.message || e)); });
+}
+// ===== Ký trên máy =====
+var KY_NGUOI = [['chu', 'Chủ căn hộ (bên A)'], ['nv', 'Nhân viên (bên A)'], ['b', 'Khách thuê (bên B)']], KY_CUR = null;
+function nowVN() { var t = new Date(); return pad(t.getDate()) + '/' + pad(t.getMonth() + 1) + '/' + t.getFullYear() + ' ' + pad(t.getHours()) + ':' + pad(t.getMinutes()); }
+function veKy() {
+  var K = D.KY || (D.KY = {}); if (!$('kybox')) return;
+  $('kybox').innerHTML = KY_NGUOI.map(function (x) { var img = K[x[0]];
+    return '<div class="kyc"><b style="font-size:.85rem">' + x[1] + '</b><div style="margin-top:6px">' + (img ? '<img src="' + img + '"><div class="hint">' + esc(K[x[0] + 'At'] || '') + '</div>' : '<div class="hint" style="height:60px;display:flex;align-items:center;justify-content:center">Chưa ký</div>') + '</div>'
+      + '<button class="btn sm' + (img ? ' ghost' : '') + '" data-ky="' + x[0] + '">' + (img ? '✍️ Ký lại' : '✍️ Ký') + '</button>' + (img ? '<button class="btn sm ghost" data-kyx="' + x[0] + '">Xóa chữ ký</button>' : '') + '</div>'; }).join('');
+  document.querySelectorAll('[data-ky]').forEach(function (b) { b.onclick = function () { moPad(b.dataset.ky); }; });
+  document.querySelectorAll('[data-kyx]').forEach(function (b) { b.onclick = function () { delete D.KY[b.dataset.kyx]; delete D.KY[b.dataset.kyx + 'At']; veKy(); save(); }; });
+}
+function moPad(ai) {
+  KY_CUR = ai; $('padT').textContent = '✍️ ' + KY_NGUOI.filter(function (x) { return x[0] === ai; })[0][1] + ' ký vào ô dưới đây';
+  $('pad').classList.add('show');
+  var cv = $('padC'), r = cv.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+  cv.width = Math.round(r.width * k); cv.height = Math.round(r.height * k);
+  var x = cv.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); x.lineWidth = 2.6; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#0a2a8a'; cv._co = false;
+}
+(function () {
+  var cv = $('padC'), ve = false, last = null;
+  function pt(e) { var r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  cv.addEventListener('pointerdown', function (e) { ve = true; last = pt(e); try { cv.setPointerCapture(e.pointerId); } catch (er) {} var x = cv.getContext('2d'); x.beginPath(); x.arc(last[0], last[1], 1.2, 0, 7); x.fillStyle = '#0a2a8a'; x.fill(); cv._co = true; });
+  cv.addEventListener('pointermove', function (e) { if (!ve) return; var p = pt(e), x = cv.getContext('2d'); x.beginPath(); x.moveTo(last[0], last[1]); x.lineTo(p[0], p[1]); x.stroke(); last = p; });
+  ['pointerup', 'pointercancel'].forEach(function (ev) { cv.addEventListener(ev, function () { ve = false; }); });
+  $('padXoa').onclick = function () { var x = cv.getContext('2d'); x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cv.width, cv.height); x.restore(); cv._co = false; };
+  $('padHuy').onclick = function () { $('pad').classList.remove('show'); };
+  $('padOk').onclick = function () {
+    if (!cv._co) { alert('Chưa có chữ ký'); return; }
+    var x = cv.getContext('2d'), d = x.getImageData(0, 0, cv.width, cv.height).data, x0 = cv.width, y0 = cv.height, x1 = 0, y1 = 0;
+    for (var y = 0; y < cv.height; y += 2) for (var xx = 0; xx < cv.width; xx += 2) if (d[(y * cv.width + xx) * 4 + 3] > 20) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    var m = 10, w = Math.max(10, x1 - x0 + 2 * m), h = Math.max(10, y1 - y0 + 2 * m), R = 120 / 52;
+    var W2 = Math.round(Math.max(w, h * R)), H2 = Math.round(W2 / R), o = document.createElement('canvas'); o.width = W2; o.height = H2;
+    var ox = o.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, W2, H2); ox.drawImage(cv, x0 - m, y0 - m, w, h, (W2 - w) / 2, (H2 - h) / 2, w, h);
+    D.KY[KY_CUR] = o.toDataURL('image/png'); D.KY[KY_CUR + 'At'] = nowVN();
+    $('pad').classList.remove('show'); veKy(); save();
+  };
+})();
+// ===== Ký từ xa qua link (dùng chung máy chủ ký HĐ; phiên phụ lục có mã bắt đầu "PL ") =====
+function linkKy(x) { return location.origin + location.pathname.replace(/[^\/]*$/, '') + 'ky.html?s=' + encodeURIComponent(x.id) + '&k=' + encodeURIComponent(x.k); }
+var KY_DS = [];
+function laPL(x) { return /^PL /.test(x.ma || ''); }
+function veLink() {
+  var el = $('kyLink'); if (!el) return;
+  var TT = { cho: ['⏳ Chờ khách ký', '#b45309'], daky: ['✅ Đã ký', '#15803d'], huy: ['✖ Đã huỷ', '#777'] };
+  var L = KY_DS.filter(laPL);
+  el.innerHTML = L.length ? L.map(function (x) { var t = TT[x.status] || ['', '#333'], i = KY_DS.indexOf(x);
+    return '<div style="border-top:1px solid var(--line);padding:8px 0;font-size:.88rem"><b>' + esc(x.ma) + '</b> · ' + esc(x.ten || '') + ' <span style="color:' + t[1] + ';font-weight:800">' + t[0] + (x.signedAt ? ' ' + esc(x.signedAt) : '') + '</span>'
+      + '<div class="hint">Tạo ' + esc(x.at) + (x.by ? ' · ' + esc(x.by) : '') + (x.xem ? ' · khách mở link ' + esc(x.xem) : ' · khách chưa mở') + (x.status === 'cho' ? ' · hết hạn ' + esc(x.het) : '') + '</div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'
+      + (x.status === 'cho' ? '<button class="btn sm ghost" data-kl="' + i + '">🔗 Gửi lại link</button><button class="btn sm ghost" data-kh="' + i + '">Huỷ link</button>' : '')
+      + (x.status === 'daky' ? '<button class="btn sm" data-kg="' + i + '">⬇️ Lấy chữ ký khách vào phụ lục</button>' + (x.pdf ? '<a class="btn sm ghost" style="text-decoration:none" target="_blank" href="' + esc(x.pdf) + '">📄 PDF khách đã ký (Drive)</a>' : '') : '')
+      + '</div></div>'; }).join('') : '<div class="hint">Chưa có link ký phụ lục nào.</div>';
+  el.querySelectorAll('[data-kl]').forEach(function (b) { b.onclick = function () { guiLink(KY_DS[+b.dataset.kl]); }; });
+  el.querySelectorAll('[data-kh]').forEach(function (b) { b.onclick = function () { var x = KY_DS[+b.dataset.kh]; if (!confirm('Huỷ link ký của ' + x.ten + '?')) return; luxApi('kyhuy', auth({ s: x.id }), true).then(taiDsKy); }; });
+  el.querySelectorAll('[data-kg]').forEach(function (b) { b.onclick = function () { layChuKy(KY_DS[+b.dataset.kg]); }; });
+}
+function taiDsKy() {
+  if (!$('kyLink')) return;
+  luxApi('kyds', auth({}), true).then(function (r) { if (r && r.ok) { KY_DS = r.list || []; veLink(); } else $('kyLink').innerHTML = '<div class="hint">' + esc((r && (r.msg || r.err)) || 'Không tải được danh sách') + '</div>'; })
+    .catch(function () { $('kyLink').innerHTML = '<div class="hint">Không kết nối được máy chủ</div>'; });
+}
+function guiLink(x) {
+  var url = linkKy(x), txt = 'LUXHOME: Phụ lục gia hạn hợp đồng thuê căn hộ ' + String(x.ma || '').replace(/^PL /, '') + ' — vui lòng mở link để đọc và ký / Please open the link to read and sign the lease extension:\n' + url;
+  if (navigator.share) navigator.share({ title: 'Ký phụ lục LUXHOME', text: txt }).catch(function () {});
+  else { try { navigator.clipboard.writeText(txt); alert('Đã chép link — dán gửi khách qua Zalo / WhatsApp / WeChat:\n\n' + url); } catch (e) { prompt('Chép link gửi khách:', url); } }
+}
+function taoLink() {
+  var L = thieu(); if (L.length && !confirm('Còn thiếu: ' + L.join(', ') + '.\nVẫn tạo link cho khách ký?')) return;
+  busy('⏳ Đang tạo link ký…');
+  var K = D.KY || {}, kyA = {}; ['chu', 'nv'].forEach(function (k) { if (K[k]) { kyA[k] = K[k]; kyA[k + 'At'] = K[k + 'At'] || ''; } });
+  luxApi('kytao', auth({ d: dOut(), song: !!D.SONG, kyA: kyA }), true).then(function (r) {
+    busy(); if (!r || !r.ok) { alert('Không tạo được link: ' + ((r && (r.msg || r.err)) || '')); return; }
+    guiLink({ id: r.id, k: r.k, ma: 'PL ' + D.CAN_HO + '-' + D.MA_TOA }); taiDsKy();
+    var c = $('kyLink'); if (c) setTimeout(function () { c.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 400);
+  }).catch(function () { busy(); alert('Không kết nối được máy chủ'); });
+}
+function layChuKy(x) {
+  busy('⏳ Đang lấy chữ ký khách…');
+  luxApi('kylay', auth({ s: x.id }), true).then(function (r) {
+    busy(); if (!r || !r.ok || !r.bSig) { alert('Chưa lấy được chữ ký'); return; }
+    var cung = String(r.d.B_TEN || '').toUpperCase() === String(D.B_TEN || '').toUpperCase() && r.d.CAN_HO === D.CAN_HO;
+    if (!cung) { if (!confirm('Phụ lục đang mở khác phụ lục khách đã ký (' + (r.d.B_TEN || '') + ').\nMở lại đúng phụ lục khách đã ký?')) return;
+      var g = Object.assign({}, r.d); delete g.LOAI_VB; D = Object.assign(blank(), g, { SONG: !!r.song, DEN_TAY: true, KY: {} }); }
+    ['chu', 'nv'].forEach(function (k) { if (!D.KY[k] && r.kyA && r.kyA[k]) { D.KY[k] = r.kyA[k]; D.KY[k + 'At'] = r.kyA[k + 'At']; } });
+    D.KY.b = r.bSig; D.KY.bAt = r.signedAt + ' (qua link)';
+    save(); render(); alert('✅ Đã lấy chữ ký khách — bấm "Xuất PDF" để ra bản có đủ chữ ký');
+  }).catch(function () { busy(); alert('Không kết nối được máy chủ'); });
+}
+$('bPdf').onclick = xuat;
+$('bLink2').onclick = taoLink;
+$('bReset').onclick = function () { if (!confirm('Xóa dữ liệu đang nhập để làm phụ lục mới?')) return; D = blank(); save(); render(); window.scrollTo(0, 0); };
+$('shClose').onclick = function () { $('sheet').classList.remove('show'); };
+$('sheet').onclick = function (e) { if (e.target === $('sheet')) $('sheet').classList.remove('show'); };
+$('shOpen').onclick = function () { if (LAST) window.open(LAST.url, '_blank'); };
+$('shDown').onclick = function () { if (!LAST) return; var a = document.createElement('a'); a.href = LAST.url; a.download = LAST.name; document.body.appendChild(a); a.click(); a.remove(); };
+$('shShare').onclick = function () { if (!LAST) return; var fl = new File([LAST.blob], LAST.name, { type: 'application/pdf' }); navigator.share({ files: [fl], title: LAST.name, text: 'Phụ lục gia hạn hợp đồng LUXHOME' }).catch(function () {}); };
+function start() { load(); render(); }
+if (!TOK && !pw()) showLogin(); else start();
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
+</script>
+</body>
+</html>

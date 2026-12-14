@@ -513,7 +513,8 @@ var KY_DS = [];
 function veLink() {
   var el = $('kyLink'); if (!el) return;
   var TT = { cho: ['⏳ Chờ khách ký', '#b45309'], daky: ['✅ Đã ký', '#15803d'], huy: ['✖ Đã huỷ', '#777'] };
-  el.innerHTML = KY_DS.length ? KY_DS.map(function (x, i) {
+  var DS = KY_DS.filter(function (x) { return !/^PL /.test(x.ma || ''); });
+  el.innerHTML = DS.length ? DS.map(function (x) { var i = KY_DS.indexOf(x);
     var t = TT[x.status] || ['', '#333'];
     return '<div style="border-top:1px solid var(--line);padding:8px 0;font-size:.88rem"><b>' + esc(x.ma || '') + '</b> · ' + esc(x.ten || '') + ' <span style="color:' + t[1] + ';font-weight:800">' + t[0] + (x.signedAt ? ' ' + esc(x.signedAt) : '') + '</span>'
       + '<div class="hint">Tạo ' + esc(x.at) + (x.by ? ' · ' + esc(x.by) : '') + (x.xem ? ' · khách mở link ' + esc(x.xem) : ' · khách chưa mở') + (x.status === 'cho' ? ' · hết hạn ' + esc(x.het) : '') + '</div>'

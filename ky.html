@@ -36,12 +36,13 @@
 </head>
 <body>
 <div class="top"><div class="brand">LUXHOME<small>KÝ HỢP ĐỒNG THUÊ CĂN HỘ · SIGN YOUR LEASE</small></div></div>
-<div class="wrap" id="main"><div class="card">⏳ Đang tải hợp đồng… <span class="en">Loading your contract…</span></div></div>
+<div class="wrap" id="main"><div class="card">⏳ Đang tải… <span class="en">Loading…</span></div></div>
 <div class="busy" id="busy"><div id="busyT">⏳</div></div>
 
 <script src="canho-api.js"></script>
 <script src="taohd-noidung.js"></script>
 <script src="taohd-pdf.js"></script>
+<script src="taopl-pdf.js"></script>
 <script>
 var Q = new URLSearchParams(location.search), S = Q.get('s') || '', K = Q.get('k') || '', H = null, URLX = null, URLK = null;
 function $(id) { return document.getElementById(id); }
@@ -69,16 +70,18 @@ function taoPdf(withB) {
   return initPdf().then(function () {
     var ky = Object.assign({}, H.kyA || {});
     if (withB && H.bSig) { ky.b = H.bSig; ky.bAt = H.signedAt; }
-    var dd = window.LUX_HD_BUILD(window.LUX_HD, H.d, { song: H.song, ky: ky });
+    var dd = (laPL() ? window.LUX_PL_BUILD : window.LUX_HD_BUILD)(window.LUX_HD, H.d, { song: H.song, ky: ky });
     return new Promise(function (ok) { pdfMake.createPdf(dd).getBuffer(function (buf) { ok(buf); }); });
   });
 }
-function tenFile(da) { var d = H.d, ma = (d.CAN_HO && d.MA_TOA) ? d.CAN_HO + '-' + d.MA_TOA : 'HD'; return 'LUXHOME_HD_' + ma + (da ? '_signed' : '') + '.pdf'; }
+function laPL() { return H && H.d && H.d.LOAI_VB === 'pl'; }
+function tenFile(da) { var d = H.d, ma = (d.CAN_HO && d.MA_TOA) ? d.CAN_HO + '-' + d.MA_TOA : 'HD'; return 'LUXHOME_' + (laPL() ? 'PL_giahan_' : 'HD_') + ma + (da ? '_signed' : '') + '.pdf'; }
 function moFile(url, name) { var a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; if (name) a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
 
 // ---- Giao diện ----
 function loi(m) { $('main').innerHTML = '<div class="card"><div class="msg err">' + esc(m) + '</div></div>'; }
 function tomTat() {
+  if (laPL()) return tomTatPL();
   var d = H.d, c = window.LUX_HD_TINH(d), ma = (d.CAN_HO && d.MA_TOA) ? d.CAN_HO + '-' + d.MA_TOA : d.CAN_HO;
   var L = { studio: 'Studio', '1pn': '1 phòng ngủ / 1 bedroom', '2pn': '2 phòng ngủ / 2 bedrooms' };
   return '<div class="card"><h3>📄 Hợp đồng thuê căn hộ <span class="en">/ Apartment lease</span></h3><div class="sum">'
@@ -91,10 +94,21 @@ function tomTat() {
     + '<span>Thanh toán đợt 1 / 1st payment</span><b>' + (c.tong !== '' ? FMT(c.tong) + ' VND' : '') + '</b>'
     + '</div><button class="btn ghost" id="bXem">👁 Đọc toàn bộ hợp đồng (PDF) · <span style="font-weight:600">Read the full contract</span></button></div>';
 }
+function tomTatPL() {
+  var d = H.d, ma = (d.CAN_HO && d.MA_TOA) ? d.CAN_HO + '-' + d.MA_TOA : d.CAN_HO, n = +d.THANG || 0;
+  return '<div class="card"><h3>📄 Phụ lục gia hạn hợp đồng <span class="en">/ Lease extension addendum</span></h3><div class="sum">'
+    + '<span>Bên thuê / Tenant</span><b>' + esc(String(d.B_TEN || '').toUpperCase()) + '</b>'
+    + '<span>Căn hộ / Apartment</span><b>' + esc(ma || '') + '</b>'
+    + '<span>Địa chỉ / Address</span><b>' + esc(d.TOA_DIACHI || '') + '</b>'
+    + '<span>Gia hạn / Extension</span><b>' + (n ? n + ' tháng / months' : '') + '</b>'
+    + '<span>Thời gian / Period</span><b>' + esc(dmy(d.TU)) + ' → ' + esc(dmy(d.DEN)) + '</b>'
+    + '<span>Giá thuê / Rent</span><b>' + (d.GT !== '' && d.GT != null ? FMT(d.GT) + ' VND / tháng (month)' : '') + '</b>'
+    + '</div><button class="btn ghost" id="bXem">👁 Đọc toàn bộ phụ lục (PDF) · <span style="font-weight:600">Read the full addendum</span></button></div>';
+}
 function veChuaKy() {
   $('main').innerHTML = tomTat()
     + '<div class="card"><h3>✍️ Ký tên <span class="en">/ Sign</span></h3>'
-    + '<label class="chk"><input type="checkbox" id="cDY"><span>Tôi đã đọc, hiểu và đồng ý toàn bộ hợp đồng cùng các phụ lục; đồng ý ký bằng chữ ký điện tử.<br><span class="en">I have read, understood and agree to the whole contract and its appendices, and agree to sign electronically.</span></span></label>'
+    + (laPL() ? '<label class="chk"><input type="checkbox" id="cDY"><span>Tôi đã đọc, hiểu và đồng ý toàn bộ phụ lục gia hạn; đồng ý ký bằng chữ ký điện tử.<br><span class="en">I have read, understood and agree to the whole extension addendum, and agree to sign electronically.</span></span></label>' : '<label class="chk"><input type="checkbox" id="cDY"><span>Tôi đã đọc, hiểu và đồng ý toàn bộ hợp đồng cùng các phụ lục; đồng ý ký bằng chữ ký điện tử.<br><span class="en">I have read, understood and agree to the whole contract and its appendices, and agree to sign electronically.</span></span></label>')
     + '<input type="text" id="iTen" placeholder="Gõ lại họ tên của bạn / Type your full name" autocomplete="name">'
     + '<div style="margin-top:10px;font-weight:700">Ký vào ô dưới đây bằng ngón tay <span class="en">/ Sign below with your finger</span></div>'
     + '<canvas id="cv"></canvas><div class="row2"><button class="btn ghost" id="bXoa">Xóa · Clear</button><button class="btn gold" id="bKy">✅ Ký hợp đồng · Sign</button></div>'
@@ -105,8 +119,8 @@ function veChuaKy() {
   $('bKy').onclick = ky;
 }
 function veDaKy() {
-  $('main').innerHTML = '<div class="card"><div class="msg ok">✅ Hợp đồng đã được ký lúc <b>' + esc(H.signedAt) + '</b>.<br><span class="en">The contract was signed at ' + esc(H.signedAt) + '. Thank you!</span></div>'
-    + '<button class="btn gold" id="bTai">⬇️ Tải hợp đồng đã ký · Download signed contract</button>'
+  $('main').innerHTML = '<div class="card"><div class="msg ok">✅ ' + (laPL() ? 'Phụ lục' : 'Hợp đồng') + ' đã được ký lúc <b>' + esc(H.signedAt) + '</b>.<br><span class="en">The ' + (laPL() ? 'addendum' : 'contract') + ' was signed at ' + esc(H.signedAt) + '. Thank you!</span></div>'
+    + '<button class="btn gold" id="bTai">⬇️ Tải bản đã ký · Download signed copy</button>'
     + '<div class="en" style="margin-top:8px">Bên A đã nhận được thông báo. Vui lòng lưu lại file này. <br>LUXHOME has been notified. Please keep this file.</div></div>' + tomTat();
   $('bXem').onclick = function () { if (URLK || URLX) moFile(URLK || URLX); };
   $('bTai').onclick = function () { if (URLK) moFile(URLK, tenFile(true)); };
