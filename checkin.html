@@ -374,6 +374,7 @@ function start(){
       ['v_gui','v_list','v_dot','v_pw','v_tk'].forEach(function(x){ var e=document.getElementById(x); if(e) e.style.display='none'; });
       document.getElementById('v_tt').style.display='block'; ttMo(); return;
     }
+    window.CK_OWNER=!!d.owner;
     document.getElementById('who').textContent = d.owner ? '👑 Admin · quyền duyệt' : ('👤 '+d.ten+' · Mã NV '+d.ma);
     var tabs = d.owner ? [['gui','📥','Nạp khách'],['cho','⏳','Chờ duyệt'],['ls','📚','Lịch sử'],['tk','📊','Thống kê'],['pw','🔑','Mật khẩu']]
                        : [['gui','📥','Nạp khách'],['cua','📋','Đợt của tôi']];
@@ -687,8 +688,9 @@ function taiDanhSach(){
     DOTS=d.dots; capNhatDem();
     var list = curTab==='cho' ? DOTS.filter(function(x){return x.st==='CHỜ DUYỆT';}) : DOTS;
     if(!list.length){ el.innerHTML='<div class="card muted">'+(curTab==='cho'?'✨ Không có đợt nào chờ duyệt.':'Chưa có đợt nào.')+'</div>'; return; }
-    el.innerHTML=list.map(function(x){
-      return '<div class="card dot" onclick="moDot(\''+esc(x.id)+'\')"><div><div class="t">'+esc(x.id)+' · '+x.so+' khách'+(x.kind?'<span class="kpTag">👥 Khách phụ</span>':'')+(/⛔/.test(x.warn||'')?'<span class="kpTag" style="background:var(--badbg);color:var(--bad)">⛔ cảnh báo</span>':'')+'</div>'+
+    var chon = curTab==='cho' && window.CK_OWNER;
+    el.innerHTML=(chon?ckBulkBar(list.length):'')+list.map(function(x){
+      return '<div class="card dot" data-ck="'+esc(x.id)+'" onclick="moDot(\''+esc(x.id)+'\')">'+(chon?'<label onclick="event.stopPropagation()" style="display:flex;align-items:center;padding-right:10px;cursor:pointer"><input type="checkbox" class="ckSel" data-id="'+esc(x.id)+'" data-warn="'+(/⛔/.test(x.warn||'')?1:0)+'" onchange="ckSelUpd()" style="width:24px;height:24px"></label>':'')+'<div style="flex:1;min-width:0"><div class="t">'+esc(x.id)+' · '+x.so+' khách'+(x.kind?'<span class="kpTag">👥 Khách phụ</span>':'')+(/⛔/.test(x.warn||'')?'<span class="kpTag" style="background:var(--badbg);color:var(--bad)">⛔ cảnh báo</span>':'')+'</div>'+
         '<div class="mt">'+esc(x.ngay)+' · '+esc(admTen(x.ten))+(x.ngayNhap?' · nhập Excel '+esc(x.ngayNhap):'')+'</div>'+
         (x.note?'<div class="mt">📝 '+esc(x.note)+'</div>':'')+
         (x.dnote?'<div class="mt"><b>Admin:</b> '+esc(x.dnote)+'</div>':'')+
@@ -697,6 +699,67 @@ function taiDanhSach(){
   }).catch(function(){ el.innerHTML='<p class="muted">Mất kết nối.</p>'; });
 }
 
+// ===== Duyệt hàng loạt các đợt (tick từng đợt hoặc tất cả) =====
+var CK_RUN=false;
+function ckBulkBar(n){
+  return '<div id="ckBar" class="card" style="position:sticky;top:0;z-index:5;background:#ecfdf5;border:2px solid #15803d">'
+    +'<label style="display:flex;align-items:center;gap:8px;font-weight:800;cursor:pointer"><input type="checkbox" id="ckAll" onchange="ckSelAll(this.checked)" style="width:24px;height:24px"> Chọn tất cả <span id="ckN" class="muted" style="font-weight:600">· chưa chọn</span></label>'
+    +'<div class="row2" style="margin-top:10px"><button class="btn ok" id="ckBA" onclick="ckBulk(1)" disabled>✅ Duyệt đã chọn</button><button class="btn bad" id="ckBR" onclick="ckBulk(0)" disabled>↩️ Trả lại đã chọn</button></div>'
+    +'<div id="ckProg" style="display:none;margin-top:10px"><div style="height:10px;background:#d1fae5;border-radius:99px;overflow:hidden"><div id="ckBarIn" style="height:100%;width:0;background:#15803d;transition:width .3s"></div></div><div id="ckProgT" class="muted" style="margin-top:6px;font-size:.85rem"></div></div></div>';
+}
+function ckBoxes(){ return [].slice.call(document.querySelectorAll('.ckSel')); }
+function ckSelUpd(){
+  var b=ckBoxes(), c=b.filter(function(x){return x.checked;}).length;
+  var n=document.getElementById('ckN'); if(n) n.textContent=c?'· đã chọn '+c+'/'+b.length:'· chưa chọn';
+  var a=document.getElementById('ckAll'); if(a) a.checked=c&&c===b.length;
+  ['ckBA','ckBR'].forEach(function(k){ var e=document.getElementById(k); if(e) e.disabled=!c||CK_RUN; });
+  var ba=document.getElementById('ckBA'); if(ba) ba.textContent='✅ Duyệt đã chọn'+(c?' ('+c+')':'');
+  var br=document.getElementById('ckBR'); if(br) br.textContent='↩️ Trả lại đã chọn'+(c?' ('+c+')':'');
+}
+function ckSelAll(v){ ckBoxes().forEach(function(x){ x.checked=v; }); ckSelUpd(); }
+function ckBulk(ok){
+  if(CK_RUN) return;
+  var sel=ckBoxes().filter(function(x){return x.checked;}), ids=sel.map(function(x){return x.dataset.id;});
+  if(!ids.length) return toast('Chưa chọn đợt nào');
+  var note='';
+  if(!ok){ note=prompt('Lý do trả lại '+ids.length+' đợt (người gửi sẽ thấy):',''); if(note===null) return; if(!note.trim()) return toast('Cần nhập lý do trả lại'); }
+  else {
+    var canh=sel.filter(function(x){return x.dataset.warn==='1';}).map(function(x){return x.dataset.id;});
+    if(!confirm('Duyệt '+ids.length+' đợt và ghi vào file QUAN LY KHACH HANG?\n\nMáy chủ ghi lần lượt từng đợt — GIỮ APP MỞ đến khi xong. Nhớ đóng file trên máy tính trước.')) return;
+    if(canh.length && !confirm(canh.length+' đợt có ⛔ cảnh báo:\n'+canh.join('\n')+'\n\nBấm OK để VẪN duyệt các đợt này, Huỷ để BỎ QUA chúng.')){
+      ids=ids.filter(function(i){ return canh.indexOf(i)<0; }); if(!ids.length) return toast('Không còn đợt nào để duyệt');
+    }
+  }
+  CK_RUN=true; ckSelUpd();
+  document.getElementById('ckProg').style.display='block';
+  var xong=0, loi=[], tong=ids.length;
+  function prog(t){ var b=document.getElementById('ckBarIn'), x=document.getElementById('ckProgT'); if(b) b.style.width=Math.round(xong*100/tong)+'%'; if(x) x.textContent=t; else toast(t); }
+  function mark(id,txt,mau){ var c=document.querySelector('[data-ck="'+id+'"] .st'); if(c){ c.textContent=txt; c.style.background=mau; c.style.color='#fff'; } }
+  function buoc(i){
+    if(i>=tong){
+      CK_RUN=false; prog((ok?'✅ Đã duyệt ':'↩️ Đã trả lại ')+(tong-loi.length)+'/'+tong+' đợt'+(loi.length?' · lỗi '+loi.length:''));
+      if(loi.length) alert('Có '+loi.length+' đợt chưa xử lý được:\n\n'+loi.join('\n')+'\n\nMở từng đợt để làm lại.');
+      else toast(ok?'✅ Đã duyệt & ghi xong '+tong+' đợt':'↩️ Đã trả lại '+tong+' đợt',5000);
+      setTimeout(function(){ if(curTab==='cho') moTab('cho'); }, loi.length?300:2500); return;
+    }
+    var id=ids[i]; prog((ok?'Đang ghi đợt ':'Đang trả lại đợt ')+(i+1)+'/'+tong+': '+id+'…'); mark(id,'⏳ ĐANG XỬ LÝ','#0e7ba8');
+    var p = ok
+      ? apiGet('dot='+encodeURIComponent(id)).then(function(d){       // giữ nguyên các dòng đã bị loại sẵn trong đợt
+          if(!d||!d.ok) throw new Error((d&&d.err)||'không đọc được đợt');
+          if(d.dot.st!=='CHỜ DUYỆT') return {ok:true,skip:d.dot.st};
+          var loai=String(d.dot.loai||'').split(',').filter(String).map(Number);
+          return apiPost({act:'approve', id:id, remove:loai, note:'Duyệt hàng loạt'});
+        })
+      : apiPost({act:'reject', id:id, note:note});
+    p.then(function(r){
+      if(r&&r.ok){ xong++; mark(id, r.skip?r.skip:(ok?'✅ ĐÃ GHI':'↩️ TRẢ LẠI'), r.skip?'#64748b':(ok?'#15803d':'#b45309')); }
+      else { xong++; loi.push(id+': '+((r&&r.err)||'lỗi')); mark(id,'❌ LỖI','#b91c1c'); }
+    }).catch(function(e){ xong++; loi.push(id+': '+(e&&e.message||'mất kết nối')); mark(id,'❌ LỖI','#b91c1c'); })
+      .then(function(){ buoc(i+1); });
+  }
+  buoc(0);
+}
+window.addEventListener('beforeunload',function(e){ if(CK_RUN){ e.preventDefault(); e.returnValue=''; } });
 // ===== Chi tiết đợt / duyệt =====
 var OFF=new Set();
 function moDot(id){
