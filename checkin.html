@@ -251,6 +251,7 @@
       </div>
 
     <!-- TRA SOÁT THANH TOÁN (checkin.html?mode=ts) -->
+    <style>#v_ts input:not([type]),#v_ts input[type=text],#v_ts input[type=password]{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);font:inherit;margin-top:3px}#v_ts label{display:block}</style>
     <div id="v_ts" style="display:none"></div>
     <!-- KIỂM TRA THANH TOÁN ĐỢT 1 (checkin.html?mode=tt) -->
     <div id="v_tt" style="display:none">
@@ -2068,7 +2069,7 @@ function tsLap(){
   }).catch(function(){ el.innerHTML='<div class="kpW r">Không kết nối được máy chủ</div>'; });
 }
 function tsLoai(k){ if(k.loi.length){ var t=k.loi.join(' '); return /KHÔNG có trong sao kê|THIẾU|không thấy tiền|Không có bill/i.test(t)?'thieu':'sai'; } if(k.chuaSK) return 'chuask'; return /THỪA/.test(k.canh.join(' '))?'thua':'dat'; }
-var TS_M={ dat:['✅ Đạt — khớp sao kê','#15803d'], thua:['🟢 Đạt — khách chuyển thừa','#0f766e'], chuask:['⏳ Bill khớp, chưa có sao kê ngày chuyển','#b45309'], thieu:['⛔ Thiếu / bill không có trong sao kê','#b91c1c'], sai:['⛔ Sai số liệu hợp đồng','#7c2d12'] };
+var TS_M={ dat:['✅ Đạt — khớp sao kê','#15803d'], thua:['🟢 Đạt — khách chuyển thừa','#0f766e'], chuask:['⏳ Bill khớp, chưa có sao kê ngày chuyển','#b45309'], thieu:['⛔ Thiếu tiền / bill không có trong sao kê','#b91c1c'], sai:['⛔ Sai số liệu hợp đồng','#7c2d12'] };
 function tsBillRows(k){
   // mỗi bill: số tiền, ngày, giao dịch sao kê khớp (hoặc không), chênh lệch
   var rows=(k.bills||[]).map(function(x,i){ var b=x.b, s=x.sk, t=ttNgay(b.ngay);
@@ -2084,7 +2085,7 @@ function tsVe(){
   K.forEach(function(k){ var l=tsLoai(k); dem[l]=(dem[l]||0)+1; sum.can+=k.expAB||0; sum.bill+=(k.bills||[]).reduce(function(a,x){ return a+x.b.so; },0); sum.ve+=(k.nhan||[]).filter(function(n){ return !n.chiBill; }).reduce(function(a,n){ return a+n.sk.so; },0); });
   var lechT=sum.ve-sum.can;
   var H='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">'
-    +[['Hợp đồng',K.length,'#0e7ba8'],['Phải thu đợt 1',fm0(sum.can),'#13242a'],['Tổng ảnh bill',fm0(sum.bill),'#13242a'],['Đã về (sao kê)',fm0(sum.ve),'#15803d'],['Lệch (về − phải thu)',(lechT>0?'+':'')+fm0(lechT),lechT<0?'#b91c1c':lechT>0?'#0f766e':'#15803d']]
+    +[['Hợp đồng',K.length,'#0e7ba8'],['Phải thu đợt 1',fm0(sum.can),'#13242a'],['Tổng ảnh bill',fm0(sum.bill),'#13242a'],['Đã về (sao kê)',TT.sk.length?fm0(sum.ve):'chưa có sao kê','#15803d'],['Lệch (về − phải thu)',TT.sk.length?(lechT>0?'+':'')+fm0(lechT):'—',lechT<0?'#b91c1c':lechT>0?'#0f766e':'#15803d']]
       .map(function(x){ return '<div style="border:1px solid var(--line);border-radius:12px;padding:8px 10px"><div class="hint" style="margin:0">'+x[0]+'</div><b style="font-size:1.05rem;color:'+x[2]+'">'+x[1]+'</b></div>'; }).join('')+'</div>'
     +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+Object.keys(TS_M).map(function(l){ return '<button class="btn o" style="width:auto;padding:5px 10px;font-size:.82rem;border-color:'+TS_M[l][1]+'" onclick="tsLoc(\''+l+'\')"><b style="color:'+TS_M[l][1]+'">'+(dem[l]||0)+'</b> '+TS_M[l][0]+'</button>'; }).join('')
     +'<button class="btn o" style="width:auto;padding:5px 10px;font-size:.82rem" onclick="tsLoc(\'\')">Tất cả</button></div>'
