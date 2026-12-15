@@ -186,6 +186,7 @@
         <div id="hdUpNo" style="display:none" class="kpW r">🔒 Bạn chưa được Admin cấp quyền <b>nạp hợp đồng PDF</b>. Liên hệ Admin nếu cần.</div>
         <button class="btn big" id="hdUpBtn" onclick="document.getElementById('hdFile').click()">📑 Chọn hợp đồng PDF (bản quét)</button>
         <p class="hint">Tên file đặt tự do — nếu tên có mã phòng (P202 T23 / 202-T23) và ngày (26.11-25.2.27) thì app tự điền, không có thì gõ vào ô. App tự đọc hộ chiếu/CCCD, dấu nhập cảnh, phụ lục 03 &amp; 04 và ảnh chuyển khoản trong file; nhân viên kiểm tra rồi bấm <b>Đưa vào danh sách gửi</b>. Chọn được nhiều file một lúc.</p>
+        <button class="btn o" style="width:100%;margin:6px 0 4px" onclick="bcMo()">📋 Báo cáo khách đã check-in (thông tin &amp; tình trạng thanh toán)</button>
         <div id="hdList"></div>
         <div class="bkB"><span>2</span>Tải sao kê đối chiếu</div>
         <div id="bkSK"></div>
@@ -1569,7 +1570,7 @@ function hdVe(){
     if(h.fromSv) return '<div class="hdC" id="hdC'+h.id+'" style="padding:10px 12px"><div class="hdH"><b>📑 '+esc(h.file)+'</b><span style="display:flex;gap:6px;flex:none"><button class="btn o" style="padding:6px 12px;font-size:.84rem" onclick="hdMoSua('+h.id+')">✏️ Sửa / bổ sung</button><button class="btn o" style="padding:6px 12px;font-size:.84rem" onclick="hdXem('+h.id+')">👁 Xem lại hợp đồng</button></span></div>'
       +'<div class="muted" style="font-size:.82rem">🚪 '+esc(h.room||'?')+loaiTag(h.room)+' · '+((h.khach||[]).length?esc(h.khach.map(function(k){ return k.ten; }).join(', ')):'⚠️ chưa đọc được khách')+(h.nap?' · 📥 nạp '+esc(h.nap.at)+(h.nap.by?' bởi '+esc(h.nap.by):''):'')+'</div>'
       +'<div class="kpW y" style="margin-top:6px">'+(h.qlkh==='ok'?'📁 Đã bổ sung file Quản lý khách hàng':'⏳ Chờ kiểm tra thanh toán đợt 1')+'</div></div>';
-    var head='<div class="hdH"><b>📑 '+esc(h.file)+'</b><span style="display:flex;gap:6px;flex:none"><button class="btn o" style="padding:6px 12px;font-size:.84rem" onclick="hdXem('+h.id+')">👁 Xem lại hợp đồng</button><button class="btn o kpX" onclick="hdBo('+i+')">✕</button></span></div>'+hdLuuTag(h);
+    var head='<div class="hdH"><b>📑 '+esc(h.file)+'</b><span style="display:flex;gap:6px;flex:none"><button class="btn o" style="padding:6px 12px;font-size:.84rem" onclick="hdXem('+h.id+')">👁 Xem lại hợp đồng</button>'+((hdAdmin()||h.st==='loi')?'<button class="btn o kpX" onclick="hdBo('+i+')">✕</button>':'')+'</span></div>'+hdLuuTag(h);
     if(h.st==='cho') return '<div class="hdC">'+head+'<div class="muted">⏳ Đang chờ…</div></div>';
     if(h.st==='doc') return '<div class="hdC">'+head+'<div class="muted">⏳ Đang đọc trang '+h.xong+'/'+(h.tong||'?')+'… (mỗi trang ~5–10 giây)</div><div class="hdBar"><i style="width:'+(h.tong?Math.round(h.xong*100/h.tong):3)+'%"></i></div></div>';
     if(h.st==='loi') return '<div class="hdC">'+head+'<div class="err">❌ '+esc(h.err)+'</div></div>';
@@ -1583,25 +1584,36 @@ function hdLanTen(h){
   if(h.lan){ var d=new Date(h.lan); return 'Lần nạp '+kp2(d.getDate())+'/'+kp2(d.getMonth()+1)+'/'+d.getFullYear()+' '+kp2(d.getHours())+':'+kp2(d.getMinutes())+((h.nguoi||(h.nap&&h.nap.by))?' · '+(h.nguoi||h.nap.by):''); }
   return 'Nạp ngày '+((h.nap&&h.nap.at)?String(h.nap.at).slice(0,10):'?')+((h.nap&&h.nap.by)?' · '+h.nap.by:'');
 }
+function hdAdmin(){ return !!(window.ME&&ME.owner); }
+// Hợp đồng đã kiểm tra ĐẠT và đã ghi vào file Quản lý khách hàng → đã lưu trên máy chủ, ẩn khỏi danh sách nạp (xem lại ở 📋 Báo cáo)
+function hdDaXong(h){
+  if(h.st!=='xong') return false;
+  var x=tdTim(h); if(x && x.st==='Đạt' && x.qlkh && !/^BƯỚC 1/.test(x.qlkh)) return true;
+  return !!(h.kq && h.kq.ok && h.kq.sk && h.qlkh==='ok' && h.qlkh2==='ok');
+}
 function hdNhom(the){
-  if(!HD.length) return '';
+  var con=HD.filter(function(h){ return !hdDaXong(h); }), nXong=HD.length-con.length, ad=hdAdmin();
+  var xongBar=nXong?'<div class="kpW g" style="margin-top:8px">✅ '+nXong+' hợp đồng đã kiểm tra đạt &amp; đã lưu vào file QLKH — đã ẩn khỏi danh sách. Xem lại ở <a href="javascript:bcMo()">📋 Báo cáo khách đã check-in</a>.</div>':'';
+  if(!con.length) return xongBar;
   var nh=[], idx={};
-  HD.forEach(function(h,i){ var k=hdLanKey(h); if(!(k in idx)){ idx[k]=nh.length; nh.push({ k:k, ten:hdLanTen(h), ds:[] }); } nh[idx[k]].ds.push(i); });
-  var nChon=HD.filter(function(h){ return h.chon; }).length, het=HD.length&&nChon===HD.length;
-  var bar='<div class="hdBar2"><label><input type="checkbox" '+(het?'checked':'')+' onchange="hdChonHet(this.checked)"> Chọn tất cả ('+HD.length+')</label>'
+  HD.forEach(function(h,i){ if(hdDaXong(h)) return; var k=hdLanKey(h); if(!(k in idx)){ idx[k]=nh.length; nh.push({ k:k, ten:hdLanTen(h), ds:[] }); } nh[idx[k]].ds.push(i); });
+  var nChon=con.filter(function(h){ return h.chon; }).length, het=con.length&&nChon===con.length;
+  var bar=ad?'<div class="hdBar2"><label><input type="checkbox" '+(het?'checked':'')+' onchange="hdChonHet(this.checked)"> Chọn tất cả ('+con.length+')</label>'
     +'<button class="btn o" '+(nChon?'':'disabled')+' onclick="hdXoaDS(\'chon\')">🗑 Xoá đã chọn'+(nChon?' ('+nChon+')':'')+'</button>'
-    +'<button class="btn o" style="color:#b91c1c;border-color:#fca5a5" onclick="hdXoaDS(\'het\')">🗑 Xoá tất cả</button></div>';
-  return bar+nh.map(function(g){
+    +'<button class="btn o" style="color:#b91c1c;border-color:#fca5a5" onclick="hdXoaDS(\'het\')">🗑 Xoá tất cả</button></div>'
+    :'<div class="hdBar2"><span class="muted">'+con.length+' hợp đồng đang chờ kiểm tra · 🔒 chỉ Admin được xoá hợp đồng</span></div>';
+  return xongBar+bar+nh.map(function(g){
     var xong=g.ds.filter(function(i){ return HD[i].st==='xong'; }).length, tatCa=g.ds.every(function(i){ return HD[i].chon; });
-    return '<div class="hdLan"><div class="hdLanH"><label><input type="checkbox" '+(tatCa?'checked':'')+' onchange="hdChonLan(\''+g.k+'\',this.checked)"> <b>📥 '+esc(g.ten)+'</b> <span class="muted">· '+g.ds.length+' hợp đồng</span></label>'
+    return '<div class="hdLan"><div class="hdLanH"><label>'+(ad?'<input type="checkbox" '+(tatCa?'checked':'')+' onchange="hdChonLan(\''+g.k+'\',this.checked)"> ':'')+'<b>📥 '+esc(g.ten)+'</b> <span class="muted">· '+g.ds.length+' hợp đồng</span></label>'
       +'<button class="btn o" '+(xong?'':'disabled')+' onclick="hdXuatLan(\''+g.k+'\')">📤 Xuất Excel lần này</button></div>'
-      +g.ds.map(function(i){ var h=HD[i]; return '<div class="hdRow"><input type="checkbox" class="hdCk" '+(h.chon?'checked':'')+' onchange="HD['+i+'].chon=this.checked;hdVe()" title="Chọn để xoá">'+the[i]+'</div>'; }).join('')+'</div>';
+      +g.ds.map(function(i){ var h=HD[i]; return '<div class="hdRow">'+(ad?'<input type="checkbox" class="hdCk" '+(h.chon?'checked':'')+' onchange="HD['+i+'].chon=this.checked;hdVe()" title="Chọn để xoá">':'')+the[i]+'</div>'; }).join('')+'</div>';
   }).join('');
 }
-function hdChonHet(v){ HD.forEach(function(h){ h.chon=v; }); hdVe(); }
+function hdChonHet(v){ HD.forEach(function(h){ h.chon=v&&!hdDaXong(h); }); hdVe(); }
 function hdChonLan(k,v){ HD.forEach(function(h){ if(hdLanKey(h)===k) h.chon=v; }); hdVe(); }
 function hdXoaDS(kieu){
-  var ds=kieu==='het'?HD.slice():HD.filter(function(h){ return h.chon; });
+  if(!hdAdmin()){ toast('🔒 Chỉ Admin được xoá hợp đồng khỏi danh sách'); return; }
+  var ds=(kieu==='het'?HD.slice():HD.filter(function(h){ return h.chon; })).filter(function(h){ return !hdDaXong(h); });
   var dang=ds.filter(function(h){ return h.st==='doc'||h.st==='cho'; }); ds=ds.filter(function(h){ return dang.indexOf(h)<0; });
   if(!ds.length){ toast(dang.length?'Hợp đồng đang đọc — đợi đọc xong rồi xoá':'Chưa chọn hợp đồng nào'); return; }
   if(!confirm('Xoá '+ds.length+' hợp đồng khỏi danh sách check-in?\n\n'+ds.slice(0,10).map(function(h){ return '• '+h.file; }).join('\n')+(ds.length>10?'\n…':'')+'\n\nHợp đồng sẽ không còn chờ kiểm tra (trên mọi máy). File PDF gốc trong kho hợp đồng vẫn giữ.')) return;
@@ -1780,6 +1792,102 @@ function hdTuDua(h){
   if(!h.room||!ROOM_RE.test(h.room)||!h.khach||!h.khach.length) return;
   if(hdCanhBao(h).some(function(x){ return x.charAt(0)==='⛔'; })){ toast('⚠️ '+h.file+' có lỗi — kiểm tra rồi bấm Đưa vào danh sách gửi'); return; }
   hdThem(i);
+}
+/* ===== 📋 BÁO CÁO KHÁCH ĐÃ CHECK-IN: thông tin khách + tình trạng thanh toán đợt 1 qua từng lần kiểm tra ===== */
+var BC={ rows:[], loc:'', st:'' };
+function bcNgay(d){ return kp2(d.getDate())+'/'+kp2(d.getMonth()+1)+'/'+d.getFullYear(); }
+function bcMo(){
+  var m=document.getElementById('bcM');
+  if(!m){ m=document.createElement('div'); m.id='bcM'; m.style.cssText='position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:12px';
+    m.innerHTML='<div style="background:var(--card,#fff);color:inherit;border-radius:16px;width:min(1100px,100%);padding:14px;box-shadow:0 20px 50px rgba(0,0,0,.3)">'
+      +'<div style="display:flex;align-items:center;gap:8px"><b style="font-size:1.08rem;flex:1">📋 Báo cáo khách đã check-in</b><button class="btn o" style="width:auto;padding:6px 12px" onclick="document.getElementById(\'bcM\').remove()">✕ Đóng</button></div>'
+      +'<div class="row2" style="margin-top:10px;align-items:flex-end;flex-wrap:wrap">'
+      +'<label style="flex:1 1 130px"><span class="hint">Ngày vào từ</span><input id="bcTu" placeholder="dd/mm/yyyy" maxlength="10"></label>'
+      +'<label style="flex:1 1 130px"><span class="hint">đến</span><input id="bcDen" placeholder="dd/mm/yyyy" maxlength="10"></label>'
+      +'<button class="btn" style="flex:0 0 auto;width:auto" onclick="bcTai()">🔎 Xem</button></div>'
+      +'<div class="row2" style="margin-top:6px;gap:6px;flex-wrap:wrap" id="bcNhanh"></div>'
+      +'<div class="row2" style="margin-top:8px;flex-wrap:wrap"><input id="bcQ" placeholder="Tìm phòng, tên khách, hộ chiếu…" style="flex:1 1 200px" oninput="BC.loc=this.value;bcVe()">'
+      +'<select id="bcSt" style="flex:0 1 200px" onchange="BC.st=this.value;bcVe()"><option value="">Mọi tình trạng</option><option>Đạt</option><option value="Chưa đúng">Chưa đúng</option><option value="Chưa kiểm tra">Chưa kiểm tra</option><option value="Tạm">Tạm đạt (chưa có sao kê)</option></select>'
+      +'<button class="btn o" style="flex:0 0 auto;width:auto" onclick="bcXuat()">📤 Xuất Excel</button></div>'
+      +'<div id="bcTK" style="margin-top:10px"></div><div id="bcDS" style="margin-top:6px"></div></div>';
+    document.body.appendChild(m);
+    m.addEventListener('click',function(e){ if(e.target===m) m.remove(); });
+    var n=new Date(), d1=new Date(n.getFullYear(),n.getMonth(),1);
+    document.getElementById('bcTu').value=bcNgay(d1); document.getElementById('bcDen').value=bcNgay(n);
+    var q=[['Tháng này',d1,n],['Tháng trước',new Date(n.getFullYear(),n.getMonth()-1,1),new Date(n.getFullYear(),n.getMonth(),0)],['30 ngày',new Date(n.getTime()-29*864e5),n],['90 ngày',new Date(n.getTime()-89*864e5),n]];
+    document.getElementById('bcNhanh').innerHTML=q.map(function(x,i){ return '<button class="btn o" style="width:auto;padding:5px 12px;font-size:.82rem" data-i="'+i+'">'+x[0]+'</button>'; }).join('');
+    [].forEach.call(document.querySelectorAll('#bcNhanh button'),function(b){ b.onclick=function(){ var x=q[+b.dataset.i]; document.getElementById('bcTu').value=bcNgay(x[1]); document.getElementById('bcDen').value=bcNgay(x[2]); bcTai(); }; });
+  }
+  bcTai();
+}
+function bcTai(){
+  var el=document.getElementById('bcDS'); if(!el) return; el.innerHTML='<p class="muted">⏳ Đang tải báo cáo…</p>'; document.getElementById('bcTK').innerHTML='';
+  luxApi('tdreport', tdAuth({ tu:document.getElementById('bcTu').value.trim(), den:document.getElementById('bcDen').value.trim() }), true).then(function(d){
+    if(!d||!d.ok){ el.innerHTML='<div class="kpW r">'+esc((d&&(d.msg||d.err))==='unknown'?'Máy chủ chưa cập nhật chức năng báo cáo':((d&&(d.msg||d.err))||'Lỗi'))+'</div>'; return; }
+    BC.rows=d.rows||[]; bcVe();
+  }).catch(function(){ el.innerHTML='<div class="kpW r">Không kết nối được máy chủ</div>'; });
+}
+function bcLoc(){
+  var q=khongDauBC(BC.loc);
+  return BC.rows.filter(function(x){
+    if(BC.st && (BC.st==='Tạm' ? !/^Tạm/.test(x.st) : x.st!==BC.st)) return false;
+    if(!q) return true;
+    return khongDauBC(x.room+' '+x.file+' '+x.by+' '+x.khach.map(function(k){ return k.ten+' '+k.gt+' '+k.qt; }).join(' ')).indexOf(q)>=0;
+  });
+}
+function khongDauBC(t){ return String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/gi,'d').toLowerCase().trim(); }
+function bcMau(st){ return st==='Đạt'?'#15803d':/^Chưa đúng/.test(st)?'#b91c1c':/^Tạm/.test(st)?'#b45309':'#64748b'; }
+function bcSo(v){ var n=Number(String(v||'').replace(/[^\d]/g,'')); return n?n.toLocaleString('vi-VN'):''; }
+function bcVe(){
+  var ds=bcLoc(), all=BC.rows, dem=function(f){ return all.filter(f).length; };
+  var nk=0; ds.forEach(function(x){ nk+=x.khach.length||0; });
+  document.getElementById('bcTK').innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;font-size:.86rem">'
+    +[['Hợp đồng',all.length,'#0e7ba8'],['✅ Đạt',dem(function(x){ return x.st==='Đạt'; }),'#15803d'],['⛔ Chưa đúng',dem(function(x){ return /^Chưa đúng/.test(x.st); }),'#b91c1c'],['⏳ Chưa kiểm tra',dem(function(x){ return x.st==='Chưa kiểm tra'; }),'#64748b'],['⚠️ Tạm đạt',dem(function(x){ return /^Tạm/.test(x.st); }),'#b45309'],['📁 Đã ghi QLKH',dem(function(x){ return x.qlkh && !/^BƯỚC 1/.test(x.qlkh); }),'#0f7fae']]
+      .map(function(k){ return '<span style="border:1px solid var(--line,#ddd);border-radius:10px;padding:6px 10px"><b style="color:'+k[2]+'">'+k[1]+'</b> '+k[0]+'</span>'; }).join('')
+    +'</div><div class="hint" style="margin-top:4px">Đang hiện '+ds.length+' hợp đồng · '+nk+' khách</div>';
+  var el=document.getElementById('bcDS');
+  if(!ds.length){ el.innerHTML='<p class="muted">Không có hợp đồng nào trong khoảng này.</p>'; return; }
+  el.innerHTML=ds.map(function(x){
+    var lich=(x.lich||[]).map(function(l){ return '<div style="font-size:.78rem;padding-left:10px;border-left:3px solid '+(l.ok?'#15803d':'#b91c1c')+';margin-top:3px">🕐 '+esc(l.at)+(l.by?' · '+esc(l.by):'')+' — <b style="color:'+(l.ok?'#15803d':'#b91c1c')+'">'+(l.ok?'Đạt':'Không đạt')+'</b> · nhận '+bcSo(l.nhan)+' / phải thu '+bcSo(l.can)+(l.loi&&!l.ok?'<div class="muted">'+esc(l.loi)+'</div>':'')+'</div>'; }).join('');
+    return '<div style="border:1px solid var(--line,#ddd);border-left:5px solid '+bcMau(x.st)+';border-radius:12px;padding:10px 12px;margin-top:8px">'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:baseline"><b style="font-size:1rem">🚪 '+esc(x.room)+'</b>'+loaiTag(x.room)+'<span class="muted">vào '+esc(x.start||'?')+(x.end?' → '+esc(x.end):'')+'</span>'
+      +'<span style="margin-left:auto;font-weight:800;color:'+bcMau(x.st)+'">'+esc(x.st)+'</span></div>'
+      +x.khach.map(function(k,i){ return '<div style="font-size:.86rem">'+(i?'👤':'👑')+' <b>'+esc(k.ten||'?')+'</b>'+(k.qt?' · '+esc(k.qt):'')+(k.gt?' · '+esc(k.gt):'')+(k.ns?' · sinh '+esc(k.ns):'')+'</div>'; }).join('')
+      +'<div class="muted" style="font-size:.8rem;margin-top:3px">Giá thuê '+(bcSo(x.gia)||'?')+' · cọc '+(bcSo(x.coc)||'?')+' · tiền thuê đợt 1 '+(bcSo(x.tpd1)||'?')+' · tổng đợt 1 '+(bcSo(x.tong)||'?')+(x.sdt?' · 📞 '+esc(x.sdt):'')+'</div>'
+      +'<div class="muted" style="font-size:.8rem">📥 Nạp '+esc(x.at)+(x.by?' bởi '+esc(x.by):'')+(x.checked?' · kiểm tra gần nhất '+esc(x.checked):'')+' · 📁 '+(x.qlkh?esc(x.qlkh):'chưa ghi file QLKH')+'</div>'
+      +(x.detail&&x.st!=='Đạt'?'<div style="font-size:.8rem;color:'+bcMau(x.st)+'">'+esc(x.detail)+'</div>':'')
+      +(lich?'<details style="margin-top:4px"><summary style="cursor:pointer;font-size:.82rem;font-weight:700">Lịch sử kiểm tra thanh toán ('+x.lich.length+' lần)</summary>'+lich+'</details>':'')
+      +'</div>';
+  }).join('');
+}
+function bcXuat(){
+  var ds=bcLoc(); if(!ds.length){ toast('Không có dữ liệu để xuất'); return; }
+  tkExcelJS().then(function(ExcelJS){
+    var wb=new ExcelJS.Workbook(), F={ name:'Times New Roman', size:12 }, B={ top:{style:'thin'}, left:{style:'thin'}, bottom:{style:'thin'}, right:{style:'thin'} };
+    var tu=document.getElementById('bcTu').value, den=document.getElementById('bcDen').value;
+    function sheet(ten, H, W, rows, mauCot){
+      var ws=wb.addWorksheet(ten); W.forEach(function(w,i){ ws.getColumn(i+1).width=w; });
+      ws.mergeCells(1,1,1,H.length); var t=ws.getCell(1,1); t.value='LUXHOME · '+ten.toUpperCase()+' · ngày vào '+tu+' – '+den; t.font=Object.assign({},F,{bold:true,size:14}); t.alignment={horizontal:'center'}; ws.getRow(1).height=28;
+      H.forEach(function(h,i){ var c=ws.getCell(2,i+1); c.value=h; c.font=Object.assign({},F,{bold:true}); c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFFF00'}}; c.alignment={horizontal:'center',vertical:'middle',wrapText:true}; c.border=B; });
+      ws.getRow(2).height=34;
+      rows.forEach(function(r,ri){ var row=ws.getRow(ri+3); r.forEach(function(v,j){ var c=row.getCell(j+1); c.value=v; c.font=F; c.border=B; c.alignment={vertical:'middle',wrapText:true}; if(typeof v==='number') c.numFmt='#,##0'; });
+        if(mauCot!=null){ var st=String(r[mauCot]||''); row.getCell(mauCot+1).font=Object.assign({},F,{bold:true,color:{argb:st==='Đạt'?'FF15803D':/^Chưa đúng|Không/.test(st)?'FFB91C1C':'FFB45309'}}); } });
+      ws.views=[{ state:'frozen', ySplit:2 }]; if(rows.length) ws.autoFilter={ from:{row:2,column:1}, to:{row:rows.length+2,column:H.length} };
+    }
+    var n=function(v){ return Number(String(v||'').replace(/[^\d]/g,''))||''; }, r1=[], stt=0;
+    ds.forEach(function(x){ (x.khach.length?x.khach:[{}]).forEach(function(k,i){ stt++;
+      r1.push([stt, x.room, i?'Khách ở cùng':'Khách chính', k.ten||'', k.qt||'', k.gt||'', k.ns||'', x.start, x.end, i?'':n(x.gia), i?'':n(x.coc), i?'':n(x.tpd1), i?'':n(x.tong), x.st, i?'':x.detail, x.checked, x.qlkh||'Chưa ghi', x.at, x.by, x.file]); }); });
+    sheet('DS khach check-in', ['STT','Phòng','Vai trò','Họ tên','Quốc tịch','Hộ chiếu / CCCD','Ngày sinh','Ngày vào','Ngày kết thúc','Giá thuê','Tiền cọc','Tiền thuê đợt 1','Tổng đợt 1','Tình trạng thanh toán','Chi tiết','Kiểm tra gần nhất','File QLKH','Nạp lúc','Người nạp','Tên file'],
+      [6,11,12,28,14,18,12,12,12,13,13,14,14,18,40,17,22,17,14,30], r1, 13);
+    var r2=[]; ds.forEach(function(x){ (x.lich||[]).forEach(function(l){ r2.push([l.at, x.room, (x.khach[0]||{}).ten||'', x.start, l.ok?'Đạt':'Không đạt', n(l.can), n(l.nhan), l.loi||'', l.by||'']); }); });
+    sheet('Lich su kiem tra', ['Thời điểm kiểm tra','Phòng','Khách chính','Ngày vào','Kết quả','Phải thu đợt 1','Đã nhận','Lý do','Người kiểm tra'], [18,11,28,12,12,15,15,45,14], r2, 4);
+    return wb.xlsx.writeBuffer().then(function(buf){
+      var name='BaoCao_Checkin_'+tu.replace(/\//g,'.')+'-'+den.replace(/\//g,'.')+'.xlsx';
+      var url=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+      var a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(url); },4000); toast('✅ Đã xuất '+name,4000);
+    });
+  }).catch(function(e){ toast('❌ '+String(e&&e.message||e)); });
 }
 /* ===== THEO DÕI THANH TOÁN ĐỢT 1 (bảng trên máy chủ) ===== */
 var TD=[], TD_URL='';

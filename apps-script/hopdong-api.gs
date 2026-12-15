@@ -316,6 +316,7 @@ function tdDotGet_(p) {
 function tdDel_(p) {
   const who = hdAuth_(p, ['checkin', 'checkinout', 'hopdong']);
   if (!who) return { ok: false, err: 'noperm' };
+  if (!who.owner) return { ok: false, err: 'noperm', msg: 'Chỉ Admin được xoá hợp đồng khỏi danh sách' };
   const files = [].concat(p.files || []).map(String).filter(Boolean); if (!files.length) return { ok: false, err: 'need' };
   const sh = tdSheet_(), n = sh.getLastRow(); if (n < 2) return { ok: true, n: 0 };
   const v = sh.getRange(2, 1, n - 1, 1).getDisplayValues(); let k = 0;
@@ -333,6 +334,36 @@ function tdPending_(p) {
   const rows = v.filter(r => r[11] && (r[7] !== 'Đạt' || !r[10] || /^BƯỚC 1/.test(r[10])) && day(r[5]) >= han)
     .map(r => ({ file: r[0], room: r[1], start: r[4], at: r[5], by: r[6], st: r[7] || 'Chưa kiểm tra', qlkh: r[10] || '', data: r[11] }));
   return { ok: true, rows: rows };
+}
+
+/** BÁO CÁO KHÁCH ĐÃ CHECK-IN: thông tin khách + trạng thái thanh toán đợt 1 hiện tại + lịch sử từng lần kiểm tra.
+ *  p.tu / p.den (dd/mm/yyyy) lọc theo ngày vào (không có ngày vào thì theo ngày nạp). */
+function tdReport_(p) {
+  const who = hdAuth_(p, ['checkin', 'checkinout', 'hopdong']);
+  if (!who) return { ok: false, err: 'noperm' };
+  const day = s => { const m = String(s || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? (+m[3]) * 10000 + (+m[2]) * 100 + (+m[1]) : 0; };
+  const tu = day(p.tu), den = day(p.den);
+  // lịch sử các lần kiểm tra (sheet ĐỢT KIỂM TRA, 400 đợt gần nhất)
+  const lich = {};
+  try {
+    const ds = tdDotSheet_(), m = ds.getLastRow();
+    if (m > 1) ds.getRange(Math.max(2, m - 399), 1, Math.min(399, m - 1), 8).getDisplayValues().forEach(r => {
+      let kq = []; try { kq = JSON.parse(r[7]); } catch (e) {}
+      kq.forEach(x => { if (!x.file) return; (lich[x.file] = lich[x.file] || []).push({ at: r[1], by: r[2], ok: x.ok ? 1 : 0, can: x.can || 0, nhan: x.nhan || 0, loi: (x.loi || []).concat(x.thieu || []).slice(0, 3).join(' · ') }); });
+    });
+  } catch (e) {}
+  const sh = tdSheet_(), n = sh.getLastRow(); if (n < 2) return { ok: true, rows: [] };
+  const rows = [];
+  sh.getRange(2, 1, n - 1, TD_HDR.length).getDisplayValues().forEach(r => {
+    if (r[7] === 'Đã xoá') return;
+    const d = day(r[4]) || day(r[5]); if ((tu && d < tu) || (den && d > den)) return;
+    let h = {}; try { h = JSON.parse(r[11] || '{}'); } catch (e) {}
+    rows.push({ file: r[0], room: r[1], toa: r[2], thang: r[3], start: r[4], end: h.end || '', at: r[5], by: r[6], st: r[7] || 'Chưa kiểm tra', detail: r[8], checked: r[9], qlkh: r[10] || '',
+      khach: (h.khach || []).map(k => ({ ten: k.ten || '', qt: k.nn === false ? 'Việt Nam' : (k.nuoc || ''), gt: k.hc || k.cccd || '', ns: k.ns || '' })),
+      gia: h.phong || '', coc: h.coc || '', tpd1: h.tpd1 || '', tong: h.tong || '', soNguoi: h.soNguoi || '', sdt: h.sdt || '', mg: h.mg || '',
+      lich: lich[r[0]] || [] });
+  });
+  return { ok: true, rows: rows.reverse() };
 }
 
 /* ===== LƯU TRÚ: ĐẾM SỐ LẦN NHẮC + GHI CHÚ TÌNH TRẠNG KHÁCH (dùng chung Admin & nhân viên) ===== */
