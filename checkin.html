@@ -1686,13 +1686,25 @@ function hdXuatLan(k){
 var HD_TRONG_KHONG_DO=['muc','phiHH','nhap'];   // ngày nhập cảnh không bắt buộc — chỉ kiểm tra hạn lưu trú   // ô được phép để trống
 function hdDo(v,k){ return !String(v==null?'':v).trim() && HD_TRONG_KHONG_DO.indexOf(k)<0; }
 function hdBoDo(el){ var t=!String(el.value||'').trim(); el.classList.toggle('thieu',t); if(el.parentNode) el.parentNode.classList.toggle('thieu',t); }
+// Ô tiền hiển thị 6,000,000 (lưu bên trong chỉ chữ số) · ô ngày luôn dd/mm/yyyy
+var HD_TIEN_K=['phong','coc','nuoc','dv','tpd1','tong','phiHH'];
+function hdPhay(v){ var d=String(v==null?'':v).replace(/\D/g,''); return d?Number(d).toLocaleString('en-US'):''; }
+function hdSetTien(i,k,el){
+  var cuoi=el.value.length-(el.selectionStart||0), d=el.value.replace(/\D/g,''); el.value=hdPhay(d);
+  try{ var p=Math.max(0,el.value.length-cuoi); el.setSelectionRange(p,p); }catch(e){}
+  HD[i][k]=d; hdCB(i);
+}
 function hdO(i,k,lbl,date,w){
-  var v=HD[i][k]; v=v==null?'':String(v); var d=hdDo(v,k);
+  var v=HD[i][k]; v=v==null?'':String(v); var d=hdDo(v,k), tien=HD_TIEN_K.indexOf(k)>=0;
+  if(tien){ v=hdPhay(v); HD[i][k]=String(HD[i][k]==null?'':HD[i][k]).replace(/\D/g,''); }
+  else if(date && /\d{4}\s*$/.test(v)){ var c=hdNgayChuan(v); if(c){ v=c; HD[i][k]=c; } }
   return '<label class="kpL'+(d?' thieu':'')+'" style="flex:1 1 '+(w||140)+'px"><span>'+lbl+'</span><input type="text" value="'+esc(v)+'" '+
-    (date?'inputmode="text" maxlength="10" placeholder="dd/mm/yyyy" onblur="hdNgayXong(this)" ':'')+'oninput="hdSet('+i+',\''+k+'\',this'+(date?',1':'')+');'+(HD_TRONG_KHONG_DO.indexOf(k)<0?'hdBoDo(this)':'')+'" class="hdI'+(d?' thieu':'')+'"></label>';
+    (date?'inputmode="text" maxlength="10" placeholder="dd/mm/yyyy" onblur="hdNgayXong(this)" ':'')+(tien?'inputmode="numeric" ':'')
+    +'oninput="'+(tien?'hdSetTien('+i+',\''+k+'\',this)':'hdSet('+i+',\''+k+'\',this'+(date?',1':'')+')')+';'+(HD_TRONG_KHONG_DO.indexOf(k)<0?'hdBoDo(this)':'')+'" class="hdI'+(d?' thieu':'')+'"></label>';
 }
 function hdOK(i,j,k,lbl,date,w,tuyChon){   // tuyChon: ô không bắt buộc (vd hộ chiếu của khách Việt Nam đã có CCCD)
   var v=HD[i].khach[j][k]; v=v==null?'':String(v); var d=!tuyChon && hdDo(v,k);
+  if(date && /\d{4}\s*$/.test(v)){ var c=hdNgayChuan(v); if(c){ v=c; HD[i].khach[j][k]=c; } }
   return '<label class="kpL'+(d?' thieu':'')+'" style="flex:1 1 '+(w||130)+'px"><span>'+lbl+'</span><input type="text" value="'+esc(v)+'" '+
     (date?'inputmode="text" maxlength="10" placeholder="dd/mm/yyyy" onblur="hdNgayXong(this)" ':'')+'oninput="hdSetK('+i+','+j+',\''+k+'\',this'+(date?',1':'')+');'+(!tuyChon&&HD_TRONG_KHONG_DO.indexOf(k)<0?'hdBoDo(this)':'')+'" class="hdI'+(d?' thieu':'')+'"></label>';
 }
