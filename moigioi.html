@@ -104,7 +104,7 @@
 </div>
 <div class="wrap" id="main"><p class="hint">Đang tải…</p></div>
 <div class="busy" id="busy"><div id="busyT">⏳ Đang xử lý…</div></div>
-<input type="file" id="fAnh" accept="image/*" style="display:none">
+<input type="file" id="fAnh" accept="image/*,application/pdf,.pdf" style="display:none">
 <input type="file" id="fCam" accept="image/*" capture="environment" style="display:none">
 <script src="canho-api.js"></script>
 <script src="dkkd.js"></script>
@@ -138,8 +138,8 @@ function tai() {
 function ve() {
   var H = '';
   if (OWNER) H += '<div class="card"><h3><span class="n">1</span>Nạp ảnh giấy ĐKKD</h3>'
-    + '<div class="hint">Chụp hoặc chọn ảnh <b>Giấy chứng nhận đăng ký hộ kinh doanh</b> của nhân viên môi giới. App tự đọc họ tên, tên hộ kinh doanh, mã số, điện thoại, trụ sở — bạn kiểm tra lại rồi bấm Lưu. Nếu mã số đã có trong danh sách, app cập nhật đúng người đó.</div>'
-    + '<div class="row" style="margin-top:10px"><button class="btn gold big" id="bCam">📷 Chụp ảnh ĐKKD</button><button class="btn big" id="bAnh">🖼 Chọn ảnh có sẵn</button></div>'
+    + '<div class="hint">Chụp ảnh hoặc chọn ảnh / <b>file PDF scan</b> <b>Giấy chứng nhận đăng ký hộ kinh doanh</b> của nhân viên môi giới. App tự đọc họ tên, tên hộ kinh doanh, mã số, điện thoại, trụ sở — bạn kiểm tra lại rồi bấm Lưu. Nếu mã số đã có trong danh sách, app cập nhật đúng người đó.</div>'
+    + '<div class="row" style="margin-top:10px"><button class="btn gold big" id="bCam">📷 Chụp ảnh ĐKKD</button><button class="btn big" id="bAnh">🖼 Chọn ảnh / file PDF</button></div>'
     + '<button class="btn ghost sm" id="bTay" style="width:100%;margin-top:8px">✍️ Nhập tay không cần ảnh</button></div>';
   if (F) H += phieu();
   H += '<div class="card"><h3><span class="n">' + (OWNER ? '2' : '1') + '</span>Danh sách nhân viên môi giới · ' + DS.length + ' người</h3>'

@@ -1,9 +1,26 @@
 // ===== LUXHOME · Đọc ảnh Giấy chứng nhận đăng ký HỘ KINH DOANH (ĐKKD) → thông tin nhân viên môi giới =====
-// LUX_DKKD.doc(file, onMsg) → Promise<{ten, hkd, ms, dt, dc, anh (dataURL đã nén), raw}>
+// LUX_DKKD.doc(file, onMsg)  — file: ảnh (JPG/PNG/HEIC…) hoặc PDF scan (đọc trang 1) → Promise<{ten, hkd, ms, dt, dc, anh (dataURL đã nén), raw}>
 (function (root) {
   var TESS_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js", worker = null;
   function loadScript(u) { return new Promise(function (ok, no) { var s = document.createElement("script"); s.src = u; s.onload = ok; s.onerror = function () { no(new Error("Không tải được bộ đọc chữ")); }; document.head.appendChild(s); }); }
+  // PDF (bản scan từ máy quét / app CamScanner, ACE Scanner…): vẽ trang 1 thành ảnh rồi đọc như ảnh chụp
+  var PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/";
+  function laPdf(file) { return /pdf$/i.test(file.type || "") || /\.pdf$/i.test(file.name || ""); }
+  function pdfAnh(file) {
+    return (window.pdfjsLib ? Promise.resolve() : loadScript(PDFJS + "pdf.min.js")).then(function () {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js";
+      return file.arrayBuffer();
+    }).then(function (buf) { return window.pdfjsLib.getDocument({ data: buf }).promise; })
+      .then(function (pdf) { return pdf.getPage(1); })
+      .then(function (pg) {
+        var v1 = pg.getViewport({ scale: 1 }), k = Math.min(4, 2400 / v1.width), v = pg.getViewport({ scale: k });
+        var c = document.createElement("canvas"); c.width = Math.round(v.width); c.height = Math.round(v.height);
+        var x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+        return pg.render({ canvasContext: x, viewport: v }).promise.then(function () { c.naturalWidth = c.width; c.naturalHeight = c.height; return c; });
+      }).catch(function (e) { throw new Error("Không mở được file PDF: " + (e && e.message || e)); });
+  }
   function img(file) {
+    if (laPdf(file)) return pdfAnh(file);
     return new Promise(function (ok, no) {
       var u = URL.createObjectURL(file), im = new Image();
       im.onload = function () { ok(im); }; im.onerror = function () { no(new Error("Không mở được ảnh")); }; im.src = u;
@@ -67,11 +84,16 @@
     // Trụ sở
     r.dc = sau(L, /Tr[ụu]\s*s[ởo][^:：]{0,25}[:：]/i, 2).split(/[ĐD]i\S{0,2}n\s*tho/i)[0].replace(/[,.\s]+$/, "")
       .replace(/\bT[ìi]nh\b/g, "Tỉnh").replace(/\bch[úu]ng\s+c[ưu]/gi, "chung cư").replace(/\bPh[ưu][ờo]ng\b/g, "Phường").replace(/\. Việt Nam$/, ", Việt Nam");
+    // bản scan PDF: dòng cuối của địa chỉ (vd "Khánh Hòa, Việt Nam") hay bị máy đọc tách ra chỗ khác → tìm lại
+    if (/(Tỉnh|Thành phố|TP\.?)$/i.test(r.dc)) {
+      var tiep = L.filter(function (x) { return x.indexOf(":") < 0 && /^[A-ZĐÀ-Ỹ][^:]{2,40}Vi[ệe]t\s*Nam\s*\.?$/.test(x); })[0];
+      if (tiep) r.dc = gon(r.dc + " " + tiep.replace(/\.$/, ""));
+    }
     // Tên hộ kinh doanh
     var h = sau(L, /ti[ếe]ng\s*Vi[ệe]t\s*[:：]/i, 1);
     var hau = (h.match(/-\s*([A-ZĐ]{1,5})\s*$/) || [])[1];
     var sach = h && !/[\[\]`{}|\\\/<>_~"”“]/.test(h) && r.ten && h.toUpperCase().indexOf(r.ten.split(" ").pop()) >= 0;
-    r.hkd = sach ? "Hộ kinh doanh " + title(h.replace(/^H[ỘỔỐO]\s*KINH\s*DOANH\s*/i, "")).replace(/- (\w+)$/, function (a, b) { return "- " + b.toUpperCase(); })
+    r.hkd = sach ? "Hộ kinh doanh " + title(h.replace(/^H[ỘỔỐO]\s*KINH\s*DOANH\s*/i, "")).replace(/\s*-\s*(\w+)$/, function (a, b) { return " - " + b.toUpperCase(); })
                  : (r.ten ? "Hộ kinh doanh " + title(r.ten) + (hau ? " - " + hau : "") : "");
     return r;
   }
