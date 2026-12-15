@@ -1893,6 +1893,96 @@ function bcXuat(){
     });
   }).catch(function(e){ toast('❌ '+String(e&&e.message||e)); });
 }
+/* ===== Cách kiểm tra thanh toán đợt 1: sao kê (chuẩn) hoặc ẢNH BILL (khớp bill là cho check-in) ===== */
+var BKM={ bill:false }; try{ BKM.bill=localStorage.getItem('ck_billmode')==='1'; }catch(e){}
+function bkCheDoHtml(){
+  return '<div class="hdC" style="margin-top:10px"><b>Cách kiểm tra thanh toán đợt 1</b>'
+    +'<label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;cursor:pointer"><input type="radio" name="bkM" '+(BKM.bill?'':'checked')+' onchange="bkCheDo(0)" style="margin-top:3px"><span><b>🏦 Đối chiếu sao kê ngân hàng</b> (chuẩn) — tiền phải có trong sao kê mới Đạt</span></label>'
+    +'<label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;cursor:pointer"><input type="radio" name="bkM" '+(BKM.bill?'checked':'')+' onchange="bkCheDo(1)" style="margin-top:3px"><span><b>🧾 Kiểm tra bằng ảnh bill chuyển khoản</b> — bill khớp tiền đợt 1 là <b>cho check-in</b> (ghi file QLKH). Hợp đồng vẫn treo ở danh sách tới khi có sao kê xác nhận.</span></label>'
+    +'<button class="btn o" style="width:100%;margin-top:10px" onclick="rsMo()">🔁 Rà soát lại toàn bộ thanh toán HĐ check-in theo khoảng thời gian (với sao kê)</button></div>';
+}
+function bkCheDo(v){ BKM.bill=!!v; try{ localStorage.setItem('ck_billmode',v?'1':'0'); }catch(e){} TD_SIG=''; bkVe(); toast(v?'🧾 Kiểm tra theo ảnh bill — bấm KIỂM TRA DANH SÁCH CHECKIN':'🏦 Kiểm tra theo sao kê ngân hàng'); }
+
+/* ===== 🔁 RÀ SOÁT LẠI THANH TOÁN theo khoảng thời gian (mọi hợp đồng đã nạp, kể cả đã Đạt / đã ghi file) ===== */
+var RS={ kq:[] };
+function rsNg(d){ return kp2(d.getDate())+'/'+kp2(d.getMonth()+1)+'/'+d.getFullYear(); }
+function rsMo(){
+  var m=document.getElementById('rsM'); if(m) m.remove();
+  m=document.createElement('div'); m.id='rsM'; m.style.cssText='position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:12px';
+  var n=new Date(), d1=new Date(n.getFullYear(),n.getMonth()-1,1);
+  m.innerHTML='<div style="background:var(--card,#fff);border-radius:16px;width:min(1100px,100%);padding:14px;box-shadow:0 20px 50px rgba(0,0,0,.3)">'
+    +'<div style="display:flex;align-items:center;gap:8px"><b style="font-size:1.06rem;flex:1">🔁 Rà soát lại thanh toán đợt 1 với sao kê</b><button class="btn o" style="width:auto;padding:6px 12px" onclick="document.getElementById(\'rsM\').remove()">✕ Đóng</button></div>'
+    +'<div class="lb" style="margin-top:10px">① Thời gian kiểm tra (theo ngày vào / check-in)</div>'
+    +'<div class="row2" style="align-items:flex-end;flex-wrap:wrap"><label style="flex:1 1 130px"><span class="hint">Từ ngày</span><input id="rsTu" value="'+rsNg(d1)+'" placeholder="dd/mm/yyyy" maxlength="10"></label>'
+    +'<label style="flex:1 1 130px"><span class="hint">Đến ngày</span><input id="rsDen" value="'+rsNg(n)+'" placeholder="dd/mm/yyyy" maxlength="10"></label></div>'
+    +'<div class="lb" style="margin-top:10px">② Sao kê</div><div id="rsSK"></div>'
+    +'<button class="btn big ok" style="margin-top:10px" onclick="rsChay()">🔎 RÀ SOÁT</button>'
+    +'<div id="rsKQ" style="margin-top:12px"></div></div>';
+  document.body.appendChild(m); rsSKVe();
+}
+function rsSKVe(){
+  var el=document.getElementById('rsSK'); if(!el) return;
+  var t=TT.sk.map(function(x){ return ttNgay(x.ngay); }).filter(Boolean);
+  el.innerHTML=(TT.sk.length?'<div class="kpW g">🏦 Đang có '+TT.skFiles.length+' file sao kê · '+TT.sk.length+' giao dịch tiền vào'+(t.length?' · từ <b>'+rsNg(new Date(Math.min.apply(null,t)))+'</b> đến <b>'+rsNg(new Date(Math.max.apply(null,t)))+'</b>':'')+'</div>'
+      :'<div class="kpW y">Chưa có sao kê — chọn file sao kê (Excel tải từ ngân hàng) phủ khoảng thời gian cần rà soát.</div>')
+    +(TOK?'':'<button class="btn o" style="margin-top:6px;width:100%" onclick="document.getElementById(\'ttSK\').click()">🏦 '+(TT.sk.length?'Thêm':'Chọn')+' file sao kê</button>');
+}
+function rsChay(){
+  if(!TT.sk.length){ toast('Chưa có sao kê — chọn file sao kê trước'); return; }
+  var el=document.getElementById('rsKQ'); el.innerHTML='<p class="muted">⏳ Đang lấy các hợp đồng trong khoảng thời gian…</p>';
+  luxApi('tdreport', tdAuth({ tu:document.getElementById('rsTu').value.trim(), den:document.getElementById('rsDen').value.trim(), full:1 }), true).then(function(d){
+    if(!d||!d.ok){ el.innerHTML='<div class="kpW r">'+esc((d&&(d.msg||d.err))||'Lỗi')+'</div>'; return; }
+    var ds=[], boQua=[];
+    (d.rows||[]).forEach(function(r){ var h=null; try{ h=JSON.parse(r.data||'null'); }catch(e){}
+      if(!h||!h.khach||!h.khach.length||!h.room){ boQua.push(r); return; }
+      h.file=r.file; h.st0=r.st; h.qlkh0=r.qlkh; h.ck=h.ck||[]; try{ hdSuaDot1(h); }catch(e){} ds.push(h); });
+    if(!ds.length){ el.innerHTML='<p class="muted">Không có hợp đồng nào có dữ liệu trong khoảng này.</p>'; return; }
+    var gs=ds.map(function(h){ return { c:chuanHoa(hdRows(h)[0]), dot:null, thang:'', _h:h }; });
+    var bills=[]; ds.forEach(function(h){ h.ck.forEach(function(c){ bills.push({ room:String(h.room).toUpperCase(), so:c.so, ngay:c.ngay||'', nd:c.nd||'' }); }); });
+    RS.kq=ttKiemTra(gs, bills, TT.sk); RS.boQua=boQua; rsVe();
+  }).catch(function(){ el.innerHTML='<div class="kpW r">Không kết nối được máy chủ</div>'; });
+}
+function rsLoai(k){ if(k.loi.length) return /THIẾU|KHÔNG có trong sao kê|không thấy tiền/i.test(k.loi.join(' '))?'thieu':'sai'; if(k.chuaSK) return 'chuask'; return /THỪA/.test(k.canh.join(' '))?'thua':'dat'; }
+function rsVe(){
+  var el=document.getElementById('rsKQ'), K=RS.kq; if(!el) return;
+  var M={ dat:['✅ Đạt (khớp sao kê)','#15803d'], thua:['🟢 Đạt — khách chuyển thừa','#0f766e'], chuask:['⏳ Chưa có sao kê ngày chuyển','#b45309'], thieu:['⛔ Thiếu / không có trong sao kê','#b91c1c'], sai:['⛔ Sai dữ liệu hợp đồng','#7c2d12'] };
+  var dem={}; K.forEach(function(k){ var l=rsLoai(k); dem[l]=(dem[l]||0)+1; });
+  el.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;font-size:.86rem">'+Object.keys(M).map(function(l){ return '<span style="border:1px solid var(--line,#ddd);border-radius:10px;padding:6px 10px"><b style="color:'+M[l][1]+'">'+(dem[l]||0)+'</b> '+M[l][0]+'</span>'; }).join('')+'</div>'
+    +(RS.boQua&&RS.boQua.length?'<div class="hint">Bỏ qua '+RS.boQua.length+' hợp đồng không có dữ liệu khách ('+RS.boQua.slice(0,8).map(function(r){ return esc(r.room); }).join(', ')+(RS.boQua.length>8?'…':'')+')</div>':'')
+    +'<div class="row2" style="margin-top:8px;flex-wrap:wrap"><button class="btn ok" style="flex:1 1 220px" onclick="rsLuu()">💾 Cập nhật trạng thái thanh toán lên danh sách</button><button class="btn o" style="flex:1 1 160px" onclick="rsXuat()">📤 Xuất Excel</button></div>'
+    +K.map(function(k){ var l=rsLoai(k), h=k.g._h;
+      return '<div style="border:1px solid var(--line,#ddd);border-left:5px solid '+M[l][1]+';border-radius:12px;padding:8px 10px;margin-top:8px">'
+        +'<div style="display:flex;gap:8px;flex-wrap:wrap"><b>🚪 '+esc(k.room)+'</b><span class="muted">'+esc(k.ten)+' · vào '+esc(k.ngay||'?')+'</span><b style="margin-left:auto;color:'+M[l][1]+'">'+M[l][0]+'</b></div>'
+        +'<div class="muted" style="font-size:.82rem">Phải thu đợt 1 '+fm0(k.expAB)+' · đã xác nhận '+fm0(k.tong)+(h.st0?' · trạng thái cũ: '+esc(h.st0):'')+(h.qlkh0?' · 📁 '+esc(h.qlkh0):'')+'</div>'
+        +k.loi.map(function(x){ return '<div style="font-size:.8rem;color:#b91c1c">⛔ '+esc(x)+'</div>'; }).join('')
+        +k.canh.filter(function(x){ return !/^Chưa tải sao kê/.test(x); }).map(function(x){ return '<div style="font-size:.8rem;color:#b45309">⚠️ '+esc(x)+'</div>'; }).join('')+'</div>'; }).join('');
+}
+function rsLuu(){
+  var K=RS.kq; if(!K.length) return;
+  var ha=K.filter(function(k){ return k.g._h.st0==='Đạt' && (k.loi.length||k.chuaSK); }).length;
+  if(!confirm('Cập nhật trạng thái thanh toán đợt 1 của '+K.length+' hợp đồng theo kết quả rà soát?'+(ha?'\n\n'+ha+' hợp đồng đang "Đạt" có kết quả khác — máy chủ chỉ đổi khi sao kê xác nhận rõ.':''))) return;
+  var res=K.map(function(k){ return { room:k.room, ngay:k.ngay, ok:!k.loi.length, sk:!k.chuaSK, detail:'[Rà soát '+rsNg(new Date())+'] '+(k.loi.length?k.loi:k.ok).join(' · ') }; });
+  luxApi('tdsave', tdAuth({ results:res }), true).then(function(d){ if(d&&d.ok){ toast('✅ Đã cập nhật '+(d.n||0)+' hợp đồng',4000); tdTai(); } else toast('⛔ '+((d&&(d.msg||d.err))||'Không lưu được')); })
+    .catch(function(){ toast('Không kết nối được máy chủ'); });
+}
+function rsXuat(){
+  var K=RS.kq; if(!K.length) return;
+  tkExcelJS().then(function(ExcelJS){
+    var wb=new ExcelJS.Workbook(), ws=wb.addWorksheet('Ra soat'), F={ name:'Times New Roman', size:12 }, B={ top:{style:'thin'}, left:{style:'thin'}, bottom:{style:'thin'}, right:{style:'thin'} };
+    var H=['STT','Phòng','Khách chính','Ngày vào','Phải thu đợt 1','Đã xác nhận','Kết quả','Lỗi / thiếu','Cảnh báo','Trạng thái cũ','File QLKH'], W=[6,11,28,12,15,15,26,50,50,16,30];
+    var tu=document.getElementById('rsTu').value, den=document.getElementById('rsDen').value;
+    ws.mergeCells(1,1,1,H.length); ws.getCell(1,1).value='LUXHOME · RÀ SOÁT THANH TOÁN ĐỢT 1 · ngày vào '+tu+' – '+den+' · '+TT.skFiles.map(function(f){ return f.name; }).join(', '); ws.getCell(1,1).font=Object.assign({},F,{bold:true,size:13});
+    H.forEach(function(h,i){ var c=ws.getCell(2,i+1); c.value=h; c.font=Object.assign({},F,{bold:true}); c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFFF00'}}; c.border=B; c.alignment={horizontal:'center',vertical:'middle',wrapText:true}; ws.getColumn(i+1).width=W[i]; });
+    var L={ dat:'Đạt', thua:'Đạt - thừa', chuask:'Chưa có sao kê', thieu:'Thiếu / không có trong sao kê', sai:'Sai dữ liệu' };
+    K.forEach(function(k,i){ var h=k.g._h, r=[i+1,k.room,k.ten,k.ngay,k.expAB||0,k.tong||0,L[rsLoai(k)],k.loi.join('\n'),k.canh.join('\n'),h.st0||'',h.qlkh0||''];
+      var row=ws.getRow(i+3); r.forEach(function(v,j){ var c=row.getCell(j+1); c.value=v; c.font=F; c.border=B; c.alignment={vertical:'top',wrapText:true}; if(j===4||j===5) c.numFmt='#,##0'; }); });
+    ws.views=[{ state:'frozen', ySplit:2 }];
+    return wb.xlsx.writeBuffer().then(function(buf){
+      var name='RaSoat_ThanhToan_'+tu.replace(/\//g,'.')+'-'+den.replace(/\//g,'.')+'.xlsx', url=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+      var a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(url); },4000); toast('✅ Đã xuất '+name,4000);
+    });
+  }).catch(function(e){ toast('❌ '+String(e&&e.message||e)); });
+}
 /* ===== THEO DÕI THANH TOÁN ĐỢT 1 (bảng trên máy chủ) ===== */
 var TD=[], TD_URL='';
 function tdAuth(o){ if(TOK){ o.tok=TOK; o.dev=devId(); o.devname=devName(); } else o.ckpw=PW; return o; }
@@ -2018,6 +2108,7 @@ function bkVe(){
         +'<label class="hint" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="bkNho" checked> Nhớ mật khẩu trên máy này</label></div>':'')
       +(TOK?'':'<button class="btn" onclick="document.getElementById(\'ttSK\').click()">🏦 Chọn file sao kê (Excel tải từ ngân hàng)</button>');
     if(TOK && !TT.skFiles.length) s2.innerHTML='<p class="hint" style="margin:0 0 6px">⏳ Admin chưa tải sao kê — khi Admin tải lên, sao kê tự hiện ở đây để bạn bấm kiểm tra.</p>';
+    s2.innerHTML+=bkCheDoHtml(); rsSKVe();
   }
   var nut=document.getElementById('bkNut'), cho=TD.filter(function(x){ return x.st!=='Đạt' || !x.qlkh; }).length;
   if(nut){
@@ -2030,17 +2121,17 @@ function bkVe(){
   if(!ds.length){ s3.innerHTML=bkBoQuaHtml()+'<p class="muted">Không có hợp đồng nào đang chờ kiểm tra'+(bkBoQua().length?' (ngoài các hợp đồng chưa đọc được khách ở trên)':'')+'.</p>'; bkThangLink(); return; }
   var gs=ds.map(function(h){ var r=chuanHoa(hdRows(h)[0]); return { c:r, dot:null, thang:'', _h:h }; });
   var bills=[]; ds.forEach(function(h){ (h.ck||[]).forEach(function(c){ bills.push({ room:String(h.room).toUpperCase(), so:c.so, ngay:c.ngay||'', nd:c.nd||'' }); }); });
-  var KQ=[]; try{ KQ=ttKiemTra(gs, bills, TT.sk); }catch(e){ KQ=[]; }
-  KQ.forEach(function(k){ var h=k.g._h; h.kq={ ok:!k.loi.length, sk:TT.sk.length>0 && !k.chuaSK, loi:k.loi, okL:k.ok, canh:k.canh, can:k.expAB, nhan:k.tong }; });
+  var KQ=[]; try{ KQ=ttKiemTra(gs, bills, BKM.bill?[]:TT.sk); }catch(e){ KQ=[]; }
+  KQ.forEach(function(k){ var h=k.g._h; h.kq={ ok:!k.loi.length, sk:!BKM.bill && TT.sk.length>0 && !k.chuaSK, choCI:BKM.bill && !k.loi.length, loi:k.loi, okL:k.ok, canh:k.canh, can:k.expAB, nhan:k.tong }; });
   ds.forEach(function(h){ if(!h.kq) return; h.kq.ttOk=h.kq.ok; h.kq.thieu=bkThieu(h); if(h.kq.thieu.length) h.kq.ok=false; });
-  if(TT.sk.length) tdGui(KQ);
+  if(TT.sk.length||BKM.bill) tdGui(KQ);
   bkTrangThai(ds);
   setTimeout(bkNapVe,0);
   var nDat=ds.filter(function(h){ return h.kq&&h.kq.ok; }).length;
   s3.innerHTML=bkBoQuaHtml()+'<div class="hdBar2" style="margin-top:0"><span style="margin-right:auto;font-weight:700">🔎 Đợt kiểm tra '+(BK.lan?tfLan(BK.lan):'')+' · '+ds.length+' hợp đồng · <span style="color:#15803d">'+nDat+' đạt</span> · <span style="color:#b91c1c">'+(ds.length-nDat)+' không đạt</span></span><button class="btn o" onclick="bkXuat()">📤 Xuất Excel đợt kiểm tra này</button></div>'+ds.map(function(h){
     var q=h.kq||{ ok:false, loi:['Chưa tính được'], okL:[], canh:[] }, td=tdTim(h);
-    var mau = q.ok ? (q.sk ? 'xanh' : 'vang') : 'do', nhan, thieu=q.thieu||[];
-    nhan = mau==='xanh' ? '✅ ĐẠT YÊU CẦU — thanh toán đợt 1 khớp sao kê, đủ dữ liệu' : q.ttOk===false ? '⛔ KHÔNG ĐẠT — thanh toán đợt 1 chưa đúng'+(thieu.length?' · thiếu dữ liệu':'') : thieu.length ? '⛔ KHÔNG ĐẠT — THIẾU DỮ LIỆU (thanh toán đã khớp)' : '⏳ BILL CHUYỂN KHOẢN KHỚP tiền thanh toán đợt 1 — CHƯA CÓ SAO KÊ kiểm tra (tải sao kê có các ngày chuyển khoản rồi kiểm tra lại)';
+    var mau = q.ok ? ((q.sk||q.choCI) ? 'xanh' : 'vang') : 'do', nhan, thieu=q.thieu||[];
+    nhan = mau==='xanh' ? (q.choCI&&!q.sk ? '✅ ĐẠT THEO ẢNH BILL — cho check-in (chưa đối chiếu sao kê)' : '✅ ĐẠT YÊU CẦU — thanh toán đợt 1 khớp sao kê, đủ dữ liệu') : q.ttOk===false ? '⛔ KHÔNG ĐẠT — thanh toán đợt 1 chưa đúng'+(thieu.length?' · thiếu dữ liệu':'') : thieu.length ? '⛔ KHÔNG ĐẠT — THIẾU DỮ LIỆU (thanh toán đã khớp)' : '⏳ BILL CHUYỂN KHOẢN KHỚP tiền thanh toán đợt 1 — CHƯA CÓ SAO KÊ kiểm tra (tải sao kê có các ngày chuyển khoản rồi kiểm tra lại)';
     var btn=bk2Buoc(h, q);
     btn='<button class="btn o" style="margin-top:10px;width:100%" onclick="hdXem('+h.id+')">👁 Xem lại hợp đồng</button>'+btn;
     return '<div class="bkC '+mau+'"><div class="t">🚪 '+esc(h.room)+loaiTag(h.room)+' · '+esc((h.khach[0]||{}).ten||'')+(h.khach.length>1?' +'+(h.khach.length-1)+' khách':'')+'</div>'
@@ -2099,7 +2190,7 @@ function gtKiemTra(h){
   return { ok:!loi.length, loi:loi, okL:ok };
 }
 function bk2Buoc(h, q){
-  var gt=h.gt=gtKiemTra(h), tt=!!(q.ttOk && q.sk), h1=h.qlkh, h2=h.qlkh2;
+  var gt=h.gt=gtKiemTra(h), tt=!!(q.ttOk && (q.sk||q.choCI)), h1=h.qlkh, h2=h.qlkh2;
   var o='<div class="hdC" style="margin-top:10px;border:2px solid '+(gt.ok?'#15803d':'#b91c1c')+'"><b>① GIẤY TỜ & HẠN LƯU TRÚ / VISA: '+(gt.ok?'<span style="color:#15803d">ĐẠT</span>':'<span style="color:#b91c1c">CHƯA ĐẠT</span>')+'</b>'
     +gt.loi.map(function(x){ return '<div class="l lbad">⛔ '+esc(x)+'</div>'; }).join('')+gt.okL.map(function(x){ return '<div class="l lok">✓ '+esc(x)+'</div>'; }).join('');
   if(h1==='ok') o+='<div class="kpW g">📁 Đã ghi khách vào file (cột O–U tô đen · '+(h2==='ok'?'đã điền thanh toán':'chưa KT thanh toán')+')'+(h.qlkhRows?' · dòng '+h.qlkhRows.join(', '):'')+'</div>';
@@ -2107,7 +2198,7 @@ function bk2Buoc(h, q){
   else if(h1==='dang') o+='<button class="btn" disabled>⏳ Đang gửi…</button>';
   else o+='<button class="btn'+(gt.ok?' ok':'')+'"'+(gt.ok?'':' style="background:linear-gradient(135deg,#ef4444,#b91c1c)"')+' onclick="bkB1('+h.id+')">'
     +(gt.ok?'✅ ① Cho khách check-in (chưa KT thanh toán) — '+(TOK?'gửi Admin duyệt':'ghi vào file'):'⚠️ Giấy tờ chưa đạt — vẫn '+(TOK?'gửi Admin duyệt':'ghi vào file'))+'</button>';
-  o+='</div><div class="hdC" style="margin-top:8px;border:2px solid '+(h2==='ok'?'#15803d':tt?'#15803d':'#cbd5e1')+'"><b>② THANH TOÁN ĐỢT 1: '+(tt?'<span style="color:#15803d">ĐẠT (khớp sao kê)</span>':q.sk?'<span style="color:#b91c1c">CHƯA ĐẠT</span>':'<span style="color:#b45309">CHƯA KIỂM TRA (chưa có sao kê)</span>')+'</b>';
+  o+='</div><div class="hdC" style="margin-top:8px;border:2px solid '+(h2==='ok'?'#15803d':tt?'#15803d':'#cbd5e1')+'"><b>② THANH TOÁN ĐỢT 1: '+(tt?'<span style="color:#15803d">'+(q.sk?'ĐẠT (khớp sao kê)':'ĐẠT THEO ẢNH BILL — cho check-in')+'</span>':q.sk?'<span style="color:#b91c1c">CHƯA ĐẠT</span>':'<span style="color:#b45309">CHƯA KIỂM TRA (chưa có sao kê)</span>')+'</b>';
   if(h2==='ok') o+='<div class="kpW g">✅ Đã điền cột O–U vào file — hoàn tất check-in 2 bước</div>';
   else if(h2==='pend') o+='<div class="kpW y">📨 Đã gửi Admin duyệt bước ② (điền O–U) — chờ duyệt</div>';
   else if(h2==='dang') o+='<button class="btn" disabled>⏳ Đang gửi…</button>';
@@ -2139,7 +2230,7 @@ function bkB2(id){
 }
 function bkAdd(id, force){
   var h=HD.filter(function(x){ return x.id===id; })[0]; if(!h) return;
-  var q=h.kq||{}, ok=q.ok&&q.sk;
+  var q=h.kq||{}, ok=q.ok&&(q.sk||q.choCI);
   if(!force && !ok && !confirm('Hợp đồng '+h.room+' CHƯA ĐẠT đối chiếu thanh toán đợt 1:\n\n'+(q.loi&&q.loi.length?q.loi.join('\n'):'Chưa đối chiếu sao kê')+'\n\nVẫn nạp khách vào file Quản lý khách hàng?')) return;
   h.qlkh='dang'; bkVe();
   bkGhi(h, force).then(function(r){
@@ -2259,7 +2350,7 @@ function bkXuatFile(ds, lan, nguoi, skTen){
     });
   }).catch(function(e){ toast('❌ '+String(e&&e.message||e)); });
 }
-function bkDat(){ return bkHD().filter(function(h){ return h.kq && h.kq.ok && h.kq.sk && (!h.qlkh || h.qlkh===''); }); }
+function bkDat(){ return bkHD().filter(function(h){ return h.kq && h.kq.ok && (h.kq.sk||h.kq.choCI) && (!h.qlkh || h.qlkh===''); }); }
 function bkNapVe(){
   var w=document.getElementById('bkB4'), el=document.getElementById('bkNap'), el5=document.getElementById('bkFile');
   if(!w||!el) return;
@@ -2409,7 +2500,7 @@ function bkNapTatCa(){
 var TD_SIG='';
 function tdGui(KQ){
   if(!window.luxApi||!KQ||!KQ.length) return;
-  var res=KQ.map(function(k){ return { room:k.room, ngay:k.ngay, ok:!k.loi.length, sk:TT.sk.length>0 && !k.chuaSK, detail:(k.loi.length?k.loi:k.ok).join(' · ') }; });
+  var res=KQ.map(function(k){ return { room:k.room, ngay:k.ngay, ok:!k.loi.length, sk:!BKM.bill && TT.sk.length>0 && !k.chuaSK, detail:(BKM.bill?'[Theo ảnh bill] ':'')+(k.loi.length?k.loi:k.ok).join(' · ') }; });
   var sig=JSON.stringify(res); if(sig===TD_SIG) return; TD_SIG=sig;
   luxApi('tdsave',tdAuth({results:res}),true).then(function(d){ if(d&&d.ok&&d.n) tdTai(); }).catch(function(){});
 }

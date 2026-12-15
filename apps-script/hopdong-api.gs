@@ -361,7 +361,7 @@ function tdReport_(p) {
     rows.push({ file: r[0], room: r[1], toa: r[2], thang: r[3], start: r[4], end: h.end || '', at: r[5], by: r[6], st: r[7] || 'Chưa kiểm tra', detail: r[8], checked: r[9], qlkh: r[10] || '',
       khach: (h.khach || []).map(k => ({ ten: k.ten || '', qt: k.nn === false ? 'Việt Nam' : (k.nuoc || ''), gt: k.hc || k.cccd || '', ns: k.ns || '' })),
       gia: h.phong || '', coc: h.coc || '', tpd1: h.tpd1 || '', tong: h.tong || '', soNguoi: h.soNguoi || '', sdt: h.sdt || '', mg: h.mg || '',
-      lich: lich[r[0]] || [] });
+      lich: lich[r[0]] || [], data: p.full ? (r[11] || '') : undefined });
   });
   return { ok: true, rows: rows.reverse() };
 }
