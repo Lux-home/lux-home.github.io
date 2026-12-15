@@ -131,30 +131,56 @@ function tai() {
   $('main').innerHTML = '<p class="hint">Đang tải danh sách…</p>';
   luxApi('mgds', auth({}), true).then(function (r) {
     if (!r || !r.ok) { showLogin((r && r.msg) || 'Không có quyền'); return; }
-    DS = r.list || []; OWNER = !!r.owner; try { localStorage.setItem('luxMG', JSON.stringify(DS)); } catch (e) {}
+    DS = r.list || []; OWNER = !!r.owner; PEND = r.pend || []; try { localStorage.setItem('luxMG', JSON.stringify(DS)); } catch (e) {}
     ve();
   }).catch(function () { $('main').innerHTML = '<div class="msg err show">Không kết nối được máy chủ</div>'; });
 }
 function ve() {
   var H = '';
-  if (OWNER) H += '<div class="card"><h3><span class="n">1</span>Nạp ảnh giấy ĐKKD</h3>'
+  H += choHtml();
+  H += '<div class="card"><h3><span class="n">1</span>Nạp ảnh giấy ĐKKD</h3>' + (OWNER ? '' : '<div class="msg warn show">🔒 Bạn thêm / sửa / xoá được, nhưng mọi thay đổi phải <b>chờ Admin duyệt</b> mới vào danh sách.</div>')
     + '<div class="hint">Chụp ảnh hoặc chọn ảnh / <b>file PDF scan</b> <b>Giấy chứng nhận đăng ký hộ kinh doanh</b> của nhân viên môi giới. App tự đọc họ tên, tên hộ kinh doanh, mã số, điện thoại, trụ sở — bạn kiểm tra lại rồi bấm Lưu. Nếu mã số đã có trong danh sách, app cập nhật đúng người đó.</div>'
     + '<div class="row" style="margin-top:10px"><button class="btn gold big" id="bCam">📷 Chụp ảnh ĐKKD</button><button class="btn big" id="bAnh">🖼 Chọn ảnh / file PDF</button></div>'
     + '<button class="btn ghost sm" id="bTay" style="width:100%;margin-top:8px">✍️ Nhập tay không cần ảnh</button></div>';
   if (F) H += phieu();
-  H += '<div class="card"><h3><span class="n">' + (OWNER ? '2' : '1') + '</span>Danh sách nhân viên môi giới · ' + DS.length + ' người</h3>'
+  H += '<div class="card"><h3><span class="n">2</span>Danh sách nhân viên môi giới · ' + DS.length + ' người</h3>'
     + (DS.length ? DS.map(function (m) {
       return '<div class="mg"><div class="t"><b>' + esc(m.ten) + '</b><small>' + esc([m.hkd, m.ms ? 'Mã số HKD ' + m.ms : '', m.dt ? 'ĐT ' + m.dt : ''].filter(Boolean).join(' · ')) + '</small>'
         + (m.dc ? '<small>📍 ' + esc(m.dc) + '</small>' : '') + (m.anh && OWNER ? '<small><a href="' + esc(m.anh) + '" target="_blank" rel="noopener">📄 Xem ảnh ĐKKD (Drive)</a></small>' : '') + '</div>'
-        + (OWNER ? '<button class="btn sm ghost" data-sua="' + esc(m.id) + '">Sửa</button>' : '') + '</div>';
+        + (PEND.some(function (q) { return q.id === m.id; }) ? '<span class="hint" style="white-space:nowrap">⏳ chờ duyệt</span> ' : '') + '<button class="btn sm ghost" data-sua="' + esc(m.id) + '">Sửa</button></div>';
     }).join('') : '<div class="hint">Chưa có ai.</div>') + '</div>';
   $('main').innerHTML = H;
-  if (OWNER) {
+  {
     $('bCam').onclick = function () { $('fCam').click(); }; $('bAnh').onclick = function () { $('fAnh').click(); };
     $('bTay').onclick = function () { F = { id: '', ten: '', hkd: '', ms: '', dt: '', dc: '' }; ve(); cuon(); };
   }
   document.querySelectorAll('[data-sua]').forEach(function (b) { b.onclick = function () { F = Object.assign({}, DS.filter(function (x) { return x.id === b.dataset.sua; })[0]); ve(); cuon(); }; });
+  document.querySelectorAll('[data-duyet]').forEach(function (b) { b.onclick = function () { duyet(b.dataset.duyet, b.dataset.ok === '1'); }; });
   if (F) gan();
+}
+var PEND = [];
+function choHtml() {
+  if (!PEND.length) return '';
+  var K = { ten: 'Họ tên', hkd: 'Hộ kinh doanh', ms: 'Mã số', dt: 'Điện thoại', dc: 'Trụ sở' }, LB = { them: '➕ THÊM', sua: '✏️ SỬA', xoa: '🗑 XOÁ' };
+  return '<div class="card" style="border:2px solid #b45309"><h3>⏳ ' + (OWNER ? 'Đề xuất chờ bạn duyệt' : 'Đề xuất của bạn đang chờ Admin duyệt') + ' · ' + PEND.length + '</h3>'
+    + PEND.map(function (q) {
+      var o = q.o || {}, c = q.cu || {}, diff = '';
+      if (q.kind === 'xoa') diff = '<small>Xoá: <b>' + esc(c.ten) + '</b> · ' + esc([c.hkd, c.ms].filter(Boolean).join(' · ')) + '</small>';
+      else diff = (Object.keys(K).filter(function (k) { return q.kind === 'them' ? o[k] : String(o[k] || '') !== String(c[k] || ''); })
+        .map(function (k) { return '<small>' + K[k] + ': ' + (q.kind === 'sua' ? '<s style="color:#b91c1c">' + esc(c[k] || '(trống)') + '</s> → ' : '') + '<b style="color:#15803d">' + esc(o[k] || '(trống)') + '</b></small>'; }).join('')
+        + (o.anh ? '<small><a href="' + esc(o.anh) + '" target="_blank" rel="noopener">📄 Ảnh ĐKKD mới (Drive)</a></small>' : '')) || '<small>(không đổi gì)</small>';
+      return '<div class="mg"><div class="t"><b>' + LB[q.kind] + ' · ' + esc((o.ten || c.ten || '').toUpperCase()) + '</b><small>Gửi bởi ' + esc((q.who || {}).ten || '?') + ' · ' + esc(q.at) + '</small>' + diff + '</div>'
+        + (OWNER ? '<div style="display:flex;flex-direction:column;gap:6px"><button class="btn sm gold" data-duyet="' + esc(q.pid) + '" data-ok="1">✓ Duyệt</button><button class="btn sm ghost" style="color:var(--red);border-color:var(--red)" data-duyet="' + esc(q.pid) + '" data-ok="0">✕ Từ chối</button></div>' : '') + '</div>';
+    }).join('') + '</div>';
+}
+function duyet(pid, ok) {
+  var ly = '';
+  if (!ok) { ly = prompt('Lý do từ chối (nhân viên sẽ thấy):', ''); if (ly === null) return; }
+  busy(ok ? '⏳ Đang duyệt…' : '⏳ Đang từ chối…');
+  luxApi('mgduyet', auth({ pid: pid, ok: ok ? 1 : 0, ly: ly }), true).then(function (r) {
+    busy(); if (!r || !r.ok) { alert('Không xử lý được: ' + ((r && (r.msg || r.err)) || '')); tai(); return; }
+    DS = r.list; PEND = r.pend || []; luuMay(); ve();
+  }).catch(function () { busy(); alert('Không kết nối được máy chủ'); });
 }
 function cuon() { var c = $('phieu'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 function phieu() {
@@ -164,8 +190,8 @@ function phieu() {
     + i('ten', 'Họ và tên chủ hộ (in trên hợp đồng)', 'VD: NGUYỄN THỊ THÙY LIÊN') + i('hkd', 'Tên hộ kinh doanh', 'VD: Hộ kinh doanh Nguyễn Thị Thùy Liên - NT')
     + '<div class="row"><div>' + i('ms', 'Mã số hộ kinh doanh') + '</div><div>' + i('dt', 'Điện thoại') + '</div></div>' + i('dc', 'Trụ sở (không in lên HĐ)')
     + (F.anhMoi ? '<img class="prev" src="' + F.anhMoi + '" alt="Ảnh ĐKKD">' : (F.anh ? '<div class="hint" style="margin-top:8px"><a href="' + esc(F.anh) + '" target="_blank" rel="noopener">📄 Ảnh ĐKKD đã lưu (Drive)</a> · nạp ảnh mới để thay</div>' : ''))
-    + '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" id="fLuu" style="flex:2">💾 Lưu vào danh sách</button><button class="btn ghost" id="fHuy" style="flex:1">Huỷ</button></div>'
-    + (F.id ? '<button class="btn sm ghost" id="fXoa" style="width:100%;margin-top:8px;color:var(--red);border-color:var(--red)">Xoá khỏi danh sách</button>' : '') + '</div>';
+    + '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" id="fLuu" style="flex:2">' + (OWNER ? '💾 Lưu vào danh sách' : '📤 Gửi Admin duyệt') + '</button><button class="btn ghost" id="fHuy" style="flex:1">Huỷ</button></div>'
+    + (F.id ? '<button class="btn sm ghost" id="fXoa" style="width:100%;margin-top:8px;color:var(--red);border-color:var(--red)">' + (OWNER ? 'Xoá khỏi danh sách' : 'Đề xuất xoá (chờ Admin duyệt)') + '</button>' : '') + '</div>';
 }
 function gan() {
   ['ten', 'hkd', 'ms', 'dt', 'dc'].forEach(function (k) { $('f_' + k).oninput = function () { F[k] = this.value; this.classList.remove('chg'); }; });
@@ -174,7 +200,7 @@ function gan() {
   if ($('fXoa')) $('fXoa').onclick = function () {
     if (!confirm('Xoá ' + F.ten + ' khỏi danh sách môi giới?\n(Hợp đồng đã tạo trước đó không bị ảnh hưởng)')) return;
     busy('⏳ Đang xoá…');
-    luxApi('mgxoa', auth({ id: F.id }), true).then(function (r) { busy(); if (r && r.ok) { DS = r.list; F = null; luuMay(); ve(); } else alert('Không xoá được'); }).catch(function () { busy(); alert('Không kết nối được máy chủ'); });
+    luxApi('mgxoa', auth({ id: F.id }), true).then(function (r) { busy(); if (r && r.ok) { if (r.pending) { PEND = r.pend || PEND; F = null; ve(); alert('📤 Đã gửi đề xuất xoá — chờ Admin duyệt.'); return; } DS = r.list; F = null; luuMay(); ve(); } else alert('Không xoá được: ' + ((r && (r.msg || r.err)) || '')); }).catch(function () { busy(); alert('Không kết nối được máy chủ'); });
   };
 }
 function luuMay() { try { localStorage.setItem('luxMG', JSON.stringify(DS)); } catch (e) {} }
@@ -186,6 +212,7 @@ function luu() {
   var p = { o: o }; if (F.anhMoi) p.anh = F.anhMoi;
   luxApi('mgluu', auth(p), true).then(function (r) {
     busy(); if (!r || !r.ok) { alert('Không lưu được: ' + ((r && (r.msg || r.err)) || '')); return; }
+    if (r.pending) { PEND = r.pend || PEND; F = null; ve(); window.scrollTo(0, 0); alert('📤 Đã gửi đề xuất — chờ Admin duyệt. Admin duyệt xong mới vào danh sách.'); return; }
     DS = r.list; F = null; luuMay(); ve(); window.scrollTo(0, 0);
     alert('✅ Đã lưu ' + r.item.ten + ' vào danh sách môi giới.\nỞ trang Tạo HĐ mới, danh sách sẽ có người này để tick chọn.');
   }).catch(function () { busy(); alert('Không kết nối được máy chủ'); });

@@ -1,8 +1,9 @@
 /* ===================== NHÂN VIÊN MÔI GIỚI (in cuối hợp đồng) =====================
  * Danh sách lưu trong Script Properties 'mg_list' (KHÔNG nằm trong mã nguồn công khai).
  *  mgds  : nhân viên có quyền hợp đồng/check-in xem danh sách để tick chọn
- *  mgluu : chủ (admin) thêm / sửa 1 người   { id?, ten, hkd, ms, dc, dt }
- *  mgxoa : chủ (admin) xoá 1 người          { id }
+ *  mgluu : thêm / sửa 1 người   { id?, ten, hkd, ms, dc, dt } — chủ ghi ngay, nhân viên thành đề xuất chờ duyệt
+ *  mgxoa : xoá 1 người          { id }                         — như trên
+ *  mgduyet: chủ duyệt / từ chối đề xuất { pid, ok, ly }
  */
 function mgList_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('mg_list') || '[]'); } catch (e) { return []; } }
 function mgSave_(L) { PropertiesService.getScriptProperties().setProperty('mg_list', JSON.stringify(L)); }
@@ -19,19 +20,52 @@ function mgUpsert_(o) {
   mgSave_(L);
   return r;
 }
+/* Nhân viên thêm / sửa / xoá → thành ĐỀ XUẤT chờ chủ duyệt ('mg_pend'); chủ làm thì ghi ngay. */
+function mgPend_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('mg_pend') || '[]'); } catch (e) { return []; } }
+function mgPendSave_(L) { PropertiesService.getScriptProperties().setProperty('mg_pend', JSON.stringify(L.slice(-100))); }
 function mgRoute_(a, p) {
   const who = roleOf_(p.pw) === 'admin' ? { owner: true } : hdAuth_(p, ['hopdong', 'checkin', 'checkinout']);
   if (!who) return { ok: false, err: 'noperm', msg: 'Không có quyền' };
-  if (a === 'mgds') return { ok: true, list: mgList_(), owner: !!who.owner };
-  if (!who.owner) return { ok: false, err: 'noperm', msg: 'Chỉ chủ được sửa danh sách môi giới' };
+  const nv = who.owner ? null : { ma: who.ma || '', ten: who.ten || '' };
+  const cho = () => mgPend_().filter(x => who.owner || (x.who && x.who.ma === nv.ma));
+  if (a === 'mgds') return { ok: true, list: mgList_(), owner: !!who.owner, pend: cho() };
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
-    if (a === 'mgluu') {
-      const o = Object.assign({}, typeof p.o === 'string' ? JSON.parse(p.o) : (p.o || {}));
-      if (p.anh) o.anh = mgAnh_(p.anh, o); else delete o.anh;
-      return { ok: true, item: mgUpsert_(o), list: mgList_() };
+    if (a === 'mgluu' || a === 'mgxoa') {
+      let o = null;
+      if (a === 'mgluu') {
+        o = Object.assign({}, typeof p.o === 'string' ? JSON.parse(p.o) : (p.o || {}));
+        if (p.anh) o.anh = mgAnh_(p.anh, o); else delete o.anh;
+      }
+      if (who.owner) {
+        if (a === 'mgluu') return { ok: true, item: mgUpsert_(o), list: mgList_() };
+        mgSave_(mgList_().filter(x => x.id !== String(p.id || ''))); return { ok: true, list: mgList_() };
+      }
+      // nhân viên → đề xuất
+      const id = String(a === 'mgxoa' ? p.id : (o.id || '')), cu = mgList_().filter(x => x.id === id)[0] || null;
+      if (a === 'mgxoa' && !cu) return { ok: false, err: 'notfound', msg: 'Không thấy người này trong danh sách' };
+      if (a === 'mgluu' && !mgClean_(o.ten)) return { ok: false, err: 'need', msg: 'Thiếu họ tên' };
+      const rq = { pid: 'P' + Date.now() + Math.floor(Math.random() * 1000), kind: a === 'mgxoa' ? 'xoa' : (cu ? 'sua' : 'them'), id: id,
+        o: o, cu: cu, who: nv, at: Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm') };
+      const L = mgPend_().filter(x => !(x.who && x.who.ma === nv.ma && x.id && x.id === rq.id && rq.kind !== 'them'));   // đề xuất mới thay đề xuất cũ cùng người
+      L.push(rq); mgPendSave_(L);
+      const tenMG = (o && o.ten) || (cu && cu.ten) || '';
+      try { lxNotify_('ADMIN', '🧾 <b>' + tgEsc_(nv.ten) + '</b> đề xuất ' + ({ them: 'THÊM', sua: 'SỬA', xoa: 'XOÁ' })[rq.kind] + ' môi giới <b>' + tgEsc_(String(tenMG).toUpperCase()) + '</b> — chờ bạn duyệt', ['Mở danh sách môi giới', TG_APP + 'moigioi.html']); } catch (e) {}
+      return { ok: true, pending: true, req: rq, pend: cho() };
     }
-    if (a === 'mgxoa') { mgSave_(mgList_().filter(x => x.id !== String(p.id || ''))); return { ok: true, list: mgList_() }; }
+    if (a === 'mgduyet') {
+      if (!who.owner) return { ok: false, err: 'noperm', msg: 'Chỉ chủ được duyệt' };
+      const L = mgPend_(), rq = L.filter(x => x.pid === String(p.pid || ''))[0];
+      if (!rq) return { ok: false, err: 'done', msg: 'Đề xuất đã được xử lý' };
+      const dongY = p.ok === true || p.ok === 1 || p.ok === '1' || p.ok === 'true';
+      if (dongY) {
+        if (rq.kind === 'xoa') mgSave_(mgList_().filter(x => x.id !== rq.id));
+        else mgUpsert_(rq.o);
+      }
+      mgPendSave_(L.filter(x => x.pid !== rq.pid));
+      try { if (rq.who && rq.who.ma) lxNotify_(rq.who.ma, (dongY ? '✅ Admin đã DUYỆT' : '✕ Admin TỪ CHỐI') + ' đề xuất ' + ({ them: 'thêm', sua: 'sửa', xoa: 'xoá' })[rq.kind] + ' môi giới <b>' + tgEsc_(String((rq.o && rq.o.ten) || (rq.cu && rq.cu.ten) || '').toUpperCase()) + '</b>' + (p.ly ? '\n📝 ' + tgEsc_(String(p.ly).slice(0, 200)) : ''), ['Mở danh sách môi giới', TG_APP + 'moigioi.html']); } catch (e) {}
+      return { ok: true, list: mgList_(), pend: mgPend_() };
+    }
   } finally { lock.releaseLock(); }
   return { ok: false, err: 'unknown' };
 }
