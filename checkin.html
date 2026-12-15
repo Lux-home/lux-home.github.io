@@ -1442,7 +1442,9 @@ function hdCanhBao(h){
   if(h.ck.length){
     var s=h.ck.reduce(function(a,x){ return a+x.so; },0), cocCK=h.ck.filter(function(x){ return x.coc; }).reduce(function(a,x){ return a+x.so; },0);
     var txt=h.ck.length+' giao dịch = '+fm(s)+(cocCK?' (cọc '+fm(cocCK)+')':'');
+    var tapCK=(tg && s!==tg && h.ck.length>1) ? ttTapCon(h.ck, tg) : null;
     if(tg && s===tg) w.push('✅ Chuyển khoản trong PDF: '+txt+' — khớp tổng đợt 1');
+    else if(tapCK) w.push('✅ Chuyển khoản trong PDF: '+tapCK.map(function(x){ return fm(x.so)+(x.ngay?' ('+x.ngay+')':''); }).join(' + ')+' = khớp tổng đợt 1 ('+fm(tg)+') · ⚠️ '+(h.ck.length-tapCK.length)+' bill còn lại ('+h.ck.filter(function(x){ return tapCK.indexOf(x)<0; }).map(function(x){ return fm(x.so)+(x.ngay?' '+x.ngay:''); }).join(', ')+') có thể trùng — kiểm tra lại');
     else if(tg) w.push('⚠️ Chuyển khoản trong PDF: '+txt+' — KHÔNG khớp tổng đợt 1 ('+fm(tg)+')');
     else w.push('💳 Chuyển khoản trong PDF: '+txt);
   } else w.push('⚠️ Không thấy ảnh chuyển khoản trong PDF');
@@ -2029,7 +2031,7 @@ function bkVe(){
   var gs=ds.map(function(h){ var r=chuanHoa(hdRows(h)[0]); return { c:r, dot:null, thang:'', _h:h }; });
   var bills=[]; ds.forEach(function(h){ (h.ck||[]).forEach(function(c){ bills.push({ room:String(h.room).toUpperCase(), so:c.so, ngay:c.ngay||'', nd:c.nd||'' }); }); });
   var KQ=[]; try{ KQ=ttKiemTra(gs, bills, TT.sk); }catch(e){ KQ=[]; }
-  KQ.forEach(function(k){ var h=k.g._h; h.kq={ ok:!k.loi.length, sk:TT.sk.length>0, loi:k.loi, okL:k.ok, canh:k.canh, can:k.expAB, nhan:k.tong }; });
+  KQ.forEach(function(k){ var h=k.g._h; h.kq={ ok:!k.loi.length, sk:TT.sk.length>0 && !k.chuaSK, loi:k.loi, okL:k.ok, canh:k.canh, can:k.expAB, nhan:k.tong }; });
   ds.forEach(function(h){ if(!h.kq) return; h.kq.ttOk=h.kq.ok; h.kq.thieu=bkThieu(h); if(h.kq.thieu.length) h.kq.ok=false; });
   if(TT.sk.length) tdGui(KQ);
   bkTrangThai(ds);
@@ -2037,8 +2039,8 @@ function bkVe(){
   var nDat=ds.filter(function(h){ return h.kq&&h.kq.ok; }).length;
   s3.innerHTML=bkBoQuaHtml()+'<div class="hdBar2" style="margin-top:0"><span style="margin-right:auto;font-weight:700">🔎 Đợt kiểm tra '+(BK.lan?tfLan(BK.lan):'')+' · '+ds.length+' hợp đồng · <span style="color:#15803d">'+nDat+' đạt</span> · <span style="color:#b91c1c">'+(ds.length-nDat)+' không đạt</span></span><button class="btn o" onclick="bkXuat()">📤 Xuất Excel đợt kiểm tra này</button></div>'+ds.map(function(h){
     var q=h.kq||{ ok:false, loi:['Chưa tính được'], okL:[], canh:[] }, td=tdTim(h);
-    var mau = q.ok ? 'xanh' : 'do', nhan, thieu=q.thieu||[];
-    nhan = mau==='xanh' ? '✅ ĐẠT YÊU CẦU — thanh toán đợt 1 khớp sao kê, đủ dữ liệu' : q.ttOk===false ? '⛔ KHÔNG ĐẠT — thanh toán đợt 1 chưa đúng'+(thieu.length?' · thiếu dữ liệu':'') : thieu.length ? '⛔ KHÔNG ĐẠT — THIẾU DỮ LIỆU (thanh toán đã khớp)' : '⚠️ Tạm khớp theo ảnh chuyển khoản — chưa đối chiếu sao kê';
+    var mau = q.ok ? (q.sk ? 'xanh' : 'vang') : 'do', nhan, thieu=q.thieu||[];
+    nhan = mau==='xanh' ? '✅ ĐẠT YÊU CẦU — thanh toán đợt 1 khớp sao kê, đủ dữ liệu' : q.ttOk===false ? '⛔ KHÔNG ĐẠT — thanh toán đợt 1 chưa đúng'+(thieu.length?' · thiếu dữ liệu':'') : thieu.length ? '⛔ KHÔNG ĐẠT — THIẾU DỮ LIỆU (thanh toán đã khớp)' : '⏳ BILL CHUYỂN KHOẢN KHỚP tiền thanh toán đợt 1 — CHƯA CÓ SAO KÊ kiểm tra (tải sao kê có các ngày chuyển khoản rồi kiểm tra lại)';
     var btn=bk2Buoc(h, q);
     btn='<button class="btn o" style="margin-top:10px;width:100%" onclick="hdXem('+h.id+')">👁 Xem lại hợp đồng</button>'+btn;
     return '<div class="bkC '+mau+'"><div class="t">🚪 '+esc(h.room)+loaiTag(h.room)+' · '+esc((h.khach[0]||{}).ten||'')+(h.khach.length>1?' +'+(h.khach.length-1)+' khách':'')+'</div>'
@@ -2407,7 +2409,7 @@ function bkNapTatCa(){
 var TD_SIG='';
 function tdGui(KQ){
   if(!window.luxApi||!KQ||!KQ.length) return;
-  var res=KQ.map(function(k){ return { room:k.room, ngay:k.ngay, ok:!k.loi.length, sk:TT.sk.length>0, detail:(k.loi.length?k.loi:k.ok).join(' · ') }; });
+  var res=KQ.map(function(k){ return { room:k.room, ngay:k.ngay, ok:!k.loi.length, sk:TT.sk.length>0 && !k.chuaSK, detail:(k.loi.length?k.loi:k.ok).join(' · ') }; });
   var sig=JSON.stringify(res); if(sig===TD_SIG) return; TD_SIG=sig;
   luxApi('tdsave',tdAuth({results:res}),true).then(function(d){ if(d&&d.ok&&d.n) tdTai(); }).catch(function(){});
 }
@@ -2811,6 +2813,10 @@ var TT_COC=/(^|[^A-Z])(COC|DAT COC|TIEN COC|DEPOSIT|BOOK|BOOKING|GIU PHONG|GIU C
  *  Luôn đánh giá thừa / thiếu (thiếu = không đạt; thừa = đạt + cảnh báo). Không có bill → tìm theo mã căn / tên khách. */
 function ttKiemTra(khach, bills, sk){
   var dung={}, KQ=[], co=sk.length>0;
+  // khoảng ngày sao kê đang có: bill ngoài khoảng này = CHƯA CÓ SAO KÊ để kiểm tra (không phải "không có trong sao kê")
+  var skT=sk.map(function(x){ return ttNgay(x.ngay); }).filter(Boolean), skMin=skT.length?Math.min.apply(null,skT):null, skMax=skT.length?Math.max.apply(null,skT):null;
+  var ngVN=function(t){ var d=new Date(t); return kp2(d.getDate())+'/'+kp2(d.getMonth()+1)+'/'+d.getFullYear(); };
+  var ngoaiSK=function(t){ return !!(t && skMin!=null && (t<skMin-864e5 || t>skMax+864e5)); };
   var maBat=/(CAN HO|PHONG|APARTMENT|ROOM)\s*[A-Z0-9]|\b(T|TOA\s?)\d{1,3}[A-Z]?|\d(T|TOA)\d|\d{3,6}P\b|\d{1,4}\s?-\s?\d{1,3}P\b/, nganHang=/TRA LAI|RUT GOC|LAI TIEN GUI|TK DAU TU|TIEN LAI|INTEREST/;
   sk.forEach(function(x,i){ x._i=i; x._u=ttKhongDau(x.nd); x._t=ttKhongDau(x.ten||''); });
   var ds=khach.slice().sort(function(a,b){ return (ttNgay(a.c[11])||0)-(ttNgay(b.c[11])||0); });
@@ -2834,7 +2840,7 @@ function ttKiemTra(khach, bills, sk){
     // khoảng tìm sao kê theo mã căn: từ bill sớm nhất (hoặc 20 ngày trước check-in) đến 15 ngày sau
     var bMin=bs.map(function(b){ return ttNgay(b.ngay); }).filter(Boolean), tu=L?Math.min.apply(null,[L-20*864e5].concat(bMin.map(function(t){ return t-864e5; }))):null;
     var trong=function(ng){ var t=ttNgay(ng); return !L || !t || (t>=tu && t<=L+15*864e5); };
-    var nhan=[], cach='', tb=bs.reduce(function(a,b){ return a+b.so; },0), thieuBill=0;
+    var nhan=[], cach='', tb=bs.reduce(function(a,b){ return a+b.so; },0), thieuBill=0, chuaSK=0;
     if(co){
       // (a) mỗi bill khách gửi → tìm đúng giao dịch trong sao kê (cùng số tiền, ngày ±1), không giới hạn thời gian, không xét nội dung
       bs.forEach(function(b,i){
@@ -2842,6 +2848,8 @@ function ttKiemTra(khach, bills, sk){
         var cand=sk.filter(function(x){ return !dung[x._i] && x.so===b.so && (!t || Math.abs(ttNgay(x.ngay)-t)<=864e5); });
         cand.sort(function(p,q){ return (re&&re.test(q._u)?1:0)-(re&&re.test(p._u)?1:0); });
         if(cand[0]){ dung[cand[0]._i]=1; nhan.push({ sk:cand[0], coMa:true, bill:b }); ok.push('Bill '+(i+1)+': '+fm0(b.so)+(b.ngay?' ngày '+b.ngay:'')+' → CÓ trong sao kê ('+cand[0].ngay+')'); }
+        else if(ngoaiSK(t)){ chuaSK++; nhan.push({ sk:{ so:b.so, ngay:b.ngay, nd:b.nd||'' }, coMa:true, bill:b, chiBill:true });
+          canh.push('Bill '+(i+1)+': '+fm0(b.so)+' ngày '+b.ngay+' → CHƯA CÓ SAO KÊ để kiểm tra (sao kê đang có từ '+ngVN(skMin)+' đến '+ngVN(skMax)+')'); }
         else { thieuBill+=b.so; loi.push('Bill '+(i+1)+': '+fm0(b.so)+(b.ngay?' ngày '+b.ngay:'')+' → KHÔNG có trong sao kê'); }
       });
       // (a2) có bill nhưng tổng bill còn THIẾU so với X+Y → tìm thêm tiền trong sao kê có GHI MÃ CĂN mà khách không gửi bill
@@ -2873,21 +2881,32 @@ function ttKiemTra(khach, bills, sk){
       }
       cach=nhan.length?'sk':'';
     } else {
-      bs.forEach(function(b){ nhan.push({ sk:{ so:b.so, ngay:b.ngay, nd:b.nd||'' }, coMa:true, bill:b, chiBill:true }); });
+      bs.forEach(function(b){ nhan.push({ sk:{ so:b.so, ngay:b.ngay, nd:b.nd||'' }, coMa:true, bill:b, chiBill:true }); }); chuaSK=bs.length;
       canh.push('Chưa tải sao kê — chưa xác nhận được tiền trong bill đã về tài khoản');
       if(!bs.length) loi.push('Chưa có sao kê và hợp đồng không có bill');
+    }
+    // nhiều tiền hơn X+Y nhưng có đúng 1 nhóm bill cộng lại = X+Y → các bill còn lại có thể trùng (vd 2 ảnh của cùng 1 lần chuyển)
+    if(expAB!=null && nhan.length>1){
+      var tong0=nhan.reduce(function(a,r){ return a+r.sk.so; },0);
+      if(tong0-expAB>=TT_LECH){
+        var tap=ttTapCon(nhan.map(function(r){ return { so:r.sk.so, r:r }; }), expAB);
+        if(tap){ var giu=tap.map(function(x){ return x.r; }), du=nhan.filter(function(r){ return giu.indexOf(r)<0; });
+          du.forEach(function(r){ canh.push('Không tính vào đợt 1: '+fm0(r.sk.so)+(r.sk.ngay?' ngày '+r.sk.ngay:'')+' — có thể là bill trùng / khoản khác, kiểm tra lại'); if(r.chiBill) chuaSK--; if(!r.chiBill && r.sk._i!=null) delete dung[r.sk._i]; });
+          nhan=giu; ok.push('Các bill '+giu.map(function(r){ return fm0(r.sk.so); }).join(' + ')+' = đúng tổng đợt 1 '+fm0(expAB)); }
+      }
     }
     // tổng tiền khách chuyển (đã xác nhận trong sao kê) so với X+Y — luôn báo thừa / thiếu
     var tg=nhan.reduce(function(a,r){ return a+r.sk.so; },0), lech=expAB!=null?tg-expAB:null, lan=nhan.length;
     if(bs.length) ok.push('Tổng các bill: '+fm0(tb)+(co&&thieuBill?' · trong đó '+fm0(thieuBill)+' chưa thấy trong sao kê':''));
     if(lan && expAB!=null){
-      var nguon=co?'đã về tài khoản (sao kê)':'theo bill';
+      var nguon=!co?'theo bill':chuaSK>0?'(sao kê + bill chưa có sao kê)':'đã về tài khoản (sao kê)';
       if(Math.abs(lech)<TT_LECH) ok.push('Tổng '+nguon+' '+fm0(tg)+' = X+Y '+fm0(expAB)+ttLe(lech)+' → không thừa, không thiếu');
       else if(lech<0) loi.push('Tổng '+nguon+' '+fm0(tg)+' < X+Y '+fm0(expAB)+' → THIẾU '+fm0(-lech));
       else { ok.push('Tổng '+nguon+' '+fm0(tg)+' ≥ X+Y '+fm0(expAB)); canh.push('Khách chuyển THỪA '+fm0(lech)+' — hoàn lại hoặc trừ kỳ sau'); }
     } else if(expAB!=null && !lan && co && bs.length) loi.push('Chưa có khoản nào khớp sao kê → THIẾU '+fm0(expAB));
+    if(!loi.length && chuaSK>0 && lan && expAB!=null && Math.abs(lech)<TT_LECH) ok.unshift('✅ Bill chuyển khoản KHỚP tiền thanh toán đợt 1 — ⏳ chưa có sao kê để kiểm tra tiền đã về');
     var tongCoc=0;
-    KQ.push({ g:g, room:room, ten:String(c[4]||'').replace(/\s*\(b[ổo]\s*sung\)/i,''), ngay:c[11], P:P, O:O, AArec:AArec, ABrec:ABrec, expAA:expAA, expAB:expAB, soNgay:soNgay,
+    KQ.push({ chuaSK:chuaSK>0, g:g, room:room, ten:String(c[4]||'').replace(/\s*\(b[ổo]\s*sung\)/i,''), ngay:c[11], P:P, O:O, AArec:AArec, ABrec:ABrec, expAA:expAA, expAB:expAB, soNgay:soNgay,
               bills:bs.map(function(b){ var r=nhan.filter(function(n){ return n.bill===b && !n.chiBill; })[0]; return { b:b, sk:r?r.sk:null }; }),
               nhan:co?nhan:[], daNhan:co?tg:0, tong:tg, lech:lech, tongCoc:tongCoc, cach:cach, khongMa:khongMa, loi:loi, canh:canh, ok:ok, re:re });
   });
