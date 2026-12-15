@@ -1912,13 +1912,24 @@ function rsMo(){
   var n=new Date(), d1=new Date(n.getFullYear(),n.getMonth()-1,1);
   m.innerHTML='<div style="background:var(--card,#fff);border-radius:16px;width:min(1100px,100%);padding:14px;box-shadow:0 20px 50px rgba(0,0,0,.3)">'
     +'<div style="display:flex;align-items:center;gap:8px"><b style="font-size:1.06rem;flex:1">🔁 Rà soát lại thanh toán đợt 1 với sao kê</b><button class="btn o" style="width:auto;padding:6px 12px" onclick="document.getElementById(\'rsM\').remove()">✕ Đóng</button></div>'
-    +'<div class="lb" style="margin-top:10px">① Thời gian kiểm tra (theo ngày vào / check-in)</div>'
-    +'<div class="row2" style="align-items:flex-end;flex-wrap:wrap"><label style="flex:1 1 130px"><span class="hint">Từ ngày</span><input id="rsTu" value="'+rsNg(d1)+'" placeholder="dd/mm/yyyy" maxlength="10"></label>'
-    +'<label style="flex:1 1 130px"><span class="hint">Đến ngày</span><input id="rsDen" value="'+rsNg(n)+'" placeholder="dd/mm/yyyy" maxlength="10"></label></div>'
+    +'<div class="lb" style="margin-top:10px">① Thời gian kiểm tra (theo ngày vào / check-in) — để trống = TẤT CẢ hợp đồng đã nạp</div>'
+    +'<div class="row2" style="align-items:flex-end;flex-wrap:wrap"><label style="flex:1 1 130px"><span class="hint">Từ ngày</span><input id="rsTu" value="" placeholder="dd/mm/yyyy (trống = từ đầu)" maxlength="10"></label>'
+    +'<label style="flex:1 1 130px"><span class="hint">Đến ngày</span><input id="rsDen" value="" placeholder="dd/mm/yyyy (trống = đến nay)" maxlength="10"></label></div>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'
+    +[['Tất cả',null,null],['Tháng này',new Date(n.getFullYear(),n.getMonth(),1),n],['Tháng trước',new Date(n.getFullYear(),n.getMonth()-1,1),new Date(n.getFullYear(),n.getMonth(),0)],['Theo ngày sao kê','sk']]
+      .map(function(x,i){ return '<button class="btn o" style="width:auto;padding:5px 12px;font-size:.82rem" onclick="rsKhoang('+i+')">'+x[0]+'</button>'; }).join('')+'</div>'
     +'<div class="lb" style="margin-top:10px">② Sao kê</div><div id="rsSK"></div>'
     +'<button class="btn big ok" style="margin-top:10px" onclick="rsChay()">🔎 RÀ SOÁT</button>'
     +'<div id="rsKQ" style="margin-top:12px"></div></div>';
   document.body.appendChild(m); rsSKVe();
+}
+function rsKhoang(i){
+  var n=new Date(), tu='', den='';
+  if(i===1){ tu=rsNg(new Date(n.getFullYear(),n.getMonth(),1)); den=rsNg(n); }
+  else if(i===2){ tu=rsNg(new Date(n.getFullYear(),n.getMonth()-1,1)); den=rsNg(new Date(n.getFullYear(),n.getMonth(),0)); }
+  else if(i===3){ var t=TT.sk.map(function(x){ return ttNgay(x.ngay); }).filter(Boolean); if(!t.length){ toast('Chưa có sao kê'); return; }
+    tu=rsNg(new Date(Math.min.apply(null,t)-15*864e5)); den=rsNg(new Date(Math.max.apply(null,t))); }
+  document.getElementById('rsTu').value=tu; document.getElementById('rsDen').value=den;
 }
 function rsSKVe(){
   var el=document.getElementById('rsSK'); if(!el) return;
@@ -1970,7 +1981,7 @@ function rsXuat(){
   tkExcelJS().then(function(ExcelJS){
     var wb=new ExcelJS.Workbook(), ws=wb.addWorksheet('Ra soat'), F={ name:'Times New Roman', size:12 }, B={ top:{style:'thin'}, left:{style:'thin'}, bottom:{style:'thin'}, right:{style:'thin'} };
     var H=['STT','Phòng','Khách chính','Ngày vào','Phải thu đợt 1','Đã xác nhận','Kết quả','Lỗi / thiếu','Cảnh báo','Trạng thái cũ','File QLKH'], W=[6,11,28,12,15,15,26,50,50,16,30];
-    var tu=document.getElementById('rsTu').value, den=document.getElementById('rsDen').value;
+    var tu=document.getElementById('rsTu').value||'dau', den=document.getElementById('rsDen').value||rsNg(new Date());
     ws.mergeCells(1,1,1,H.length); ws.getCell(1,1).value='LUXHOME · RÀ SOÁT THANH TOÁN ĐỢT 1 · ngày vào '+tu+' – '+den+' · '+TT.skFiles.map(function(f){ return f.name; }).join(', '); ws.getCell(1,1).font=Object.assign({},F,{bold:true,size:13});
     H.forEach(function(h,i){ var c=ws.getCell(2,i+1); c.value=h; c.font=Object.assign({},F,{bold:true}); c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFFF00'}}; c.border=B; c.alignment={horizontal:'center',vertical:'middle',wrapText:true}; ws.getColumn(i+1).width=W[i]; });
     var L={ dat:'Đạt', thua:'Đạt - thừa', chuask:'Chưa có sao kê', thieu:'Thiếu / không có trong sao kê', sai:'Sai dữ liệu' };
@@ -2113,7 +2124,7 @@ function bkVe(){
   var nut=document.getElementById('bkNut'), cho=TD.filter(function(x){ return x.st!=='Đạt' || !x.qlkh; }).length;
   if(nut){
     var coSK=TT.sk.length>0;
-    nut.innerHTML='<p class="hint" style="margin:0 0 6px">⏳ <b>'+cho+'</b> hợp đồng đang chờ kiểm tra.'+(coSK?'':' Chưa có sao kê → chỉ kiểm tra được <b>① giấy tờ</b>; <b>② thanh toán</b> cần sao kê Admin tải lên.')+'</p>'
+    nut.innerHTML='<p class="hint" style="margin:0 0 6px">⏳ <b>'+cho+'</b> hợp đồng đang chờ kiểm tra.'+(BKM.bill?' 🧾 Đang kiểm tra thanh toán <b>bằng ảnh bill</b> — không cần sao kê, bill khớp là check-in được.':coSK?'':' Chưa có sao kê → chỉ kiểm tra được <b>① giấy tờ</b>; <b>② thanh toán</b> cần sao kê Admin tải lên (hoặc chọn kiểm tra bằng ảnh bill ở mục ②).')+'</p>'
       +'<button class="btn big ok" onclick="bkKiemTra()">🔎 KIỂM TRA DANH SÁCH CHECKIN</button>';
   }
   if(!BK.daKiem){ s3.innerHTML=''; bkThangLink(); setTimeout(bkNapVe,0); return; }
