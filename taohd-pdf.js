@@ -133,7 +133,14 @@
         { text: KY, italics: true, fontSize: 9.5, alignment: "center", margin: [0, 0, 0, 4] },
         nguoi("Bên thuê", "Lessee", d.B_TEN, KYD.b, KYD.bAt)
       ] };
-      return { columns: [benA, benB], columnGap: 14, margin: [0, 14, 0, 0], unbreakable: true };
+      var cols = { columns: [benA, benB], columnGap: 14 };
+      var mg = d.MG && d.MG.ten ? d.MG : null;
+      if (!mg) return Object.assign(cols, { margin: [0, 14, 0, 0], unbreakable: true });
+      // Nhân viên môi giới (chọn trong app) — ghi cuối hợp đồng
+      var ct = [mg.hkd ? mg.hkd : "", mg.ms ? (SONG ? "Mã số HKD / Business code: " : "Mã số HKD: ") + mg.ms : "", mg.dt ? (SONG ? "ĐT / Tel: " : "ĐT: ") + mg.dt : ""].filter(Boolean).join(" · ");
+      return { stack: [cols, { margin: [0, 8, 0, 0], fontSize: Z.td + 0.5, text: [
+        { text: (SONG ? "Nhân viên môi giới / Broker: " : "Nhân viên môi giới: ") }, { text: mg.ten, bold: true }, ct ? { text: "  (" + ct + ")", fontSize: Z.td } : "" ] }],
+        margin: [0, 14, 0, 0], unbreakable: true };
     }
     // ---- Phụ lục ----
     var TH = { bold: true, alignment: "center", fontSize: Z.td };
