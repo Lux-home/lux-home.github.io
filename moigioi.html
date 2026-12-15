@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LUXHOME · Nhân viên môi giới</title>
+<meta name="theme-color" content="#0e7ba8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LUXHOME">
+<style>
+  :root{ --bg:#eef3f4; --card:#fff; --fg:#13242a; --muted:#5f727a; --line:#e2eaec; --cyan:#0e7ba8; --cyan2:#28c3dd; --gold:#d79f38; --yel:#fff6c7; --yelb:#e8c547; --red:#b91c1c; --ok:#15803d; }
+  @media (prefers-color-scheme:dark){:root{ --bg:#0c1518; --card:#13222a; --fg:#e8f1f3; --muted:#90a4ac; --line:#20333c; --yel:#3a3413; --yelb:#8a7420; }}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI",Roboto,"Be Vietnam Pro",system-ui,sans-serif;line-height:1.4}
+  .top{background:linear-gradient(135deg,var(--cyan2),var(--cyan));color:#fff;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px 16px}
+  .top a.back{display:inline-block;background:rgba(255,255,255,.22);color:#fff;text-decoration:none;font-weight:800;font-size:1.05rem;padding:9px 16px;border-radius:999px;margin-bottom:10px}
+  .brand{font-size:1.4rem;font-weight:800;letter-spacing:1px;color:#ffd977}
+  .brand small{display:block;font-size:.72rem;font-weight:600;letter-spacing:2px;color:#eafbff;margin-top:2px}
+  .wrap{max-width:820px;margin:0 auto;padding:14px 12px 120px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  .card h3{margin:0 0 10px;font-size:1.02rem;display:flex;align-items:center;gap:8px}
+  .card h3 .n{background:var(--cyan);color:#fff;border-radius:999px;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:.8rem;flex:0 0 auto}
+  label{display:block;font-size:.8rem;font-weight:700;color:var(--muted);margin:8px 0 3px}
+  input,select,textarea{padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--card);color:var(--fg);width:100%}
+  input.y,select.y{background:var(--yel);border-color:var(--yelb)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  @media (max-width:520px){ .row3{grid-template-columns:1fr 1fr} }
+  .btn{border:0;border-radius:11px;padding:11px 14px;font:inherit;font-weight:800;cursor:pointer;color:#fff;background:var(--cyan)}
+  .btn.ghost{background:transparent;color:var(--cyan);border:1px solid var(--cyan)}
+  .btn.gold{background:linear-gradient(135deg,#e8b54d,#c98a1f)}
+  .btn.sm{padding:7px 10px;font-size:.85rem;border-radius:9px}
+  .btn:disabled{opacity:.5}
+  .seg{display:flex;gap:8px;flex-wrap:wrap}
+  .seg button{flex:1;min-width:110px;border:2px solid var(--line);background:var(--card);color:var(--fg);border-radius:12px;padding:11px 8px;font:inherit;font-weight:800;cursor:pointer}
+  .seg button.on{border-color:var(--cyan);background:rgba(14,123,168,.1);color:var(--cyan)}
+  .seg.y button.on{border-color:var(--yelb);background:var(--yel);color:inherit}
+  .hint{color:var(--muted);font-size:.8rem}
+  .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .th{position:relative;width:104px;height:104px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#000}
+  .th img{width:100%;height:100%;object-fit:cover}
+  .th button{position:absolute;right:4px;top:4px;border:0;border-radius:999px;width:24px;height:24px;background:rgba(0,0,0,.6);color:#fff;font-weight:800;cursor:pointer}
+  .th .tag{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:.65rem;padding:1px 6px;border-radius:6px}
+  .msg{border-radius:10px;padding:9px 11px;font-size:.85rem;margin-top:10px;display:none}
+  .msg.show{display:block} .msg.info{background:#e6f3f9;color:#0b5f82} .msg.ok{background:#e7f6ec;color:var(--ok)} .msg.err{background:#fdecec;color:var(--red)} .msg.warn{background:#fdf3e1;color:#b45309}
+  .sum{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:.92rem;margin-top:10px;background:rgba(14,123,168,.06);border-radius:10px;padding:10px}
+  .sum b{text-align:right} .sum .tot{font-size:1.05rem;color:var(--cyan)}
+  table.tb{width:100%;border-collapse:collapse;font-size:.85rem}
+  table.tb td{border-bottom:1px solid var(--line);padding:5px 3px;vertical-align:middle}
+  table.tb td.c{text-align:center;white-space:nowrap}
+  table.tb input{padding:6px;width:54px;text-align:center}
+  table.tb .yn button{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:5px 8px;font:inherit;font-size:.78rem;font-weight:800;cursor:pointer}
+  table.tb .yn button.co.on{background:#e7f6ec;border-color:var(--ok);color:var(--ok)}
+  table.tb .yn button.ko.on{background:#fdecec;border-color:var(--red);color:var(--red)}
+  details summary{cursor:pointer;font-weight:800;list-style:none}
+  details summary::-webkit-details-marker{display:none}
+  .bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 10px);display:flex;gap:8px;justify-content:center;z-index:50}
+  .bar .btn{flex:1;max-width:390px;font-size:1.02rem;padding:13px}
+  .login{max-width:380px;margin:40px auto;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;text-align:center}
+  .login h2{margin:0 0 6px;color:var(--cyan)} .login input{margin:12px 0} .login .btn{width:100%}
+  .busy{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:95;display:none;align-items:center;justify-content:center;color:#fff;font-weight:800;text-align:center;padding:20px}
+  .busy.show{display:flex}
+  .sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:90;display:none;align-items:flex-end;justify-content:center}
+  .sheet.show{display:flex}
+  .sheet .in{background:var(--card);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 18px)}
+  .sheet .in .btn{width:100%;margin-top:8px}
+  .chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:700;font-size:.9rem}
+  .chk input{width:20px;height:20px}
+  .addr{font-size:.82rem;color:var(--muted);margin-top:4px;min-height:1em}
+  .th.pdf{background:#f4f7f8;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#13242a;font-size:.7rem;text-align:center;padding:6px}
+  .th.pdf b{font-size:1.6rem}
+  .kybox{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+  @media (max-width:520px){ .kybox{grid-template-columns:1fr} }
+  .kyc{border:1px dashed var(--line);border-radius:12px;padding:8px;text-align:center}
+  .kyc img{max-width:100%;height:60px;object-fit:contain;background:#fff;border-radius:6px}
+  .kyc .btn{width:100%;margin-top:6px}
+  .pad{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:96;display:none;align-items:center;justify-content:center;padding:12px}
+  .pad.show{display:flex}
+  .pad .in{background:#fff;color:#111;border-radius:16px;padding:12px;width:100%;max-width:720px}
+  .pad canvas{width:100%;height:46vh;max-height:340px;border:2px dashed #b8c6cc;border-radius:12px;touch-action:none;background:#fff;display:block}
+  .mgl{display:flex;flex-direction:column;gap:6px}
+  .mgl .it{display:flex;align-items:center;gap:8px;border:2px solid var(--line);border-radius:12px;padding:9px 10px;cursor:pointer;background:var(--card)}
+  .mgl .it.on{border-color:var(--cyan);background:rgba(14,123,168,.08)}
+  .mgl .it .r{width:20px;height:20px;border-radius:999px;border:2px solid var(--muted);flex:0 0 auto}
+  .mgl .it.on .r{border:6px solid var(--cyan)}
+  .mgl .it .t{flex:1;min-width:0} .mgl .it .t small{display:block;color:var(--muted);font-size:.75rem}
+  .mgf{border:1px dashed var(--cyan);border-radius:12px;padding:10px}
+  .legend{display:inline-block;background:var(--yel);border:1px solid var(--yelb);border-radius:6px;padding:0 6px;font-size:.75rem;font-weight:700;color:inherit}
+  .mg{display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--line);padding:10px 0}
+  .mg:first-child{border-top:0}
+  .mg .t{flex:1;min-width:0} .mg .t b{display:block} .mg .t small{display:block;color:var(--muted);font-size:.8rem;margin-top:2px;word-break:break-word}
+  .prev{width:100%;max-height:340px;object-fit:contain;border-radius:10px;border:1px solid var(--line);background:#fff;margin-top:8px}
+  .big{width:100%;font-size:1.05rem;padding:14px}
+  .chg{background:var(--yel);border-color:var(--yelb)}
+</style>
+<link rel="stylesheet" href="luxui.css">
+</head>
+<body>
+<div class="top">
+  <a class="back" id="backLink" href="hopdong.html">← Tạo mới + lưu trữ HĐ</a>
+  <div class="brand">LUXHOME<small>NHÂN VIÊN MÔI GIỚI · BROKERS</small></div>
+</div>
+<div class="wrap" id="main"><p class="hint">Đang tải…</p></div>
+<div class="busy" id="busy"><div id="busyT">⏳ Đang xử lý…</div></div>
+<input type="file" id="fAnh" accept="image/*" style="display:none">
+<input type="file" id="fCam" accept="image/*" capture="environment" style="display:none">
+<script src="canho-api.js"></script>
+<script src="dkkd.js"></script>
+<script>
+var PWKEY = "luxAdminPw", TOK = (new URLSearchParams(location.search)).get('tok') || '';
+if (!TOK) { try { if (!localStorage.getItem(PWKEY)) TOK = localStorage.getItem('nv_tok') || ''; } catch (e) {} }
+function $(id) { return document.getElementById(id); }
+if (/[?&]tok=/.test(location.search)) $('backLink').href = 'hopdong.html' + location.search;
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function pw() { try { return localStorage.getItem(PWKEY) || ''; } catch (e) { return ''; } }
+function devId() { try { var k = localStorage.getItem('nv_devid'); if (!k) { k = ((window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random())).replace(/-/g, ''); localStorage.setItem('nv_devid', k); } return k; } catch (e) { return 'nodev'; } }
+function auth(o) { o = o || {}; if (TOK) { o.tok = TOK; o.dev = devId(); } else o.pw = pw(); return o; }
+function busy(t) { if (t) { $('busyT').innerHTML = t; $('busy').classList.add('show'); } else $('busy').classList.remove('show'); }
+var DS = [], OWNER = false, F = null;   // F: phiếu đang sửa {id, ten, hkd, ms, dt, dc, anhMoi, anh}
+function showLogin(msg) {
+  $('main').innerHTML = '<div class="login"><h2>🔐 Đăng nhập</h2><div class="hint">Chủ nhập mật khẩu Admin để thêm / sửa danh sách. Nhân viên đăng nhập App nhân viên là xem được.</div>'
+    + (msg ? '<div class="msg err show">' + esc(msg) + '</div>' : '') + '<input id="lp" type="password" placeholder="Mật khẩu Admin"><button class="btn" id="lb">Vào</button></div>';
+  var go = function () { var v = $('lp').value.trim(); if (!v) return; $('lb').disabled = true;
+    luxApi('login', { pw: v }).then(function (d) { if (d && d.ok && d.role === 'admin') { try { localStorage.setItem(PWKEY, v); } catch (e) {} TOK = ''; tai(); } else showLogin('Sai mật khẩu'); })
+      .catch(function () { showLogin('Không kết nối được máy chủ'); }); };
+  $('lb').onclick = go; $('lp').onkeydown = function (e) { if (e.key === 'Enter') go(); };
+}
+function tai() {
+  $('main').innerHTML = '<p class="hint">Đang tải danh sách…</p>';
+  luxApi('mgds', auth({}), true).then(function (r) {
+    if (!r || !r.ok) { showLogin((r && r.msg) || 'Không có quyền'); return; }
+    DS = r.list || []; OWNER = !!r.owner; try { localStorage.setItem('luxMG', JSON.stringify(DS)); } catch (e) {}
+    ve();
+  }).catch(function () { $('main').innerHTML = '<div class="msg err show">Không kết nối được máy chủ</div>'; });
+}
+function ve() {
+  var H = '';
+  if (OWNER) H += '<div class="card"><h3><span class="n">1</span>Nạp ảnh giấy ĐKKD</h3>'
+    + '<div class="hint">Chụp hoặc chọn ảnh <b>Giấy chứng nhận đăng ký hộ kinh doanh</b> của nhân viên môi giới. App tự đọc họ tên, tên hộ kinh doanh, mã số, điện thoại, trụ sở — bạn kiểm tra lại rồi bấm Lưu. Nếu mã số đã có trong danh sách, app cập nhật đúng người đó.</div>'
+    + '<div class="row" style="margin-top:10px"><button class="btn gold big" id="bCam">📷 Chụp ảnh ĐKKD</button><button class="btn big" id="bAnh">🖼 Chọn ảnh có sẵn</button></div>'
+    + '<button class="btn ghost sm" id="bTay" style="width:100%;margin-top:8px">✍️ Nhập tay không cần ảnh</button></div>';
+  if (F) H += phieu();
+  H += '<div class="card"><h3><span class="n">' + (OWNER ? '2' : '1') + '</span>Danh sách nhân viên môi giới · ' + DS.length + ' người</h3>'
+    + (DS.length ? DS.map(function (m) {
+      return '<div class="mg"><div class="t"><b>' + esc(m.ten) + '</b><small>' + esc([m.hkd, m.ms ? 'Mã số HKD ' + m.ms : '', m.dt ? 'ĐT ' + m.dt : ''].filter(Boolean).join(' · ')) + '</small>'
+        + (m.dc ? '<small>📍 ' + esc(m.dc) + '</small>' : '') + (m.anh && OWNER ? '<small><a href="' + esc(m.anh) + '" target="_blank" rel="noopener">📄 Xem ảnh ĐKKD (Drive)</a></small>' : '') + '</div>'
+        + (OWNER ? '<button class="btn sm ghost" data-sua="' + esc(m.id) + '">Sửa</button>' : '') + '</div>';
+    }).join('') : '<div class="hint">Chưa có ai.</div>') + '</div>';
+  $('main').innerHTML = H;
+  if (OWNER) {
+    $('bCam').onclick = function () { $('fCam').click(); }; $('bAnh').onclick = function () { $('fAnh').click(); };
+    $('bTay').onclick = function () { F = { id: '', ten: '', hkd: '', ms: '', dt: '', dc: '' }; ve(); cuon(); };
+  }
+  document.querySelectorAll('[data-sua]').forEach(function (b) { b.onclick = function () { F = Object.assign({}, DS.filter(function (x) { return x.id === b.dataset.sua; })[0]); ve(); cuon(); }; });
+  if (F) gan();
+}
+function cuon() { var c = $('phieu'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function phieu() {
+  function i(k, l, ph) { return '<label for="f_' + k + '">' + l + '</label><input id="f_' + k + '" value="' + esc(F[k] || '') + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + (F.doc && F.doc[k] && F[k] ? ' class="chg"' : '') + '>'; }
+  return '<div class="card" id="phieu"><h3>' + (F.id ? '✏️ Sửa: ' + esc(F.ten) : '➕ Nhân viên môi giới mới') + '</h3>'
+    + (F.doc ? '<div class="msg ' + (F.ten && F.ms ? 'ok' : 'warn') + ' show">' + (F.ten && F.ms ? '✅ Đã đọc ảnh. <b>Đối chiếu từng ô (tô vàng) với ảnh</b>, sửa chữ có dấu nếu sai rồi bấm Lưu.' : '⚠️ Chỉ đọc được một phần — nhập nốt các ô còn trống.') + (F.trung ? '<br>Mã số này đã có trong danh sách → bấm Lưu sẽ <b>cập nhật</b> ' + esc(F.trung) + '.' : '') + '</div>' : '')
+    + i('ten', 'Họ và tên chủ hộ (in trên hợp đồng)', 'VD: NGUYỄN THỊ THÙY LIÊN') + i('hkd', 'Tên hộ kinh doanh', 'VD: Hộ kinh doanh Nguyễn Thị Thùy Liên - NT')
+    + '<div class="row"><div>' + i('ms', 'Mã số hộ kinh doanh') + '</div><div>' + i('dt', 'Điện thoại') + '</div></div>' + i('dc', 'Trụ sở (không in lên HĐ)')
+    + (F.anhMoi ? '<img class="prev" src="' + F.anhMoi + '" alt="Ảnh ĐKKD">' : (F.anh ? '<div class="hint" style="margin-top:8px"><a href="' + esc(F.anh) + '" target="_blank" rel="noopener">📄 Ảnh ĐKKD đã lưu (Drive)</a> · nạp ảnh mới để thay</div>' : ''))
+    + '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" id="fLuu" style="flex:2">💾 Lưu vào danh sách</button><button class="btn ghost" id="fHuy" style="flex:1">Huỷ</button></div>'
+    + (F.id ? '<button class="btn sm ghost" id="fXoa" style="width:100%;margin-top:8px;color:var(--red);border-color:var(--red)">Xoá khỏi danh sách</button>' : '') + '</div>';
+}
+function gan() {
+  ['ten', 'hkd', 'ms', 'dt', 'dc'].forEach(function (k) { $('f_' + k).oninput = function () { F[k] = this.value; this.classList.remove('chg'); }; });
+  $('fHuy').onclick = function () { F = null; ve(); window.scrollTo(0, 0); };
+  $('fLuu').onclick = luu;
+  if ($('fXoa')) $('fXoa').onclick = function () {
+    if (!confirm('Xoá ' + F.ten + ' khỏi danh sách môi giới?\n(Hợp đồng đã tạo trước đó không bị ảnh hưởng)')) return;
+    busy('⏳ Đang xoá…');
+    luxApi('mgxoa', auth({ id: F.id }), true).then(function (r) { busy(); if (r && r.ok) { DS = r.list; F = null; luuMay(); ve(); } else alert('Không xoá được'); }).catch(function () { busy(); alert('Không kết nối được máy chủ'); });
+  };
+}
+function luuMay() { try { localStorage.setItem('luxMG', JSON.stringify(DS)); } catch (e) {} }
+function luu() {
+  var o = { id: F.id || '', ten: F.ten.trim().toUpperCase(), hkd: F.hkd.trim(), ms: F.ms.replace(/\s/g, ''), dt: F.dt.replace(/[^\d+]/g, ''), dc: F.dc.trim() };
+  if (!o.ten) { alert('Nhập họ và tên'); return; }
+  if (o.ms && !/^\d{10,13}$/.test(o.ms) && !confirm('Mã số "' + o.ms + '" có vẻ chưa đúng (thường là 12 chữ số). Vẫn lưu?')) return;
+  busy('⏳ Đang lưu' + (F.anhMoi ? ' và tải ảnh lên Drive' : '') + '…');
+  var p = { o: o }; if (F.anhMoi) p.anh = F.anhMoi;
+  luxApi('mgluu', auth(p), true).then(function (r) {
+    busy(); if (!r || !r.ok) { alert('Không lưu được: ' + ((r && (r.msg || r.err)) || '')); return; }
+    DS = r.list; F = null; luuMay(); ve(); window.scrollTo(0, 0);
+    alert('✅ Đã lưu ' + r.item.ten + ' vào danh sách môi giới.\nỞ trang Tạo HĐ mới, danh sách sẽ có người này để tick chọn.');
+  }).catch(function () { busy(); alert('Không kết nối được máy chủ'); });
+}
+var VI = { 'loading tesseract core': 'Đang tải bộ đọc chữ', 'initializing tesseract': 'Đang khởi động', 'loading language traineddata': 'Đang tải dữ liệu tiếng Việt', 'initializing api': 'Đang chuẩn bị', 'recognizing text': 'Đang đọc chữ trên giấy ĐKKD' };
+function napAnh(file) {
+  if (!file) return;
+  busy('⏳ Đang đọc ảnh ĐKKD…<br><small>Lần đầu cần tải bộ đọc chữ tiếng Việt (khoảng 10–30 giây)</small>');
+  LUX_DKKD.doc(file, function (st, pr) { if (VI[st] || st === 'start') busy('⏳ ' + (VI[st] || 'Đang chuẩn bị') + (pr ? ' ' + Math.round(pr * 100) + '%' : '') + '<br><small>Lần đầu cần tải bộ đọc chữ tiếng Việt</small>'); })
+    .then(function (r) {
+      busy();
+      var cu = r.ms ? DS.filter(function (x) { return x.ms === r.ms; })[0] : null;
+      F = { id: cu ? cu.id : '', ten: r.ten, hkd: r.hkd, ms: r.ms, dt: r.dt, dc: r.dc, anhMoi: r.anh, anh: cu ? cu.anh : '', trung: cu ? cu.ten : '',
+            doc: { ten: 1, hkd: 1, ms: 1, dt: 1, dc: 1 } };
+      ve(); cuon();
+    }).catch(function (e) {
+      busy(); alert('Không đọc được ảnh: ' + (e && e.message || e) + '\nBạn vẫn có thể nhập tay.');
+      F = { id: '', ten: '', hkd: '', ms: '', dt: '', dc: '' }; ve(); cuon();
+    });
+}
+$('fAnh').onchange = $('fCam').onchange = function () { var f = this.files[0]; this.value = ''; napAnh(f); };
+if (!TOK && !pw()) showLogin(); else tai();
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
+</script>
+</body>
+</html>

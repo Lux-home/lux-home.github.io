@@ -531,7 +531,7 @@ function veMG() {
     return '<div class="it' + (cur === m.id ? ' on' : '') + '" data-mg="' + esc(m.id) + '"><span class="r"></span><span class="t"><b>' + esc(m.ten) + '</b><small>' + esc([m.hkd, m.ms ? 'MS ' + m.ms : '', m.dt].filter(Boolean).join(' · ')) + '</small></span>'
       + (MG_OWNER ? '<button class="btn sm ghost" data-mgs="' + esc(m.id) + '">Sửa</button>' : '') + '</div>';
   }).join('');
-  if (MG_OWNER) H += MG_SUA ? formMG(MG_SUA) : '<button class="btn sm ghost" id="mgThem">➕ Thêm nhân viên môi giới</button>';
+  if (MG_OWNER) H += MG_SUA ? formMG(MG_SUA) : '<div style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn sm" style="text-decoration:none" href="moigioi.html' + location.search + '">📷 Nạp ảnh ĐKKD / quản lý danh sách</a><button class="btn sm ghost" id="mgThem">➕ Nhập tay</button></div>';
   el.innerHTML = H;
   el.querySelectorAll('[data-mg]').forEach(function (b) { b.onclick = function (e) { if (e.target.closest('button')) return;
     var m = MG_DS.filter(function (x) { return x.id === b.dataset.mg; })[0];
