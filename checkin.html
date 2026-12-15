@@ -1585,15 +1585,18 @@ function hdLanTen(h){
   return 'Nạp ngày '+((h.nap&&h.nap.at)?String(h.nap.at).slice(0,10):'?')+((h.nap&&h.nap.by)?' · '+h.nap.by:'');
 }
 function hdAdmin(){ return !!(window.ME&&ME.owner); }
-// Hợp đồng đã kiểm tra ĐẠT và đã ghi vào file Quản lý khách hàng → đã lưu trên máy chủ, ẩn khỏi danh sách nạp (xem lại ở 📋 Báo cáo)
+// CHỈ ẩn khi máy chủ xác nhận ĐÚNG hợp đồng này (trùng tên file): thanh toán đợt 1 "Đạt" (khớp sao kê) VÀ đã ghi vào file QLKH.
+// Không khớp chính xác / còn thiếu bước nào → luôn treo ở danh sách nạp.
 function hdDaXong(h){
-  if(h.st!=='xong') return false;
-  var x=tdTim(h); if(x && x.st==='Đạt' && x.qlkh && !/^BƯỚC 1/.test(x.qlkh)) return true;
-  return !!(h.kq && h.kq.ok && h.kq.sk && h.qlkh==='ok' && h.qlkh2==='ok');
+  if(h.st!=='xong' || !h.file) return false;
+  var x=TD.filter(function(r){ return r.file===h.file; })[0];
+  return !!(x && x.st==='Đạt' && /^Đã bổ sung/.test(x.qlkh||''));
 }
 function hdNhom(the){
   var con=HD.filter(function(h){ return !hdDaXong(h); }), nXong=HD.length-con.length, ad=hdAdmin();
-  var xongBar=nXong?'<div class="kpW g" style="margin-top:8px">✅ '+nXong+' hợp đồng đã kiểm tra đạt &amp; đã lưu vào file QLKH — đã ẩn khỏi danh sách. Xem lại ở <a href="javascript:bcMo()">📋 Báo cáo khách đã check-in</a>.</div>':'';
+  var xongBar=nXong?'<details class="kpW g" style="margin-top:8px"><summary style="cursor:pointer">✅ '+nXong+' hợp đồng đã HOÀN TẤT (thanh toán đợt 1 Đạt theo sao kê + đã ghi file QLKH) — bấm để xem</summary>'
+    +HD.filter(hdDaXong).map(function(h){ var x=TD.filter(function(r){ return r.file===h.file; })[0]||{}; return '<div style="font-size:.84rem;margin-top:4px">🚪 <b>'+esc(h.room||'?')+'</b> · '+esc(h.file)+' · <span style="color:#15803d">'+esc(x.qlkh||'')+'</span></div>'; }).join('')
+    +'<div class="hint" style="margin-top:4px">Xem đầy đủ ở <a href="javascript:bcMo()">📋 Báo cáo khách đã check-in</a>.</div></details>':'';
   if(!con.length) return xongBar;
   var nh=[], idx={};
   HD.forEach(function(h,i){ if(hdDaXong(h)) return; var k=hdLanKey(h); if(!(k in idx)){ idx[k]=nh.length; nh.push({ k:k, ten:hdLanTen(h), ds:[] }); } nh[idx[k]].ds.push(i); });
