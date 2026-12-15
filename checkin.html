@@ -1674,10 +1674,10 @@ function hdO(i,k,lbl,date,w){
   return '<label class="kpL'+(d?' thieu':'')+'" style="flex:1 1 '+(w||140)+'px"><span>'+lbl+'</span><input type="text" value="'+esc(v)+'" '+
     (date?'inputmode="text" maxlength="10" placeholder="dd/mm/yyyy" onblur="hdNgayXong(this)" ':'')+'oninput="hdSet('+i+',\''+k+'\',this'+(date?',1':'')+');'+(HD_TRONG_KHONG_DO.indexOf(k)<0?'hdBoDo(this)':'')+'" class="hdI'+(d?' thieu':'')+'"></label>';
 }
-function hdOK(i,j,k,lbl,date,w){
-  var v=HD[i].khach[j][k]; v=v==null?'':String(v); var d=hdDo(v,k);
+function hdOK(i,j,k,lbl,date,w,tuyChon){   // tuyChon: ô không bắt buộc (vd hộ chiếu của khách Việt Nam đã có CCCD)
+  var v=HD[i].khach[j][k]; v=v==null?'':String(v); var d=!tuyChon && hdDo(v,k);
   return '<label class="kpL'+(d?' thieu':'')+'" style="flex:1 1 '+(w||130)+'px"><span>'+lbl+'</span><input type="text" value="'+esc(v)+'" '+
-    (date?'inputmode="text" maxlength="10" placeholder="dd/mm/yyyy" onblur="hdNgayXong(this)" ':'')+'oninput="hdSetK('+i+','+j+',\''+k+'\',this'+(date?',1':'')+');'+(HD_TRONG_KHONG_DO.indexOf(k)<0?'hdBoDo(this)':'')+'" class="hdI'+(d?' thieu':'')+'"></label>';
+    (date?'inputmode="text" maxlength="10" placeholder="dd/mm/yyyy" onblur="hdNgayXong(this)" ':'')+'oninput="hdSetK('+i+','+j+',\''+k+'\',this'+(date?',1':'')+');'+(!tuyChon&&HD_TRONG_KHONG_DO.indexOf(k)<0?'hdBoDo(this)':'')+'" class="hdI'+(d?' thieu':'')+'"></label>';
 }
 // Thêm khách bằng tay (khi app không đọc được hộ chiếu/CCCD trong PDF)
 function hdThemK(i,nn){
@@ -1701,7 +1701,7 @@ function hdForm(h,i){
       '<button class="btn o kpX" onclick="hdXoaK('+i+','+j+')">✕</button></span></div>'+
       '<div class="kpG">'+hdOK(i,j,'ten','Họ tên',0,200)+hdOK(i,j,'ns','Ngày sinh',1)+
         '<label class="kpL'+(x.gt?'':' thieu')+'" style="flex:1 1 90px"><span>Giới tính</span><select class="hdI'+(x.gt?'':' thieu')+'" onchange="hdSetK('+i+','+j+',\'gt\',this);hdBoDo(this)">'+['','Nam','Nữ'].map(function(o){ return '<option'+(o===x.gt?' selected':'')+'>'+o+'</option>'; }).join('')+'</select></label></div>'+
-      '<div class="kpG">'+(x.nn?hdOK(i,j,'hc','Hộ chiếu'):hdOK(i,j,'cccd','CCCD')+hdOK(i,j,'hc','Hộ chiếu'))+hdOK(i,j,'nuoc',x.nn?'Quốc tịch':'Địa chỉ',0,160)+'</div>'+
+      '<div class="kpG">'+(x.nn?hdOK(i,j,'hc','Hộ chiếu'):hdOK(i,j,'cccd','CCCD',0,0,!!String(x.hc||'').trim())+hdOK(i,j,'hc','Hộ chiếu (nếu có)',0,0,true))+hdOK(i,j,'nuoc',x.nn?'Quốc tịch':'Địa chỉ',0,160)+'</div>'+
       (x.nn?'<div class="kpG">'+hdOK(i,j,'han','Hạn lưu trú',1)+hdOK(i,j,'nhap','Ngày nhập cảnh (không bắt buộc)',1)+'</div>':'')+
     '</div>';
   }).join('');
