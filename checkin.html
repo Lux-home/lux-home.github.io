@@ -2075,7 +2075,8 @@ function tsBillRows(k){
   var rows=(k.bills||[]).map(function(x,i){ var b=x.b, s=x.sk, t=ttNgay(b.ngay);
     var tt = s ? 'khop' : (k.canh.some(function(c){ return c.indexOf('Bill '+(i+1)+':')===0 && /CHƯA CÓ SAO KÊ/.test(c); }) ? 'chuask' : (TT.sk.length?'khong':'chuask'));
     var bo = k.canh.some(function(c){ return /^Không tính vào đợt 1: /.test(c) && c.indexOf(fm0(b.so))>=0 && (!b.ngay || c.indexOf(b.ngay)>=0); });
-    return { i:i+1, so:b.so, ngay:b.ngay||'', nd:b.nd||'', sk:s, tt:tt, lech:s?(s.so-b.so):null, bo:bo }; });
+    var kh=x.khop, theo=kh?['tiền'].concat(b.ngay?['ngày']:[]).concat(kh.d&&kh.d.n?[kh.d.ten?'tên người gửi':'nội dung']:[]).concat(kh.ma?['mã căn']:[]):[];
+    return { i:i+1, so:b.so, ngay:b.ngay||'', nd:b.nd||'', sk:s, tt:tt, lech:s?(s.so-b.so):null, bo:bo, theo:theo.join(' + '), yeu:!!(kh && !(kh.d&&kh.d.n) && !kh.ma) }; });
   (k.nhan||[]).filter(function(n){ return n.themSK || (!n.bill && !n.chiBill); }).forEach(function(n){ rows.push({ i:'+', so:0, ngay:'', nd:'', sk:n.sk, tt:'them', lech:n.sk.so }); });
   return rows;
 }
@@ -2111,7 +2112,7 @@ function tsLoc(l){
       +'<div>② Cọc = <b>'+fm0(k.O)+'</b> → ③ Tổng đợt 1 phải thu = <b>'+fm0(k.expAB)+'</b>'+(k.ABrec!=null&&Math.abs(k.ABrec-(k.expAB||0))>=TT_LECH?' <span style="color:#b91c1c">(hợp đồng ghi '+fm0(k.ABrec)+')</span>':'')+'</div>'
       +'<table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:.8rem"><tr style="background:var(--bg2,#f1f5f9)"><th style="padding:4px;text-align:left">Bill</th><th style="padding:4px;text-align:left">Ngày</th><th style="padding:4px;text-align:right">Số tiền bill</th><th style="padding:4px;text-align:left">Sao kê</th><th style="padding:4px;text-align:right">Lệch</th></tr>'
       +(br.length?br.map(function(r){ var s=r.sk; return '<tr style="border-top:1px solid var(--line)'+(r.bo?';opacity:.55':'')+'"><td style="padding:4px">'+r.i+'</td><td style="padding:4px">'+esc(r.ngay)+'</td><td style="padding:4px;text-align:right">'+(r.so?fm0(r.so):'')+'</td>'
-        +'<td style="padding:4px;color:'+BT[r.tt][1]+'">'+BT[r.tt][0]+(s&&r.tt!=='chuask'?'<div class="muted">'+esc(s.ngay)+' · '+fm0(s.so)+(s.nd?' · '+esc(String(s.nd).slice(0,80)):'')+'</div>':'')+(r.bo?'<div style="color:#b45309">không tính vào đợt 1 (có thể trùng)</div>':'')+'</td>'
+        +'<td style="padding:4px;color:'+BT[r.tt][1]+'">'+BT[r.tt][0]+(s&&r.tt!=='chuask'?'<div class="muted">'+esc(s.ngay)+' · '+fm0(s.so)+(s.nd?' · '+esc(String(s.nd).slice(0,80)):'')+(s.ten?' · '+esc(s.ten):'')+'</div>':'')+(r.theo?'<div style="color:'+(r.yeu?'#b45309':'#15803d')+'">'+(r.yeu?'⚠️ chỉ khớp ':'khớp ')+esc(r.theo)+'</div>':'')+(r.nd&&r.tt!=='them'?'<div class="muted">Bill: '+esc(String(r.nd).slice(0,80))+'</div>':'')+(r.bo?'<div style="color:#b45309">không tính vào đợt 1 (có thể trùng)</div>':'')+'</td>'
         +'<td style="padding:4px;text-align:right">'+(r.lech==null?'—':r.lech===0?'0':((r.lech>0?'+':'')+fm0(r.lech)))+'</td></tr>'; }).join('')
         :'<tr><td colspan="5" style="padding:4px" class="muted">Hợp đồng không có ảnh bill</td></tr>')
       +'</table>'
@@ -2144,9 +2145,9 @@ function tsXuat(){
     sheet('Tong hop',['STT','Phòng','Khách chính','Ngày vào','Giá thuê','Số ngày đợt 1','Tiền thuê đợt 1 (đúng)','Cọc','Tổng đợt 1 phải thu','HĐ ghi tiền thuê đợt 1','HĐ ghi tổng đợt 1','Số bill','Tổng bill','Đã về (sao kê)','Lệch (về − phải thu)','Kết quả','Lỗi','Cảnh báo','Trạng thái trước','File QLKH','Người nạp','Tên file'],
       [6,11,26,12,13,8,14,13,15,14,14,7,14,14,15,26,45,45,16,26,12,30], r1, function(r){ var l=Object.keys(TS_M).filter(function(x){ return TS_M[x][0].replace(/^\S+\s/,'')===r[15]; })[0]; return [16,MAU[l]]; });
     var r2=[]; K.forEach(function(k){ tsBillRows(k).forEach(function(b){ var s=b.sk;
-      r2.push([k.room,k.ten,k.ngay||'',b.i,b.ngay,b.so||'',{ khop:'Có trong sao kê', khong:'KHÔNG có trong sao kê', chuask:'Chưa có sao kê ngày này', them:'Tiền ghi mã căn (không có bill)' }[b.tt]+(b.bo?' · không tính vào đợt 1 (có thể trùng)':''),s&&b.tt!=='chuask'?s.ngay:'',s&&b.tt!=='chuask'?s.so:'',s&&b.tt!=='chuask'?String(s.nd||''):'',b.lech==null?'':b.lech]); }); });
-    sheet('Chi tiet bill',['Phòng','Khách chính','Ngày vào','Bill','Ngày bill','Số tiền bill','Đối chiếu sao kê','Ngày sao kê','Số tiền sao kê','Nội dung chuyển khoản','Lệch'],[11,26,12,6,12,14,30,12,14,50,12], r2,
-      function(r){ return [7, /^Có/.test(r[6])?'FF15803D':/^KHÔNG/.test(r[6])?'FFB91C1C':'FFB45309']; });
+      r2.push([k.room,k.ten,k.ngay||'',b.i,b.ngay,b.so||'',String(b.nd||''),{ khop:'Có trong sao kê', khong:'KHÔNG có trong sao kê', chuask:'Chưa có sao kê ngày này', them:'Tiền ghi mã căn (không có bill)' }[b.tt]+(b.bo?' · không tính vào đợt 1 (có thể trùng)':''),(b.yeu?'CHỈ ':'')+(b.theo||''),s&&b.tt!=='chuask'?s.ngay:'',s&&b.tt!=='chuask'?s.so:'',s&&b.tt!=='chuask'?String(s.nd||''):'',s&&b.tt!=='chuask'?String(s.ten||''):'',b.lech==null?'':b.lech]); }); });
+    sheet('Chi tiet bill',['Phòng','Khách chính','Ngày vào','Bill','Ngày bill','Số tiền bill','Nội dung trên bill','Đối chiếu sao kê','Khớp theo','Ngày sao kê','Số tiền sao kê','Nội dung sao kê','Người gửi (sao kê)','Lệch'],[11,26,12,6,12,14,40,30,26,12,14,50,24,12], r2,
+      function(r){ return [8, /^Có/.test(r[7])&&!/^CHỈ/.test(r[8])?'FF15803D':/^KHÔNG/.test(r[7])?'FFB91C1C':'FFB45309']; });
     var kr=K.khongRo||[];
     sheet('Tien chua gan HD',['Ngày','Số tiền','Nội dung','Người chuyển'],[12,15,70,26], kr.map(function(x){ return [x.ngay,x.so,String(x.nd||''),String(x.ten||'')]; }));
     return wb.xlsx.writeBuffer().then(function(buf){
@@ -3074,6 +3075,16 @@ var TT_COC=/(^|[^A-Z])(COC|DAT COC|TIEN COC|DEPOSIT|BOOK|BOOKING|GIU PHONG|GIU C
  *  3. Tổng khách đã chuyển = X + Y
  *  Đối chiếu: mỗi BILL khách gửi phải có trong sao kê (cùng số tiền, ngày ±1). KHÔNG xét nội dung chuyển khoản.
  *  Luôn đánh giá thừa / thiếu (thiếu = không đạt; thừa = đạt + cảnh báo). Không có bill → tìm theo mã căn / tên khách. */
+// Chữ đặc trưng trong nội dung ảnh bill (bỏ chữ chung của biên lai ngân hàng) để so với nội dung / tên người gửi trên sao kê
+var TT_BO_TU=/^(CHUYEN|TIEN|NOI|DUNG|NGAY|THOI|GIAN|GIAO|DICH|TAI|KHOAN|NGUOI|NHAN|GUI|VND|VNĐ|NGAN|HANG|THANH|CONG|SO|MA|PHI|MIEN|LUC|THE|TRANSFER|AMOUNT|DATE|TIME|FROM|ACCOUNT|BANK|BENEFICIARY|SUCCESS|SUCCESSFUL|COMPLETED|REFERENCE|CONTENT|DESCRIPTION|FEE|FREE|NAPAS|FT\d*|MBVCB|IBFT|QR|CODE|TOTAL|LUXHOME|HO|KINH|DOANH|CHI|NHANH|TRANG|THAI|DA|CUA|VA|CHO|TU|DEN|THU|HUONG|LOAI|NOP|SAO|LUU|XEM|CHIA|SE|MOI|NHAT|LAI|LAN|BAN|CAC|VOI)$/;
+function ttTuBill(nd){ var u=ttKhongDau(nd||'').replace(/[^A-Z0-9 ]/g,' ').split(/\s+/), o=[];
+  u.forEach(function(w){ if(w.length>=3 && !TT_BO_TU.test(w) && !/^\d{1,2}$/.test(w) && o.indexOf(w)<0) o.push(w); }); return o.slice(0,40); }
+function ttDiemND(tu, x){
+  if(!tu.length) return { n:0, tu:[], ten:false };
+  var nd=' '+String(x._u||'').replace(/[^A-Z0-9]/g,' ')+' ', ten=' '+String(x._t||'').replace(/[^A-Z0-9]/g,' ')+' ', hit=[], hitTen=0;
+  tu.forEach(function(w){ var co=nd.indexOf(' '+w+' ')>=0 || (w.length>=6 && /\d/.test(w) && nd.replace(/ /g,'').indexOf(w)>=0); var ct=ten.length>2 && ten.indexOf(' '+w+' ')>=0; if(co||ct){ hit.push(w); if(ct) hitTen++; } });
+  return { n:hit.length, tu:hit, ten:hitTen>=2 };
+}
 function ttKiemTra(khach, bills, sk){
   var dung={}, KQ=[], co=sk.length>0;
   // khoảng ngày sao kê đang có: bill ngoài khoảng này = CHƯA CÓ SAO KÊ để kiểm tra (không phải "không có trong sao kê")
@@ -3105,15 +3116,33 @@ function ttKiemTra(khach, bills, sk){
     var trong=function(ng){ var t=ttNgay(ng); return !L || !t || (t>=tu && t<=L+15*864e5); };
     var nhan=[], cach='', tb=bs.reduce(function(a,b){ return a+b.so; },0), thieuBill=0, chuaSK=0;
     if(co){
-      // (a) mỗi bill khách gửi → tìm đúng giao dịch trong sao kê (cùng số tiền, ngày ±1), không giới hạn thời gian, không xét nội dung
-      bs.forEach(function(b,i){
-        var t=ttNgay(b.ngay);
-        var cand=sk.filter(function(x){ return !dung[x._i] && x.so===b.so && (!t || Math.abs(ttNgay(x.ngay)-t)<=864e5); });
-        cand.sort(function(p,q){ return (re&&re.test(q._u)?1:0)-(re&&re.test(p._u)?1:0); });
-        if(cand[0]){ dung[cand[0]._i]=1; nhan.push({ sk:cand[0], coMa:true, bill:b }); ok.push('Bill '+(i+1)+': '+fm0(b.so)+(b.ngay?' ngày '+b.ngay:'')+' → CÓ trong sao kê ('+cand[0].ngay+')'); }
+      // (a) NGUYÊN TẮC: mỗi ảnh bill PHẢI có trong sao kê. Ghép theo: đúng SỐ TIỀN + THỜI GIAN gửi (ngày ±1)
+      //     + NỘI DUNG chuyển khoản / TÊN người gửi (chấm điểm trùng chữ) + mã căn trong nội dung.
+      //     Bill không đọc được ngày → chỉ nhận khi nội dung/tên trùng rõ. Khớp yếu (chỉ tiền + ngày) → cảnh báo kiểm tra.
+      var thuTu=bs.map(function(b,i){ var t=ttNgay(b.ngay); return { b:b, i:i, t:t, n:sk.filter(function(x){ return x.so===b.so && (!t || Math.abs(ttNgay(x.ngay)-t)<=864e5); }).length }; })
+        .sort(function(p,q){ return (p.n||99)-(q.n||99); });   // bill ít ứng viên ghép trước → tránh "lấy nhầm" giao dịch của bill khác
+      thuTu.forEach(function(o){
+        var b=o.b, i=o.i, t=o.t, bt=ttTuBill(b.nd);
+        var cand=sk.filter(function(x){ return !dung[x._i] && x.so===b.so && (t ? Math.abs(ttNgay(x.ngay)-t)<=864e5 : trong(x.ngay)); })
+          .map(function(x){ var d=ttDiemND(bt, x), ma=!!(re&&re.test(x._u)), lechN=t?Math.abs(ttNgay(x.ngay)-t)/864e5:1;
+            return { x:x, d:d, ma:ma, diem:d.n*2+(ma?3:0)+(lechN===0?1:0) }; })
+          .filter(function(c){ return t || c.d.n>=2 || c.ma; })
+          .sort(function(p,q){ return q.diem-p.diem; });
+        var c=cand[0];
+        if(c){
+          dung[c.x._i]=1; nhan.push({ sk:c.x, coMa:true, bill:b, khop:c });
+          var cs=[ 'số tiền', t?(Math.abs(ttNgay(c.x.ngay)-t)<864e5/2?'ngày':'ngày ±1'):'' ].concat(c.d.n?[c.d.ten?'tên người gửi':'nội dung ('+c.d.tu.slice(0,4).join(', ')+')']:[]).concat(c.ma?['mã căn']:[]).filter(String);
+          ok.push('Bill '+(i+1)+': '+fm0(b.so)+(b.ngay?' ngày '+b.ngay:'')+' → CÓ trong sao kê ('+c.x.ngay+') — khớp '+cs.join(' + '));
+          if(!c.d.n && !c.ma && bt.length>=2) canh.push('Bill '+(i+1)+': '+fm0(b.so)+' khớp sao kê chỉ theo SỐ TIỀN + NGÀY — nội dung/tên người gửi KHÔNG trùng, kiểm tra lại ('+c.x.ngay+': '+String(c.x.nd||'').slice(0,60)+')');
+          if(!t) canh.push('Bill '+(i+1)+': không đọc được ngày trên ảnh bill — ghép theo nội dung/tên với giao dịch '+c.x.ngay);
+        }
         else if(ngoaiSK(t)){ chuaSK++; nhan.push({ sk:{ so:b.so, ngay:b.ngay, nd:b.nd||'' }, coMa:true, bill:b, chiBill:true });
           canh.push('Bill '+(i+1)+': '+fm0(b.so)+' ngày '+b.ngay+' → CHƯA CÓ SAO KÊ để kiểm tra (sao kê đang có từ '+ngVN(skMin)+' đến '+ngVN(skMax)+')'); }
-        else { thieuBill+=b.so; loi.push('Bill '+(i+1)+': '+fm0(b.so)+(b.ngay?' ngày '+b.ngay:'')+' → KHÔNG có trong sao kê'); }
+        else {
+          thieuBill+=b.so;
+          var gan=sk.filter(function(x){ return !dung[x._i] && x.so===b.so; }).map(function(x){ return x.ngay; }).slice(0,3);
+          loi.push('Bill '+(i+1)+': '+fm0(b.so)+(b.ngay?' ngày '+b.ngay:' (không đọc được ngày)')+' → KHÔNG có trong sao kê'+(gan.length?' (sao kê có cùng số tiền ngày '+gan.join(', ')+' — khác ngày / đã ghép cho bill khác)':''));
+        }
       });
       // (a2) có bill nhưng tổng bill còn THIẾU so với X+Y → tìm thêm tiền trong sao kê có GHI MÃ CĂN mà khách không gửi bill
       //      (vd. khách chuyển cọc trước vài ngày, nội dung "coc phong 301 T38", nhân viên không đính kèm ảnh chuyển khoản đó)
@@ -3174,7 +3203,7 @@ function ttKiemTra(khach, bills, sk){
     if(!loi.length && chuaSK>0 && lan && expAB!=null && Math.abs(lech)<TT_LECH) ok.unshift('✅ Bill chuyển khoản KHỚP tiền thanh toán đợt 1 — ⏳ chưa có sao kê để kiểm tra tiền đã về');
     var tongCoc=0;
     KQ.push({ chuaSK:chuaSK>0, g:g, room:room, ten:String(c[4]||'').replace(/\s*\(b[ổo]\s*sung\)/i,''), ngay:c[11], P:P, O:O, AArec:AArec, ABrec:ABrec, expAA:expAA, expAB:expAB, soNgay:soNgay,
-              bills:bs.map(function(b){ var r=nhan.filter(function(n){ return n.bill===b && !n.chiBill; })[0]; return { b:b, sk:r?r.sk:null }; }),
+              bills:bs.map(function(b){ var r=nhan.filter(function(n){ return n.bill===b && !n.chiBill; })[0]; return { b:b, sk:r?r.sk:null, khop:r?r.khop:null }; }),
               nhan:co?nhan:[], daNhan:co?tg:0, tong:tg, lech:lech, tongCoc:tongCoc, cach:cach, khongMa:khongMa, loi:loi, canh:canh, ok:ok, re:re });
   });
   var Ls=ds.map(function(g){ return ttNgay(g.c[11]); }).filter(Boolean), tu=Math.min.apply(null,Ls)-20*864e5, den=Math.max.apply(null,Ls)+15*864e5;
