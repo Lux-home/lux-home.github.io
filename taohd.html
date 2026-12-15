@@ -639,5 +639,6 @@ function start() { loadDraft(); loadIdb().then(function () { render(); }); }
 if (!TOK && !pw()) showLogin(); else start();
 if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
 </script>
+<script src="luxdate-o.js"></script>
 </body>
 </html>
