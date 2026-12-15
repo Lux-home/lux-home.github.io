@@ -690,13 +690,35 @@ function taiDanhSach(){
     if(!list.length){ el.innerHTML='<div class="card muted">'+(curTab==='cho'?'✨ Không có đợt nào chờ duyệt.':'Chưa có đợt nào.')+'</div>'; return; }
     var chon = curTab==='cho' && window.CK_OWNER;
     el.innerHTML=(chon?ckBulkBar(list.length):'')+list.map(function(x){
-      return '<div class="card dot" data-ck="'+esc(x.id)+'" onclick="moDot(\''+esc(x.id)+'\')">'+(chon?'<label onclick="event.stopPropagation()" style="display:flex;align-items:center;padding-right:10px;cursor:pointer"><input type="checkbox" class="ckSel" data-id="'+esc(x.id)+'" data-warn="'+(/⛔/.test(x.warn||'')?1:0)+'" onchange="ckSelUpd()" style="width:24px;height:24px"></label>':'')+'<div style="flex:1;min-width:0"><div class="t">'+esc(x.id)+' · '+x.so+' khách'+(x.kind?'<span class="kpTag">👥 Khách phụ</span>':'')+(/⛔/.test(x.warn||'')?'<span class="kpTag" style="background:var(--badbg);color:var(--bad)">⛔ cảnh báo</span>':'')+'</div>'+
-        '<div class="mt">'+esc(x.ngay)+' · '+esc(admTen(x.ten))+(x.ngayNhap?' · nhập Excel '+esc(x.ngayNhap):'')+'</div>'+
+      return '<div class="card dot" data-ck="'+esc(x.id)+'" onclick="moDot(\''+esc(x.id)+'\')">'+(chon?'<label onclick="event.stopPropagation()" style="display:flex;align-items:center;padding-right:10px;cursor:pointer"><input type="checkbox" class="ckSel" data-id="'+esc(x.id)+'" data-warn="'+(/⛔/.test(x.warn||'')?1:0)+'" onchange="ckSelUpd()" style="width:24px;height:24px"></label>':'')+'<div style="flex:1;min-width:0"><div class="t"><span class="ckLbl" data-id="'+esc(x.id)+'">'+esc(ckLbl(x.id)||'⏳ '+x.id)+'</span> · '+x.so+' khách'+(x.kind?'<span class="kpTag">👥 Khách phụ</span>':'')+(/⛔/.test(x.warn||'')?'<span class="kpTag" style="background:var(--badbg);color:var(--bad)">⛔ cảnh báo</span>':'')+'</div>'+
+        '<div class="mt">Gửi '+esc(x.ngay)+' · '+esc(admTen(x.ten))+' · <span style="font-size:.75rem;opacity:.7">'+esc(x.id)+'</span>'+(x.ngayNhap?' · nhập Excel '+esc(x.ngayNhap):'')+'</div>'+
         (x.note?'<div class="mt">📝 '+esc(x.note)+'</div>':'')+
         (x.dnote?'<div class="mt"><b>Admin:</b> '+esc(x.dnote)+'</div>':'')+
         '</div><span class="st '+stCls(x.st)+'">'+esc(x.st)+'</span></div>';
     }).join('');
+    ckLblFill();
   }).catch(function(){ el.innerHTML='<p class="muted">Mất kết nối.</p>'; });
+}
+// Tên dễ đọc cho đợt: mã căn (bỏ gạch) + ngày check-in, vd 201T08-15.12.2026 (lưu sẵn trên máy, đợt đã gửi không đổi)
+var CK_LBL={}; try{ CK_LBL=JSON.parse(localStorage.getItem('ck_lbl')||'{}'); }catch(e){}
+function ckLbl(id){ return CK_LBL[id]||''; }
+function ckLblTu(rows){
+  var seen={}, out=[];
+  (rows||[]).forEach(function(r){ var c=r.c||r, room=String(c[3]||'').toUpperCase().replace(/[\s-]/g,''); if(!room) return;
+    var ng=String(c[11]||'').trim(), m=ng.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if(m) ng=('0'+m[3]).slice(-2)+'/'+('0'+m[2]).slice(-2)+'/'+m[1]; ng=ng.split(' ')[0].replace(/\//g,'.'); var k=room+'-'+ng; if(seen[k]) return; seen[k]=1; out.push(ng?k:room); });
+  return out.join(', ');
+}
+function ckLblLuu(id,l){ if(!l) return; CK_LBL[id]=l; try{ var ks=Object.keys(CK_LBL); if(ks.length>600) ks.slice(0,ks.length-600).forEach(function(k){ delete CK_LBL[k]; }); localStorage.setItem('ck_lbl',JSON.stringify(CK_LBL)); }catch(e){} }
+function ckLblFill(){
+  var can=[].slice.call(document.querySelectorAll('.ckLbl')).filter(function(e){ return !CK_LBL[e.dataset.id]; });
+  var q=can.map(function(e){ return e.dataset.id; }), chay=0;
+  function next(){
+    if(!q.length) return; var id=q.shift(); chay++;
+    apiGet('dot='+encodeURIComponent(id)).then(function(d){
+      if(d&&d.ok){ var l=ckLblTu(d.rows); ckLblLuu(id,l); [].forEach.call(document.querySelectorAll('.ckLbl[data-id="'+id+'"]'),function(e){ e.textContent=l||id; }); }
+    }).catch(function(){}).then(function(){ chay--; next(); });
+  }
+  for(var i=0;i<4;i++) next();
 }
 
 // ===== Duyệt hàng loạt các đợt (tick từng đợt hoặc tất cả) =====
@@ -774,7 +796,8 @@ function moDot(id){
     var loai=String(d.dot.loai||'').split(',').filter(String).map(Number);
     d.rows.forEach(function(r,i){ if(loai.indexOf(r.dong)>=0) OFF.add(i); });
     var x=d.dot;
-    document.getElementById('dHead').innerHTML='<div class="dot"><div><div class="t">'+esc(x.id)+'</div>'+
+    var lb=ckLblTu(d.rows); ckLblLuu(x.id,lb);
+    document.getElementById('dHead').innerHTML='<div class="dot"><div><div class="t">'+esc(lb||x.id)+'</div><div class="mt" style="font-size:.75rem">Mã đợt '+esc(x.id)+'</div>'+
       '<div class="mt">Gửi '+esc(x.ngay)+' · '+esc(admTen(x.ten))+(admTen(x.ten)==='Admin'?'':' ('+esc(x.ma)+')')+(x.ngayDuyet?' · xử lý '+esc(x.ngayDuyet):'')+(x.ngayNhap?' · nhập Excel '+esc(x.ngayNhap):'')+'</div></div>'+
       '<span class="st '+stCls(x.st)+'">'+esc(x.st)+'</span></div>'+
       (x.note?'<div class="note">📝 <b>Người gửi:</b> '+esc(x.note)+'</div>':'')+
