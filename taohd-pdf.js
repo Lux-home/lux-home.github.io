@@ -199,7 +199,7 @@
 
     // PL05
     KEEP.push(title(5, HD.pl05));
-    var G = HD.gia;
+    var G = Object.assign({}, HD.gia, (HD.giaToa || {})[String(d.MA_TOA || '').toUpperCase()] || {});   // giá riêng theo tòa
     function v(x, bold) { return x === "" || x == null ? cell("…………", C_) : cell(String(x), Object.assign({ bold: !!bold }, C_)); }
     var r5 = [
       [{ vi: "Mã căn hộ", en: "Apartment code" }, null, v(maCH, true), null],

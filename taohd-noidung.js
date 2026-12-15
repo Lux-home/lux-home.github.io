@@ -293,7 +293,16 @@ window.LUX_HD = {
   pl06: { vi: "BẢNG DIỄN GIẢI SỐ TIỀN THANH TOÁN ĐỢT 1 TẠI THỜI ĐIỂM CHECK-IN", en: "BREAKDOWN OF THE FIRST PAYMENT AT CHECK-IN" },
 
   // Giá cố định trong Phụ lục 05 (sửa ở đây nếu đổi giá)
-  gia: { dien: "4,500", nuoc: "150,000", dichVu: "100,000", baoVe: "0", sangNhuong: "500,000", ngayTT: "01" }
+  gia: { dien: "4,500", nuoc: "150,000", dichVu: "100,000", baoVe: "0", sangNhuong: "500,000", ngayTT: "01" },
+  // Giá riêng theo tòa (ghi đè giá chung ở trên). Thêm tòa: thêm 1 dòng.
+  giaToa: {
+    T61:   { nuoc: "200,000", dichVu: "250,000" },
+    T02:   { nuoc: "200,000", dichVu: "250,000" },
+    T26:   { nuoc: "200,000", dichVu: "250,000" },
+    T16:   { nuoc: "200,000", dichVu: "250,000" },
+    T17:   { nuoc: "200,000", dichVu: "250,000" },
+    T1717: { nuoc: "200,000", dichVu: "250,000" }
+  }
 };
 
 // Ô dữ liệu nhập trên màn hình Tạo HĐ (để tham khảo)
