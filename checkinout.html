@@ -25,6 +25,7 @@
   .item::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:linear-gradient(180deg,var(--c1),var(--c2))}
   .item.sua{--c1:#f59e0b;--c2:#b45309;--tint:#fffbeb}
   .item.out{--c1:#f87171;--c2:#b91c1c;--tint:#fef2f2}
+  .item.ts{--c1:#38bdf8;--c2:#0369a1;--tint:#f0f9ff}
   .item:hover{box-shadow:0 8px 24px rgba(16,40,50,.14)} .item:active{transform:scale(.985)}
   .hd{display:flex;align-items:center;gap:14px}
   .ic{width:56px;height:56px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:1.8rem;flex:0 0 auto;
@@ -45,7 +46,7 @@
     .ft{padding-top:8px;font-size:.72rem} .ft b.go{padding:6px 12px;font-size:.8rem}
   }
   .ft b.go{font-size:.85rem;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--c1),var(--c2));border-radius:999px;padding:7px 14px;white-space:nowrap}
-  @media (prefers-color-scheme:dark){ .item{--tint:rgba(34,197,94,.14)} .item.out{--tint:rgba(248,113,113,.14)} .item.sua{--tint:rgba(245,158,11,.14)} }
+  @media (prefers-color-scheme:dark){ .item{--tint:rgba(34,197,94,.14)} .item.out{--tint:rgba(248,113,113,.14)} .item.sua{--tint:rgba(245,158,11,.14)} .item.ts{--tint:rgba(56,189,248,.14)} }
 </style>
 <link rel="stylesheet" href="luxui.css">
 </head>
@@ -58,8 +59,14 @@
   <a class="item" id="lnkCheckin" href="checkin.html">
     <div class="hd"><div class="ic">🛎️</div>
       <div><span class="pill">CHECK-IN</span><div class="nm">Cập nhật khách check-in</div><div class="en">Check-in updates</div></div></div>
-    <div class="chips"><span>📄 Nạp hợp đồng PDF</span><span>🏦 Đối chiếu sao kê</span><span>✅ Kiểm tra thanh toán đợt 1</span><span>📁 Ghi file Quản lý khách hàng</span></div>
+    <div class="chips"><span>📄 Nạp hợp đồng PDF</span><span>🧾 Kiểm tra bill chuyển khoản</span><span>📁 Ghi file Quản lý khách hàng</span></div>
     <div class="ft"><span>Nhân viên nạp · Admin duyệt</span><b class="go">Mở check-in ›</b></div>
+  </a>
+  <a class="item ts" id="lnkTS" href="checkin.html?mode=ts">
+    <div class="hd"><div class="ic">💳</div>
+      <div><span class="pill">TRA SOÁT</span><div class="nm">Tra soát thanh toán</div><div class="en">Payment reconciliation</div></div></div>
+    <div class="chips"><span>🏦 Tải sao kê</span><span>📅 Chọn thời điểm kiểm tra</span><span>🧾 Bill ↔ sao kê, lệch bao nhiêu</span><span>📊 Báo cáo chi tiết tiền đợt 1</span></div>
+    <div class="ft"><span>Sao kê do Admin tải</span><b class="go">Mở tra soát ›</b></div>
   </a>
   <a class="item out" id="lnkKhach" href="khach.html?m=out">
     <div class="hd"><div class="ic">🏁</div>
@@ -85,6 +92,7 @@
     document.getElementById('backLink').textContent = '← App nhân viên';
   }
   document.getElementById('lnkCheckin').href = 'checkin.html' + qs;
+  document.getElementById('lnkTS').href = 'checkin.html?mode=ts' + (qs ? '&' + qs.slice(1) : '');
   document.getElementById('lnkKhach').href = 'khach.html?m=out' + (qs ? '&' + qs.slice(1) : '');
   document.getElementById('lnkSua').href = 'khach.html?m=sua' + (qs ? '&' + qs.slice(1) : '');
 })();
