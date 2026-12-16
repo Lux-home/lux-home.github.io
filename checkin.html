@@ -796,33 +796,26 @@ function ckBulk(ok){
       .then(function(){ buoc(i+1); });
   }
   if(!ok){ buoc(0); return; }
-  // DUYỆT NHANH: đọc chi tiết các đợt song song (4 luồng) → máy chủ ghi file QLKH 1 LẦN cho cả nhóm (tối đa 15 đợt / lần)
-  prog('Đang đọc '+tong+' đợt…');
-  var info={}, q=ids.slice(), chay=0;
-  function docXong(){
-    var lam=ids.filter(function(id){ var d=info[id]; return d && d.ok && d.dot.st==='CHỜ DUYỆT'; });
-    ids.forEach(function(id){ var d=info[id]; if(!d||!d.ok){ xong++; loi.push(id+': '+((d&&d.err)||'không đọc được đợt')); mark(id,'❌ LỖI','#b91c1c'); } else if(d.dot.st!=='CHỜ DUYỆT'){ xong++; mark(id,d.dot.st,'#64748b'); } });
-    var nhom=[]; for(var k=0;k<lam.length;k+=15) nhom.push(lam.slice(k,k+15));
-    (function ghi(n){
-      if(n>=nhom.length){ CK_RUN=false; prog('✅ Đã duyệt '+(tong-loi.length)+'/'+tong+' đợt'+(loi.length?' · lỗi '+loi.length:''));
-        if(loi.length) alert('Có '+loi.length+' đợt chưa xử lý được:\n\n'+loi.join('\n')+'\n\nMở từng đợt để làm lại.'); else toast('✅ Đã duyệt & ghi xong '+tong+' đợt',5000);
-        setTimeout(function(){ if(curTab==='cho') moTab('cho'); }, loi.length?300:2500); return; }
-      var g=nhom[n]; g.forEach(function(id){ mark(id,'⏳ ĐANG GHI','#0e7ba8'); });
-      prog('Đang ghi vào file QLKH '+g.length+' đợt cùng lúc'+(nhom.length>1?' (nhóm '+(n+1)+'/'+nhom.length+')':'')+'…');
-      apiPost({ act:'approveMany', note:'Duyệt hàng loạt', items:g.map(function(id){ return { id:id, remove:String(info[id].dot.loai||'').split(',').filter(String).map(Number) }; }) }).then(function(r){
-        if(r && r.err==='unknown'){ throw { cu:1 }; }                 // máy chủ cũ → duyệt từng đợt
-        if(!r||!r.ok) throw new Error((r&&r.err)||'lỗi');
-        var lo={}; (r.loi||[]).forEach(function(x){ lo[x.id]=x.err; });
-        g.forEach(function(id){ xong++; if(lo[id]){ loi.push(id+': '+lo[id]); mark(id,'❌ LỖI','#b91c1c'); } else mark(id,'✅ ĐÃ GHI','#15803d'); });
-      }).catch(function(e){
-        if(e && e.cu){ ids=g.concat(nhom.slice(n+1).reduce(function(a,b){ return a.concat(b); },[])); tong=xong+ids.length; buoc(0); n=1e9; return; }
-        g.forEach(function(id){ xong++; loi.push(id+': '+(e&&e.message||'mất kết nối')); mark(id,'❌ LỖI','#b91c1c'); });
-      }).then(function(){ if(n<1e9) ghi(n+1); });
-    })(0);
-  }
-  function doc1(){ if(!q.length){ if(--chay===0) docXong(); return; } var id=q.shift();
-    apiGet('dot='+encodeURIComponent(id)).then(function(d){ info[id]=d; }).catch(function(){ info[id]={ ok:false, err:'mất kết nối' }; }).then(doc1); }
-  chay=Math.min(4,q.length); for(var t=0;t<chay;t++) doc1();
+  // DUYỆT NHANH: gửi thẳng danh sách đợt, máy chủ tự đọc các dòng đã loại và ghi file QLKH 1 LẦN (tối đa 60 đợt / lần)
+  var nhom=[]; for(var k=0;k<ids.length;k+=60) nhom.push(ids.slice(k,k+60));
+  (function ghi(n){
+    if(n>=nhom.length){ CK_RUN=false; prog('✅ Đã duyệt '+(tong-loi.length)+'/'+tong+' đợt'+(loi.length?' · lỗi '+loi.length:''));
+      if(loi.length) alert('Có '+loi.length+' đợt chưa xử lý được:\n\n'+loi.join('\n')+'\n\nMở từng đợt để làm lại.'); else toast('✅ Đã duyệt & ghi xong '+tong+' đợt',5000);
+      setTimeout(function(){ if(curTab==='cho') moTab('cho'); }, loi.length?300:2500); return; }
+    var g=nhom[n]; g.forEach(function(id){ mark(id,'⏳ ĐANG GHI','#0e7ba8'); });
+    prog('Đang ghi vào file QLKH '+g.length+' đợt cùng lúc'+(nhom.length>1?' (nhóm '+(n+1)+'/'+nhom.length+')':'')+'…');
+    apiPost({ act:'approveMany', note:'Duyệt hàng loạt', items:g.map(function(id){ return { id:id }; }) }).then(function(r){
+      if(r && r.err==='unknown'){ throw { cu:1 }; }                 // máy chủ cũ → duyệt từng đợt
+      if(!r||!r.ok) throw new Error((r&&r.err)||'lỗi');
+      var lo={}, sk={}; (r.loi||[]).forEach(function(x){ lo[x.id]=x.err; }); (r.items||[]).forEach(function(x){ if(x.skip) sk[x.id]=x.skip; });
+      g.forEach(function(id){ xong++; if(lo[id]){ loi.push(id+': '+lo[id]); mark(id,'❌ LỖI','#b91c1c'); } else if(sk[id]) mark(id,sk[id],'#64748b'); else mark(id,'✅ ĐÃ GHI','#15803d'); });
+      ghi(n+1);
+    }).catch(function(e){
+      if(e && e.cu){ ids=nhom.slice(n).reduce(function(x,y){ return x.concat(y); },[]); tong=xong+ids.length; buoc(0); return; }
+      g.forEach(function(id){ xong++; loi.push(id+': '+(e&&e.message||'mất kết nối')); mark(id,'❌ LỖI','#b91c1c'); });
+      ghi(n+1);
+    });
+  })(0);
 }
 window.addEventListener('beforeunload',function(e){ if(CK_RUN){ e.preventDefault(); e.returnValue=''; } });
 // ===== Chi tiết đợt / duyệt =====
