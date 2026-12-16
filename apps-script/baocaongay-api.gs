@@ -115,6 +115,31 @@ function bcTick() {
   } finally { lock.releaseLock(); }
 }
 
+/* ---------------- khách cần khai báo lưu trú (HĐ nạp ngày hôm trước) ---------------- */
+function bcKhaiBao_(truoc) {
+  const homQua = bcHom_(-1), tu = (truoc && truoc < homQua && bcSoNgay_(homQua) - bcSoNgay_(truoc) <= 7) ? truoc : homQua;
+  const out = { ky: tu === homQua ? 'ngày ' + bcHienThi_(homQua) : 'từ ' + bcHienThi_(tu) + ' đến ' + bcHienThi_(homQua), rows: [], hd: 0, chua: 0 };
+  try {
+    const sh = tdSheet_(), n = sh.getLastRow(); if (n < 2) return out;
+    sh.getRange(2, 1, n - 1, TD_HDR.length).getDisplayValues().forEach(r => {
+      if (!r[0] || r[7] === 'Đã xoá') return;
+      const m = String(r[5]).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (!m) return;
+      const ymd = m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+      if (ymd < tu || ymd > homQua) return;
+      let d = {}; try { d = JSON.parse(r[11] || '{}'); } catch (x) {}
+      const ql = /^Đã bổ sung/.test(r[10]), ks = (d.khach || []);
+      out.hd++;
+      (ks.length ? ks : [{}]).forEach(k => {
+        out.rows.push({ room: r[1], toa: r[2], start: r[4], at: r[5], by: r[6], ten: k.ten || (ks.length ? '' : '(chưa đọc được dữ liệu HĐ — mở app Check-in)'),
+          qt: k.nn === false ? 'Việt Nam' : (k.nuoc || ''), gt: k.hc || k.cccd || '', ns: k.ns || '', qlkh: ql });
+        if (!ql) out.chua++;
+      });
+    });
+  } catch (x) { out.err = x.message; }
+  out.rows.sort((a, b) => String(a.toa).localeCompare(String(b.toa)) || String(a.room).localeCompare(String(b.room)));
+  return out;
+}
+
 /* ---------------- dựng + gửi email ---------------- */
 function bcGuiBaoCao_() {
   const P = PropertiesService.getScriptProperties(), cfg = tdCfg_();
@@ -137,6 +162,18 @@ function bcGuiBaoCao_() {
   let h = '<div style="font-family:Arial,sans-serif;max-width:980px;color:#13242a">'
     + '<h2 style="color:#b8860b;margin:0 0 2px">LUXHOME · Báo cáo ngày ' + bcHienThi_(bcHom_(0)) + '</h2>'
     + '<p style="margin:0 0 14px;color:#555">Gửi lúc ' + Utilities.formatDate(new Date(), BC_TZ, 'HH:mm dd/MM/yyyy') + '</p>';
+
+  // ---- 0. Khách cần KHAI BÁO LƯU TRÚ: hợp đồng check-in đã nạp ngày hôm trước ----
+  const kb = bcKhaiBao_(truoc);
+  h += '<h3 style="margin:14px 0 6px;color:#b91c1c">📝 NHẮC KHAI BÁO LƯU TRÚ — hợp đồng check-in nạp ' + e(kb.ky) + ' (' + kb.hd + ' HĐ · ' + kb.rows.length + ' khách)</h3>';
+  if (kb.err) h += '<p style="color:#b91c1c">Không đọc được danh sách hợp đồng: ' + e(kb.err) + '</p>';
+  else if (!kb.rows.length) h += '<p style="color:#555">Không có hợp đồng check-in mới.</p>';
+  else {
+    h += '<p style="margin:0 0 6px;color:#b91c1c;font-weight:bold">⚠️ Nhân viên kiểm tra & khai báo lưu trú cho tất cả khách dưới đây' + (kb.chua ? ' — ' + kb.chua + ' khách chưa nhập file QUAN LY KHACH HANG' : '') + '.</p>';
+    h += bang(['Mã căn', 'Toà', 'Ngày vào', 'Nạp lúc', 'Người nạp', 'Tên khách', 'Quốc tịch', 'Hộ chiếu / CCCD', 'Ngày sinh', 'File QLKH'], kb.rows.map(o =>
+      '<tr>' + td(o.room, 'font-weight:bold') + td(o.toa) + td(o.start) + td(o.at) + td(o.by) + td(o.ten, 'font-weight:bold') + td(o.qt) + td(o.gt) + td(o.ns)
+      + td(o.qlkh ? '✅ Đã nhập' : '❌ CHƯA NHẬP', 'font-weight:bold;color:' + (o.qlkh ? '#15803d' : '#b91c1c')) + '</tr>'));
+  }
 
   h += '<h3 style="margin:14px 0 6px;color:#0e7ba8">🛎️ CHECK-IN / CHECK-OUT ' + (kyChu ? kyChu.toUpperCase() : '') + '</h3>';
   if (!truoc) {
@@ -197,6 +234,7 @@ function bcGuiBaoCao_() {
     + '<a href="' + bcSS_().getUrl() + '">Xem nhật ký check-in/check-out</a></p></div>';
 
   const subject = 'LUXHOME · Báo cáo ngày ' + bcHienThi_(bcHom_(0)).slice(0, 5) + ': '
+    + (kb.rows.length ? kb.rows.length + ' khách cần khai báo lưu trú · ' : '')
     + (truoc ? soIn + ' check-in, ' + soOut + ' check-out · ' : '')
     + quaVisa.length + ' visa quá hạn, ' + sapVisa.length + ' sắp hết · ' + hetHD.length + ' HĐ hết hạn';
   MailApp.sendEmail({ to: cfg.emails.join(','), subject: subject, htmlBody: h, name: 'LUXHOME' });

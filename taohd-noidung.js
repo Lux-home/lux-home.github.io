@@ -301,7 +301,8 @@ window.LUX_HD = {
     T26:   { nuoc: "200,000", dichVu: "250,000" },
     T16:   { nuoc: "200,000", dichVu: "250,000" },
     T17:   { nuoc: "200,000", dichVu: "250,000" },
-    T1717: { nuoc: "200,000", dichVu: "250,000" }
+    T1717: { nuoc: "200,000", dichVu: "250,000" },
+    T103:  { nuoc: "200,000" }                       // T103: chỉ nước 200,000; dịch vụ giữ giá chung
   }
 };
 
