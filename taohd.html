@@ -235,9 +235,8 @@ function render() {
     + '<div class="sum" id="sum"></div></div>';
   // 5b. Lịch thanh toán & Những điều cần nhớ
   H += '<div class="card"><h3><span class="n">📅</span>Lịch thanh toán & Tóm tắt hợp đồng <span class="legend" id="lichNN"></span></h3>'
-    + '<label class="chk2"><input type="checkbox" id="KEM_LICH"> Kèm vào cuối file hợp đồng (sau chữ ký)</label>'
     + '<div class="lichv" id="lichV"></div>'
-    + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" id="lichPdf">📄 Xuất riêng PDF lịch thanh toán</button><button class="btn sm ghost" id="lichChep">📋 Chép gửi khách (Zalo / WhatsApp / WeChat)</button></div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" id="lichPdf">📄 Xuất PDF lịch thanh toán (gửi khách)</button><button class="btn sm ghost" id="lichChep">📋 Chép gửi khách (Zalo / WhatsApp / WeChat)</button></div>'
     + '<div class="hint" style="margin-top:6px">Tiền thuê chẵn: thuê N tháng = N × giá thuê; đợt 1 tính theo ngày (làm tròn nghìn), đợt cuối là phần còn lại. Kèm Tóm tắt các ý quan trọng của hợp đồng, bảng trách nhiệm bảo trì của bên B và bảng khấu trừ tiền cọc khi check-out (mẫu).</div></div>';
   // 6. Trang thiết bị
   H += '<div class="card"><details id="dTB"><summary><h3 style="margin:0"><span class="n">6</span>Trang thiết bị (Phụ lục 01) <span class="hint" id="tbCount"></span> ▾</h3></summary>'
@@ -448,7 +447,7 @@ function xuat() {
     var truoc = kem.filter(function (a) { return laGiayTo(a) && a.src; }).map(function (a) { return a.src; });
     var sau = []; thu.forEach(function (l) { kem.forEach(function (a) { if (a.loai === l && a.src) sau.push(a.src); }); });
     var pdfs = []; thu.forEach(function (l) { kem.forEach(function (a) { if (a.loai === l && a.pdf) pdfs.push(a.pdf); }); });
-    var dd = window.LUX_HD_BUILD(window.LUX_HD, d, { song: D.SONG, truoc: truoc, sau: sau, ky: D.KY || {}, lich: D.KEM_LICH !== false });
+    var dd = window.LUX_HD_BUILD(window.LUX_HD, d, { song: D.SONG, truoc: truoc, sau: sau, ky: D.KY || {} });
     return new Promise(function (ok) { pdfMake.createPdf(dd).getBuffer(ok); }).then(function (buf) { return ghepPdf(buf, pdfs); });
   }).then(function (blob) {
     busy();
@@ -524,7 +523,6 @@ function moPad(ai) {
 })();
 // ===== Lịch thanh toán & Những điều cần nhớ =====
 function ganLich() {
-  var k = $('KEM_LICH'); k.checked = D.KEM_LICH !== false; k.onchange = function () { D.KEM_LICH = k.checked; save(); };
   document.querySelectorAll('#segKT button').forEach(function (b) { b.onclick = function () {
     if (!D.NGAY_KY) { alert('Nhập ngày ký hợp đồng trước'); return; }
     D.NGAY_KT = window.LUX_LICH.den(D.NGAY_KY, b.dataset.v); $('NGAY_KT').value = D.NGAY_KT; onChange('NGAY_KT'); }; });
@@ -608,7 +606,7 @@ function formMG(m) {
     + '<div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm" id="mgLuu">💾 Lưu</button><button class="btn sm ghost" id="mgHuy">Huỷ</button>' + (m.id ? '<button class="btn sm ghost" id="mgXoa" style="margin-left:auto;color:var(--red);border-color:var(--red)">Xoá</button>' : '') + '</div></div>';
 }
 // ===== Gửi link cho khách ký từ xa =====
-function dOut() { return Object.assign({}, D, { KY: undefined, KEM_LICH: D.KEM_LICH !== false, B_TEN: (D.B_TEN || '').toUpperCase(), B_LIENHE: D.LH_SO ? D.LH_APP + ': ' + D.LH_SO : '' }); }
+function dOut() { return Object.assign({}, D, { KY: undefined, B_TEN: (D.B_TEN || '').toUpperCase(), B_LIENHE: D.LH_SO ? D.LH_APP + ': ' + D.LH_SO : '' }); }
 function linkKy(x) { return location.origin + location.pathname.replace(/[^\/]*$/, '') + 'ky.html?s=' + encodeURIComponent(x.id) + '&k=' + encodeURIComponent(x.k); }
 var KY_DS = [];
 function veLink() {

@@ -235,8 +235,7 @@
 
     // ---- Chữ ký (cuối hợp đồng, sau các phụ lục) ----
     C.push(sig());
-    // ---- Lịch thanh toán + Những điều cần nhớ + bảng khấu trừ (khách NN: song ngữ; khách VN: tiếng Việt) ----
-    if ((opt.lich || d.KEM_LICH) && root.LUX_LICH) C = C.concat(root.LUX_LICH.content(d, SONG));
+    // (Lịch thanh toán KHÔNG kèm vào hợp đồng — chỉ xuất thành file PDF riêng gửi khách, xem taolich.js)
 
     // ---- Ảnh đính kèm: giấy tờ tùy thân ở ĐẦU file (như bộ HĐ scan: trang 1 hộ chiếu, trang 2 dấu nhập cảnh),
     //      ảnh công tơ, bill chuyển tiền, giấy tờ khác ở CUỐI file — mỗi ảnh 1 trang
