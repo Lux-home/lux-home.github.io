@@ -234,11 +234,11 @@ function render() {
     + '<div><label>Đơn giá thuê (t)</label><input class="y" id="T" inputmode="numeric"></div></div>'
     + '<div class="sum" id="sum"></div></div>';
   // 5b. Lịch thanh toán & Những điều cần nhớ
-  H += '<div class="card"><h3><span class="n">📅</span>Lịch thanh toán & Những điều cần nhớ <span class="legend" id="lichNN"></span></h3>'
+  H += '<div class="card"><h3><span class="n">📅</span>Lịch thanh toán & Tóm tắt hợp đồng <span class="legend" id="lichNN"></span></h3>'
     + '<label class="chk2"><input type="checkbox" id="KEM_LICH"> Kèm vào cuối file hợp đồng (sau chữ ký)</label>'
     + '<div class="lichv" id="lichV"></div>'
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" id="lichPdf">📄 Xuất riêng PDF lịch thanh toán</button><button class="btn sm ghost" id="lichChep">📋 Chép gửi khách (Zalo / WhatsApp / WeChat)</button></div>'
-    + '<div class="hint" style="margin-top:6px">Tiền thuê chẵn: thuê N tháng = N × giá thuê; đợt 1 tính theo ngày (làm tròn nghìn), đợt cuối là phần còn lại. Kèm Những điều cần nhớ và bảng khấu trừ tiền cọc khi check-out (mẫu).</div></div>';
+    + '<div class="hint" style="margin-top:6px">Tiền thuê chẵn: thuê N tháng = N × giá thuê; đợt 1 tính theo ngày (làm tròn nghìn), đợt cuối là phần còn lại. Kèm Tóm tắt các ý quan trọng của hợp đồng, bảng trách nhiệm bảo trì của bên B và bảng khấu trừ tiền cọc khi check-out (mẫu).</div></div>';
   // 6. Trang thiết bị
   H += '<div class="card"><details id="dTB"><summary><h3 style="margin:0"><span class="n">6</span>Trang thiết bị (Phụ lục 01) <span class="hint" id="tbCount"></span> ▾</h3></summary>'
     + '<div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"><button class="btn sm" id="tbAll">✅ Tất cả CÓ, SL 1</button><button class="btn sm ghost" id="tbClear">Bỏ chọn hết</button></div>'

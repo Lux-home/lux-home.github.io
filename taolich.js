@@ -51,6 +51,8 @@
       ["Ở quá hạn hợp đồng", "Days after end date", "số ngày × giá thuê ÷ 30 × 2"],
       ["Tiền phạt, khoản còn nợ", "Fines, unpaid amounts", "nếu có"]];
   }
+  var BT = [[{"vi": "Kết cấu căn hộ: tường, trần, sàn, mái, cửa", "en": "Structure: walls, ceiling, floor, roof, doors"}, {"vi": "Hư hỏng do va đập, khoan, đục, dán, đóng đinh, sơn vẽ; ổ khóa hỏng do mất chìa, cạy phá", "en": "Damage from impact, drilling, chiselling, sticking, nailing, painting; locks damaged by lost keys or forcing"}], [{"vi": "Hệ thống điện, nước âm tường", "en": "Concealed electrical and water systems"}, {"vi": "Chập, cháy do dùng thiết bị quá tải, tự ý đấu nối thêm hoặc sửa chữa hệ thống điện nước", "en": "Short circuits or fire from overloading, unauthorised connections or repairs"}], [{"vi": "Thiết bị điện, điện tử: máy lạnh, tủ lạnh, máy giặt, ti vi, bếp từ, bình nóng lạnh, lò vi sóng…", "en": "Electrical appliances: air conditioner, fridge, washing machine, TV, induction cooker, water heater, microwave…"}, {"vi": "Hỏng do sử dụng sai hướng dẫn, va đập, vào nước, để vật lạ vào máy giặt; rơi vỡ remote; sử dụng quá tải", "en": "Damage from misuse, impact, water, foreign objects in the washing machine; dropped/broken remotes; overloading"}], [{"vi": "Thiết bị vệ sinh: bồn cầu, lavabo, vòi sen, vòi xịt, ống thoát nước", "en": "Sanitary fittings: toilet, washbasin, shower, spray, drains"}, {"vi": "Tắc nghẽn, nứt vỡ, dùng sai quy cách", "en": "Blockages, cracks or breakage, improper use"}], [{"vi": "Nội thất: giường, nệm, tủ, sofa, bàn ghế, rèm, chăn ga gối", "en": "Furniture: bed, mattress, wardrobe, sofa, tables, chairs, curtains, bedding"}, {"vi": "Rách, gãy, ố bẩn, cháy tàn thuốc, ẩm mốc do để ướt, bẩn không giặt sạch được", "en": "Tears, breakage, stains, cigarette burns, mould from wetness, dirt that cannot be washed out"}], [{"vi": "Vệ sinh điều hòa, máy giặt, tủ lạnh, sàn nhà, ga giường và rèm", "en": "Cleaning of air conditioner, washing machine, fridge, floor, bedding and curtains"}, {"vi": "Bên B chịu trách nhiệm kể từ ngày ký hợp đồng; khi check-out chịu phí vệ sinh theo bảng giá tại Phụ lục 04", "en": "Party B is responsible from signing; at check-out Party B pays the cleaning fees in Appendix 04"}], [{"vi": "Công tác nhỏ: thay pin khóa cửa phòng, thay bóng đèn", "en": "Minor works: door-lock batteries, light bulbs"}, {"vi": "Bên B chịu trách nhiệm thay thế nếu hỏng sau 1 tháng kể từ ngày ký hợp đồng", "en": "Party B replaces if failing after 1 month from signing"}]];
+  function baoTri() { var H = root.LUX_HD && root.LUX_HD.pl03; return H && H.rows ? H.rows.map(function (r) { return [r[0], r[2]]; }) : BT; }
   // ---- nội dung pdfmake (bắt đầu trang mới) ----
   function content(d, song) {
     var L = lich(d); if (!L) return [];
@@ -82,12 +84,18 @@
     C.push({ text: "Mỗi đợt thanh toán trong 3 ngày kể từ khi nhận bill (gồm tiền thuê + điện nước tháng trước)." + (bu ? " Đợt 1 và đợt cuối cộng lại đúng 1 tháng tiền thuê." : "") + " Điện nước tháng cuối và các khoản khấu trừ quyết toán khi trả phòng.", fontSize: fe + 0.5, margin: [0, 4, 0, 0] });
     if (S) C.push({ text: "Pay each bill within 3 days (rent + previous month's utilities)." + (bu ? " The first and last instalments together equal one month's rent." : "") + " Last month's utilities and deductions are settled at check-out.", italics: true, color: "#555", fontSize: fe, margin: [0, 0, 0, 0] });
     // Những điều cần nhớ
-    C.push({ text: lb("NHỮNG ĐIỀU CẦN NHỚ", "KEY RULES"), bold: true, fontSize: 12, margin: [0, 10, 0, 2] });
+    C.push({ text: lb("TÓM TẮT CÁC Ý QUAN TRỌNG CỦA HỢP ĐỒNG ĐÃ KÝ", "SUMMARY OF KEY TERMS OF THE SIGNED CONTRACT"), bold: true, fontSize: 12, margin: [0, 10, 0, 2] });
     G.forEach(function (g) {
       var h = (S ? g.h : g.h.split(" / ")[0]).replace(/^[^A-Za-zÀ-ỹĐđ]+/, "");
       C.push({ text: h, bold: true, color: "#0e7ba8", fontSize: fs + 0.5, margin: [0, 5, 0, 1] });
       C.push({ ul: g.it.map(function (r) { return S ? { stack: [r[0], { text: r[1], italics: true, color: "#555", fontSize: fe }], margin: [0, 0, 0, 1] } : { text: r[0], margin: [0, 0, 0, 1] }; }), fontSize: fs, margin: [4, 0, 0, 0] });
     });
+    // Trách nhiệm bảo trì căn hộ của bên B (lấy từ Phụ lục 03 của hợp đồng)
+    var bt = [[th("STT", "No."), th("Hạng mục", "Item"), th("Trách nhiệm của bên B", "Party B's responsibility")]];
+    baoTri().forEach(function (r, i) { bt.push([td(String(i + 1), "", { alignment: "center" }), td(r[0].vi, r[0].en), td(r[1].vi, r[1].en)]); });
+    C.push({ stack: [{ text: lb("TRÁCH NHIỆM BẢO TRÌ CĂN HỘ CỦA BÊN B", "PARTY B'S MAINTENANCE RESPONSIBILITIES"), bold: true, fontSize: 12, margin: [0, 10, 0, 1] },
+      { text: S ? "Theo Phụ lục 03 của hợp đồng / Per Appendix 03 of the contract" : "Theo Phụ lục 03 của hợp đồng", italics: true, color: "#555", fontSize: fe, margin: [0, 0, 0, 4] },
+      { table: { headerRows: 1, dontBreakRows: true, widths: [26, 150, "*"], body: bt }, layout: LAY }] });
     // Bảng khấu trừ (mẫu, điền khi check-out)
     var kb = [[th("STT", "No."), th("Khoản khấu trừ", "Item"), th("Cách tính", "Calculation"), th("Số tiền (đ)", "Amount (VND)", { alignment: "right" })]];
     khau(d).forEach(function (x, i) { kb.push([td(String(i + 1), ""), td(x[0], x[1]), td(x[2], ""), { text: "", fontSize: fs }]); });
@@ -120,8 +128,10 @@
       t.push("   " + dm(r.s) + " – " + dm(r.e) + ": " + fmt(r.tien) + " đ" + (r.k === 1 ? (S ? " + cọc/deposit " : " + cọc ") + fmt(L.coc) + " đ = " + fmt(r.tien + (+L.coc || 0)) + " đ" : " + " + (S ? "điện nước/utilities T" : "điện nước T") + r.dn));
     });
     t.push("", (S ? "Tổng tiền thuê / Total rent: " : "Tổng tiền thuê: ") + fmt(L.total) + " đ", "⏰ " + (S ? "Thanh toán trong 3 ngày kể từ khi nhận bill. / Pay within 3 days of the bill." : "Thanh toán trong 3 ngày kể từ khi nhận bill."));
-    t.push("", "📌 " + (S ? "NHỮNG ĐIỀU CẦN NHỚ / KEY RULES" : "NHỮNG ĐIỀU CẦN NHỚ"));
+    t.push("", "📌 " + (S ? "TÓM TẮT CÁC Ý QUAN TRỌNG CỦA HỢP ĐỒNG ĐÃ KÝ / SUMMARY OF KEY TERMS OF THE SIGNED CONTRACT" : "TÓM TẮT CÁC Ý QUAN TRỌNG CỦA HỢP ĐỒNG ĐÃ KÝ"));
     G.forEach(function (g) { t.push("", S ? g.h : g.h.split(" / ")[0]); g.it.forEach(function (r) { t.push("• " + r[0]); if (S) t.push("  " + r[1]); }); });
+    t.push("", "🛠 " + (S ? "TRÁCH NHIỆM BẢO TRÌ CĂN HỘ CỦA BÊN B / PARTY B'S MAINTENANCE RESPONSIBILITIES" : "TRÁCH NHIỆM BẢO TRÌ CĂN HỘ CỦA BÊN B"));
+    baoTri().forEach(function (r, i) { t.push((i + 1) + ". " + r[0].vi + ": " + r[1].vi); if (S) t.push("   " + r[0].en + ": " + r[1].en); });
     return t.join("\n");
   }
   root.LUX_LICH = { lich: lich, content: content, build: build, text: text, den: den, fmt: fmt };
