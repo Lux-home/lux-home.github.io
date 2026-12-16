@@ -73,6 +73,7 @@ function handle_(a, p) {
   if (a === 'tddotget')   return tdDotGet_(p);
   if (a === 'tdpending') return tdPending_(p);
   if (a === 'tdreport')  return tdReport_(p);
+  if (a === 'tdrestore') return tdRestore_(p);
   if (/^cn(list|get|bills|set|del)$/.test(a)) return cnRoute_(a, p);   // theo dõi công nợ
   if (/^wa(info|cfg|xem|gui|tt|dung)$/.test(a)) return waRoute_(a, p);   // gửi bill tự động WhatsApp (tự kiểm mật khẩu Admin)
   if (a === 'skget')     return skGet_(p);    // sao kê dùng chung (Admin tải, nhân viên xem + kiểm tra)

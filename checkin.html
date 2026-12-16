@@ -1583,6 +1583,10 @@ function hdVe(){
   var el=document.getElementById('hdList');
   var the=HD.map(function(h,i){
     if(h.fromSv && h.moSua) return '<div class="hdC" id="hdC'+h.id+'"><div class="hdH"><b>📑 '+esc(h.file)+'</b><span style="display:flex;gap:6px;flex:none"><button class="btn o" style="padding:6px 12px;font-size:.84rem" onclick="hdXem('+h.id+')">👁 Xem lại hợp đồng</button><button class="btn o" style="padding:6px 12px;font-size:.84rem" onclick="HD['+i+'].moSua=false;hdVe()">Thu gọn</button></span></div>'+hdForm(h,i)+'</div>';
+    if(h.st==='canDoc'||h.st==='taiLai') return '<div class="hdC" id="hdC'+h.id+'" style="padding:10px 12px;border:2px dashed #b45309"><div class="hdH"><b>📑 '+esc(h.file)+'</b><span style="display:flex;gap:6px;flex:none"><button class="btn o" style="padding:6px 12px;font-size:.84rem" onclick="hdXem('+h.id+')">👁 Xem lại hợp đồng</button></span></div>'
+      +'<div class="muted" style="font-size:.82rem">🚪 '+esc(h.room||'?')+(h.nap?' · 📥 nạp '+esc(h.nap.at)+(h.nap.by?' bởi '+esc(h.nap.by):''):'')+'</div>'
+      +(h.st==='taiLai'?'<div class="kpW y" style="margin-top:6px">⏳ Đang tải PDF từ Drive để đọc lại…</div>'
+        :'<div class="kpW r" style="margin-top:6px">⚠️ PDF đã lưu nhưng <b>chưa đọc được dữ liệu</b> (app bị tắt trước khi đọc xong)'+(h.err?' — '+esc(h.err):'')+'</div><button class="btn ok" style="margin-top:6px" onclick="hdDocLai('+h.id+')">📄 Đọc lại từ PDF trên Drive</button>')+'</div>';
     if(h.fromSv) return '<div class="hdC" id="hdC'+h.id+'" style="padding:10px 12px"><div class="hdH"><b>📑 '+esc(h.file)+'</b><span style="display:flex;gap:6px;flex:none"><button class="btn o" style="padding:6px 12px;font-size:.84rem" onclick="hdMoSua('+h.id+')">✏️ Sửa / bổ sung</button><button class="btn o" style="padding:6px 12px;font-size:.84rem" onclick="hdXem('+h.id+')">👁 Xem lại hợp đồng</button></span></div>'
       +'<div class="muted" style="font-size:.82rem">🚪 '+esc(h.room||'?')+loaiTag(h.room)+' · '+((h.khach||[]).length?esc(h.khach.map(function(k){ return k.ten; }).join(', ')):'⚠️ chưa đọc được khách')+(h.nap?' · 📥 nạp '+esc(h.nap.at)+(h.nap.by?' bởi '+esc(h.nap.by):''):'')+'</div>'
       +'<div class="kpW y" style="margin-top:6px">'+(h.qlkh==='ok'?'📁 Đã bổ sung file Quản lý khách hàng':'⏳ Chờ kiểm tra thanh toán đợt 1')+'</div></div>';
@@ -1601,6 +1605,13 @@ function hdLanTen(h){
   return 'Nạp ngày '+((h.nap&&h.nap.at)?String(h.nap.at).slice(0,10):'?')+((h.nap&&h.nap.by)?' · '+h.nap.by:'');
 }
 function hdAdmin(){ return !!(window.ME&&ME.owner); }
+function tdKhoiPhuc(file){
+  if(!confirm('Khôi phục hợp đồng này vào danh sách nạp?\n\n'+file+'\n\nApp sẽ tự đọc lại dữ liệu từ file PDF trên Drive.')) return;
+  luxApi('tdrestore', tdAuth({ files:[file] }), true).then(function(d){
+    if(!d||!d.ok){ toast('⛔ '+((d&&(d.msg||d.err))||'Không khôi phục được')); return; }
+    toast('♻️ Đã khôi phục — đang đọc lại PDF',4000); tdTai(); hdTaiCho();
+  }).catch(function(){ toast('Không kết nối được máy chủ'); });
+}
 // CHỈ ẩn khi máy chủ xác nhận ĐÚNG hợp đồng này (trùng tên file): thanh toán đợt 1 "Đạt" (khớp sao kê) VÀ đã ghi vào file QLKH.
 // Không khớp chính xác / còn thiếu bước nào → luôn treo ở danh sách nạp.
 function hdDaXong(h){
@@ -1613,6 +1624,9 @@ function hdNhom(the){
   var xongBar=nXong?'<details class="kpW g" style="margin-top:8px"><summary style="cursor:pointer">✅ '+nXong+' hợp đồng đã HOÀN TẤT (thanh toán đợt 1 Đạt theo sao kê + đã ghi file QLKH) — bấm để xem</summary>'
     +HD.filter(hdDaXong).map(function(h){ var x=TD.filter(function(r){ return r.file===h.file; })[0]||{}; return '<div style="font-size:.84rem;margin-top:4px">🚪 <b>'+esc(h.room||'?')+'</b> · '+esc(h.file)+' · <span style="color:#15803d">'+esc(x.qlkh||'')+'</span></div>'; }).join('')
     +'<div class="hint" style="margin-top:4px">Xem đầy đủ ở <a href="javascript:bcMo()">📋 Báo cáo khách đã check-in</a>.</div></details>':'';
+  var xoaDS=ad?(TD||[]).filter(function(r){ var d=kpDate(String(r.at||'').split(' ')[0]); return r.st==='Đã xoá' && d && Date.now()-d.getTime()<90*864e5; }):[];
+  if(xoaDS.length) xongBar+='<details class="kpW y" style="margin-top:8px"><summary style="cursor:pointer">♻️ '+xoaDS.length+' hợp đồng đã xoá khỏi danh sách (90 ngày) — bấm để xem / khôi phục</summary>'
+    +xoaDS.map(function(r){ return '<div style="display:flex;gap:8px;align-items:center;font-size:.84rem;margin-top:6px;flex-wrap:wrap"><span style="flex:1 1 220px">🚪 <b>'+esc(r.room||'?')+'</b> · '+esc(r.file)+'<br><span class="muted">nạp '+esc(r.at)+(r.by?' bởi '+esc(r.by):'')+(r.detail?' · '+esc(r.detail):'')+'</span></span><button class="btn o" style="width:auto;padding:6px 12px" onclick="tdKhoiPhuc(this.dataset.f)" data-f="'+esc(r.file)+'">♻️ Khôi phục</button></div>'; }).join('')+'</details>';
   if(!con.length) return xongBar;
   var nh=[], idx={};
   HD.forEach(function(h,i){ if(hdDaXong(h)) return; var k=hdLanKey(h); if(!(k in idx)){ idx[k]=nh.length; nh.push({ k:k, ten:hdLanTen(h), ds:[] }); } nh[idx[k]].ds.push(i); });
@@ -2182,7 +2196,7 @@ function loaiTai(){ if(LOAI_OK||!window.luxApi||(!TOK&&!PW)||Date.now()-LOAI_T<6
   luxApi('loaican', tdAuth({}), true).then(function(d){ if(d&&d.ok&&d.map){ LOAI=d.map; hdVe(); bkVe(); if(window.DS&&DS.nhom) dsVe(); } else LOAI_OK=false; }).catch(function(){ LOAI_OK=false; }); }
 function tdTai(){ loaiTai();
   if(!window.luxApi||!window.LUX_CANHO_API) return;
-  luxApi('tdlist',tdAuth({}),true).then(function(d){ if(!d||!d.ok) return; TD=d.rows||[]; TD_URL=d.url||''; tdVe(); if(HD.length) hdVe(); }).catch(function(){});
+  luxApi('tdlist',tdAuth({}),true).then(function(d){ if(!d||!d.ok) return; TD=d.rows||[]; TD_URL=d.url||''; tdVe(); hdVe(); }).catch(function(){});
 }
 function tdVe(){
   setTimeout(bkVe,0);
@@ -2232,7 +2246,10 @@ function bkDL(h){
 }
 function bkLuuDL(h){
   if(!window.luxApi||!h||!h.file) return;
-  luxApi('tdsavedata', tdAuth({ file:h.file, room:String(h.room||'').toUpperCase(), start:h.start||'', data:bkDL(h) }), true).then(function(){ tdTai(); }).catch(function(){});
+  var gui=function(lan){ luxApi('tdsavedata', tdAuth({ file:h.file, room:String(h.room||'').toUpperCase(), start:h.start||'', data:bkDL(h) }), true)
+    .then(function(d){ if(d&&d.ok){ h.dlLoi=''; tdTai(); return; } throw new Error((d&&(d.msg||d.err))||'lỗi'); })
+    .catch(function(e){ if(lan<2) setTimeout(function(){ gui(lan+1); }, 4000*(lan+1)); else { h.dlLoi=String(e&&e.message||e); hdVe(); toast('⚠️ Chưa lưu được dữ liệu hợp đồng '+h.file+' lên máy chủ: '+h.dlLoi,6000); } }); };
+  gui(0);
 }
 // Nút KIỂM TRA DANH SÁCH CHECKIN: lấy mọi hợp đồng đang chờ (nhân viên đã nạp) rồi đối chiếu với sao kê
 // Hợp đồng đã nạp (mọi máy, mọi ngày) đang chờ kiểm tra → luôn hiện lại ở bước 1, tắt app không mất
@@ -2242,7 +2259,9 @@ function hdTaiCho(){
     if(!d||!d.ok) return 0;
     var co={}, them=0; HD.forEach(function(h){ co[h.file]=1; });
     d.rows.forEach(function(r){
-      if(co[r.file]) return; var h; try{ h=JSON.parse(r.data); }catch(e){ return; }
+      if(co[r.file]) return; var h=null; try{ h=JSON.parse(r.data||'null'); }catch(e){}
+      if(!h){ // đã lưu PDF nhưng chưa có dữ liệu (tắt app trước khi đọc xong) → treo ở danh sách và tự đọc lại từ PDF trên Drive
+        var t0=hdTenFile(r.file); HD.push({ id:++HD_SEQ, file:r.file, st:'canDoc', room:String(r.room||t0.room||'').toUpperCase(), start:r.start||t0.start||'', khach:[], ck:[], fromSv:true, daThem:true, nap:{ at:r.at, by:r.by } }); them++; return; }
       h.id=++HD_SEQ; h.st='xong'; h.daThem=true; h.fromSv=true; h.khach=h.khach||[]; h.ck=h.ck||[];
       // làm lại các bước đối chiếu chéo cho hợp đồng nạp trước đây
       h.ck=h.ck.filter(function(c,i,a){ return a.findIndex(function(d){ return d.so===c.so && d.ngay===c.ngay && d.trang===c.trang; })===i; });
@@ -2251,9 +2270,35 @@ function hdTaiCho(){
       HD.push(h); them++;
     });
     if(them) hdVe();
+    hdDocLaiTatCa();
     return them;
   }).catch(function(){ return 0; });
 }
+// Tải PDF gốc từ kho hợp đồng trên Drive về máy rồi đọc lại như lúc nạp → lưu dữ liệu lên máy chủ
+function hdTaiPdfKho(h){
+  return luxApi('hdsearch', tdAuth({q:h.file.replace(/\.pdf$/i,'')}), true).then(function(s){
+    var f=(s&&s.files||[]).filter(function(x){ return x.name===h.file; })[0];
+    if(!f) throw new Error('Không thấy file PDF trong kho hợp đồng trên Drive');
+    return luxApi('hdget', tdAuth({id:f.id}), true);
+  }).then(function(g){
+    if(!g||!g.ok) throw new Error((g&&(g.msg||g.err))||'Không tải được file PDF');
+    var bin=atob(g.data), u=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+    return new File([u], h.file, { type:'application/pdf' });
+  });
+}
+function hdDocLai(id){
+  var h=HD.filter(function(x){ return x.id===id; })[0]; if(!h || h.st==='taiLai' || h.st==='doc') return Promise.resolve();
+  h.st='taiLai'; h.err=''; hdVe();
+  return hdTaiPdfKho(h).then(function(f){ h.f=f; h.fobj=f; h.st='cho'; hdVe(); hdChay(); })
+    .catch(function(e){ h.st='canDoc'; h.err=String(e&&e.message||e); hdVe(); });
+}
+var HD_DOC_LAI=false;
+function hdDocLaiTatCa(){
+  if(HD_DOC_LAI) return; var ds=HD.filter(function(h){ return h.st==='canDoc' && !h.err; }); if(!ds.length) return;
+  HD_DOC_LAI=true; toast('📄 Đang đọc lại '+ds.length+' hợp đồng chưa có dữ liệu từ PDF trên Drive — giữ app mở',6000);
+  var i=0; (function tiep(){ if(i>=ds.length){ HD_DOC_LAI=false; return; } hdDocLai(ds[i++].id).then(function(){ setTimeout(tiep,300); }); })();
+}
+window.addEventListener('beforeunload',function(e){ if(HD.some(function(h){ return h.st==='cho'||h.st==='doc'||h.st==='taiLai'; })){ e.preventDefault(); e.returnValue='Còn hợp đồng đang đọc — tắt app sẽ phải đọc lại'; } });
 function bkKiemTra(){
   var nut=document.querySelector('#bkNut button'); if(nut){ nut.disabled=true; nut.textContent='⏳ Đang lấy danh sách hợp đồng…'; }
   hdTaiCho().then(function(them){

@@ -102,7 +102,7 @@ function hdSearch_(p) {
 }
 /** Mở 1 file (chỉ file nằm trong kho hợp đồng). */
 function hdGet_(p) {
-  const who = hdAuth_(p, ['hopdong']);
+  const who = hdAuth_(p, ['hopdong', 'checkin', 'checkinout']);
   if (!who) return { ok: false, err: 'noperm' };
   const x = DriveApp.getFileById(p.id), rootId = hdRoot_().getId();
   let par = x.getParents(), inRoot = false;
@@ -324,6 +324,17 @@ function tdDel_(p) {
   try { nkAppend_(who.ma || 'ADMIN', who.ten || 'Admin', 'Xoá hợp đồng khỏi danh sách check-in', files.length + ' hợp đồng: ' + files.slice(0, 8).join(', ') + (files.length > 8 ? '…' : ''), 'checkin.html', p.devname); } catch (e) {}
   return { ok: true, n: k };
 }
+/** Admin KHÔI PHỤC hợp đồng đã xoá khỏi danh sách → treo lại ở danh sách nạp (app tự đọc lại dữ liệu từ PDF trên Drive) */
+function tdRestore_(p) {
+  const who = hdAuth_(p, ['checkin', 'checkinout', 'hopdong']);
+  if (!who || !who.owner) return { ok: false, err: 'noperm', msg: 'Chỉ Admin được khôi phục' };
+  const files = [].concat(p.files || []).map(String).filter(Boolean); if (!files.length) return { ok: false, err: 'need' };
+  const sh = tdSheet_(), n = sh.getLastRow(); if (n < 2) return { ok: true, n: 0 };
+  const v = sh.getRange(2, 1, n - 1, 8).getDisplayValues(); let k = 0;
+  v.forEach((r, i) => { if (files.indexOf(r[0]) >= 0 && r[7] === 'Đã xoá') { sh.getRange(i + 2, 8, 1, 2).setValues([['Chưa kiểm tra', 'Khôi phục bởi Admin lúc ' + tdNow_()]]); k++; } });
+  try { nkAppend_('ADMIN', 'Admin', 'Khôi phục hợp đồng vào danh sách check-in', files.join(', ').slice(0, 400), 'checkin.html', p.devname); } catch (e) {}
+  return { ok: true, n: k };
+}
 /** Các hợp đồng còn chờ kiểm tra (chưa Đạt hoặc chưa bổ sung file QLKH), có dữ liệu — 150 ngày gần nhất */
 function tdPending_(p) {
   const who = hdAuth_(p, ['checkin', 'checkinout', 'hopdong']);
@@ -331,7 +342,8 @@ function tdPending_(p) {
   const sh = tdSheet_(), n = sh.getLastRow(); if (n < 2) return { ok: true, rows: [] };
   const v = sh.getRange(2, 1, n - 1, TD_HDR.length).getDisplayValues(), han = Date.now() - 150 * 864e5;
   const day = s => { const m = String(s || '').match(/^(\d{2})\/(\d{2})\/(\d{4})/); return m ? new Date(+m[3], +m[2] - 1, +m[1]).getTime() : 0; };
-  const rows = v.filter(r => r[11] && (r[7] !== 'Đạt' || !r[10] || /^BƯỚC 1/.test(r[10])) && day(r[5]) >= han)
+  // kể cả hợp đồng CHƯA có dữ liệu (đã lưu PDF nhưng app bị tắt trước khi đọc xong) → app tự đọc lại từ PDF trên Drive
+  const rows = v.filter(r => r[0] && r[7] !== 'Đã xoá' && (r[7] !== 'Đạt' || !r[10] || /^BƯỚC 1/.test(r[10])) && day(r[5]) >= han)
     .map(r => ({ file: r[0], room: r[1], start: r[4], at: r[5], by: r[6], st: r[7] || 'Chưa kiểm tra', qlkh: r[10] || '', data: r[11] }));
   return { ok: true, rows: rows };
 }
