@@ -87,6 +87,9 @@
   .mgl .it.on .r{border:6px solid var(--cyan)}
   .mgl .it .t{flex:1;min-width:0} .mgl .it .t small{display:block;color:var(--muted);font-size:.75rem}
   .mgf{border:1px dashed var(--cyan);border-radius:12px;padding:10px}
+  .thang{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}.thang button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 11px;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer;color:var(--fg)}
+  .chk2{display:flex;gap:8px;align-items:center;font-weight:700;font-size:.9rem}.chk2 input{width:20px;height:20px}
+  .lichv{overflow-x:auto;margin-top:8px}.lichv table{border-collapse:collapse;width:100%;font-size:.8rem}.lichv th,.lichv td{border:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top}.lichv th{background:#0e7ba8;color:#fff}.lichv td.n{text-align:right;font-weight:800;white-space:nowrap}.lichv tr.d1 td{background:rgba(232,181,77,.15)}.lichv tfoot td{font-weight:800}
   .legend{display:inline-block;background:var(--yel);border:1px solid var(--yelb);border-radius:6px;padding:0 6px;font-size:.75rem;font-weight:700;color:inherit}
 </style>
 <link rel="stylesheet" href="luxui.css">
@@ -118,6 +121,7 @@
 <script src="taohd-toa.js"></script>
 <script src="taohd-noidung.js"></script>
 <script src="taohd-pdf.js"></script>
+<script src="taolich.js"></script>
 <script src="taohd-giayto.js"></script>
 <script src="lib/jsQR.js" defer></script>
 <script>
@@ -214,6 +218,7 @@ function render() {
   // 4. Căn hộ & giá (ô vàng)
   H += '<div class="card"><h3><span class="n">4</span>Căn hộ & giá thuê <span class="legend">ô tô vàng trong HĐ</span></h3>'
     + '<div class="row"><div><label>Ngày ký hợp đồng</label><input class="y" id="NGAY_KY" type="date"></div><div><label>Ngày kết thúc hợp đồng</label><input class="y" id="NGAY_KT" type="date"></div></div>'
+    + '<div class="thang" id="segKT"><span class="hint">Thuê:</span><button data-v="1">1 tháng</button><button data-v="2">2 tháng</button><button data-v="3">3 tháng</button><button data-v="6">6 tháng</button><button data-v="12">12 tháng</button></div>'
     + '<div class="hint" id="kyHan" style="margin-top:4px"></div>'
     + '<div class="row"><div><label>Mã tòa</label><select class="y" id="MA_TOA">' + toaOpts() + '</select></div><div><label>Số căn hộ</label><input class="y" id="CAN_HO" placeholder="vd 301" autocomplete="off"></div></div>'
     + '<div class="addr" id="addr"></div>'
@@ -228,6 +233,12 @@ function render() {
     + '<div class="row3"><div><label>Ngày check-in (x)</label><input class="y" id="X_NGAY" type="date"></div><div><label>Kết thúc đợt 1 (y)</label><input class="y" id="Y_NGAY" type="date"></div>'
     + '<div><label>Đơn giá thuê (t)</label><input class="y" id="T" inputmode="numeric"></div></div>'
     + '<div class="sum" id="sum"></div></div>';
+  // 5b. Lịch thanh toán & Những điều cần nhớ
+  H += '<div class="card"><h3><span class="n">📅</span>Lịch thanh toán & Những điều cần nhớ <span class="legend" id="lichNN"></span></h3>'
+    + '<label class="chk2"><input type="checkbox" id="KEM_LICH"> Kèm vào cuối file hợp đồng (sau chữ ký)</label>'
+    + '<div class="lichv" id="lichV"></div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" id="lichPdf">📄 Xuất riêng PDF lịch thanh toán</button><button class="btn sm ghost" id="lichChep">📋 Chép gửi khách (Zalo / WhatsApp / WeChat)</button></div>'
+    + '<div class="hint" style="margin-top:6px">Tiền thuê chẵn: thuê N tháng = N × giá thuê; đợt 1 tính theo ngày (làm tròn nghìn), đợt cuối là phần còn lại. Kèm Những điều cần nhớ và bảng khấu trừ tiền cọc khi check-out (mẫu).</div></div>';
   // 6. Trang thiết bị
   H += '<div class="card"><details id="dTB"><summary><h3 style="margin:0"><span class="n">6</span>Trang thiết bị (Phụ lục 01) <span class="hint" id="tbCount"></span> ▾</h3></summary>'
     + '<div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"><button class="btn sm" id="tbAll">✅ Tất cả CÓ, SL 1</button><button class="btn sm ghost" id="tbClear">Bỏ chọn hết</button></div>'
@@ -269,7 +280,7 @@ function bind() {
     el.addEventListener('change', function () { onChange(k); });
   });
   seg('segGT', D.B_LOAIGT, function (v) { D.B_LOAIGT = v; gtHint(); save(); });
-  seg('segLang', D.SONG ? 'song' : 'vi', function (v) { D.SONG = v === 'song'; save(); });
+  seg('segLang', D.SONG ? 'song' : 'vi', function (v) { D.SONG = v === 'song'; save(); veLich(); });
   seg('segLoai', D.LOAI, function (v) { D.LOAI = v; save(); });
   $('kemAnh').checked = !!D.KEM_ANH; $('kemAnh').onchange = function () { D.KEM_ANH = this.checked; save(); };
   $('bCam').onclick = function () { $('fCam').click(); }; $('bLib').onclick = function () { $('fLib').click(); };
@@ -277,7 +288,7 @@ function bind() {
   $('bRead').onclick = function () { docLai(); };
   document.querySelectorAll('[data-dk]').forEach(function (b) { b.onclick = function () { DK_LOAI = b.dataset.dk; $('fDk').click(); }; });
   $('fDk').onchange = function () { themDinhKem(this.files, DK_LOAI); this.value = ''; };
-  veKy(); veMG(); taiMG();
+  veKy(); veMG(); taiMG(); ganLich();
   $('bLink').onclick = taoLink; taiDsKy();
   $('tbAll').onclick = function () { D.TB.forEach(function (t) { t.co = true; t.sl = t.sl || 1; }); veTB(); save(); };
   $('tbClear').onclick = function () { D.TB.forEach(function (t) { t.co = null; t.sl = ''; t.gc = ''; }); veTB(); save(); };
@@ -316,9 +327,10 @@ function onChange(k) {
   // đợt 1
   var c = window.LUX_HD_TINH(D);
   $('sum').innerHTML = '<span>Số ngày thuê đợt 1 (z = y − x + 1)</span><b>' + (c.z || '—') + '</b>'
-    + '<span>Tiền thuê đợt 1 (X = t : 30 × z)</span><b>' + (c.X !== '' ? fmt(c.X) + ' đ' : '—') + '</b>'
+    + '<span>Tiền thuê đợt 1 (X = t : 30 × z, làm tròn nghìn)</span><b>' + (c.X !== '' ? fmt(c.X) + ' đ' : '—') + '</b>'
     + '<span>Tiền đặt cọc (Y)</span><b>' + (c.Y !== '' ? fmt(c.Y) + ' đ' : '—') + '</b>'
     + '<span class="tot"><b style="text-align:left">Tổng thanh toán đợt 1 = X + Y</b></span><b class="tot">' + (c.tong !== '' ? fmt(c.tong) + ' đ' : '—') + '</b>';
+  veLich();
   save();
 }
 
@@ -440,7 +452,7 @@ function xuat() {
     var truoc = kem.filter(function (a) { return laGiayTo(a) && a.src; }).map(function (a) { return a.src; });
     var sau = []; thu.forEach(function (l) { kem.forEach(function (a) { if (a.loai === l && a.src) sau.push(a.src); }); });
     var pdfs = []; thu.forEach(function (l) { kem.forEach(function (a) { if (a.loai === l && a.pdf) pdfs.push(a.pdf); }); });
-    var dd = window.LUX_HD_BUILD(window.LUX_HD, d, { song: D.SONG, truoc: truoc, sau: sau, ky: D.KY || {} });
+    var dd = window.LUX_HD_BUILD(window.LUX_HD, d, { song: D.SONG, truoc: truoc, sau: sau, ky: D.KY || {}, lich: D.KEM_LICH !== false });
     return new Promise(function (ok) { pdfMake.createPdf(dd).getBuffer(ok); }).then(function (buf) { return ghepPdf(buf, pdfs); });
   }).then(function (blob) {
     busy();
@@ -514,6 +526,46 @@ function moPad(ai) {
     $('pad').classList.remove('show'); veKy(); save();
   };
 })();
+// ===== Lịch thanh toán & Những điều cần nhớ =====
+function ganLich() {
+  var k = $('KEM_LICH'); k.checked = D.KEM_LICH !== false; k.onchange = function () { D.KEM_LICH = k.checked; save(); };
+  document.querySelectorAll('#segKT button').forEach(function (b) { b.onclick = function () {
+    if (!D.NGAY_KY) { alert('Nhập ngày ký hợp đồng trước'); return; }
+    D.NGAY_KT = window.LUX_LICH.den(D.NGAY_KY, b.dataset.v); $('NGAY_KT').value = D.NGAY_KT; onChange('NGAY_KT'); }; });
+  $('lichChep').onclick = function () {
+    var t = window.LUX_LICH.text(dLich(), D.SONG); if (!t) { alert('Cần ngày ký, ngày kết thúc và giá thuê'); return; }
+    if (navigator.share && /Mobi|Android|iPhone/i.test(navigator.userAgent)) navigator.share({ text: t }).catch(function () {});
+    else { try { navigator.clipboard.writeText(t).then(function () { alert('Đã chép — dán gửi khách qua Zalo / WhatsApp / WeChat'); }); } catch (e) { prompt('Chép nội dung:', t); } }
+  };
+  $('lichPdf').onclick = function () {
+    var d = dLich(); if (!window.LUX_LICH.lich(d)) { alert('Cần ngày ký, ngày kết thúc và giá thuê'); return; }
+    busy('⏳ Đang tạo PDF lịch thanh toán…');
+    initPdf().then(function () { return new Promise(function (ok) { pdfMake.createPdf(window.LUX_LICH.build(d, D.SONG)).getBuffer(ok); }); }).then(function (buf) {
+      busy(); var blob = new Blob([buf], { type: 'application/pdf' });
+      if (LAST && LAST.url) URL.revokeObjectURL(LAST.url);
+      var ma = (D.CAN_HO && D.MA_TOA) ? D.CAN_HO + '-' + D.MA_TOA : 'HD';
+      LAST = { blob: blob, name: 'LUXHOME_Lich_thanh_toan_' + ma.replace(/[^A-Za-z0-9-]/g, '') + (D.SONG ? '_VI-EN' : '') + '.pdf', url: URL.createObjectURL(blob) };
+      $('shName').textContent = '✅ ' + LAST.name; $('shInfo').textContent = (D.SONG ? 'Song ngữ Việt – Anh' : 'Tiếng Việt') + ' · ' + Math.round(blob.size / 1024) + ' KB';
+      var fl = null; try { fl = new File([blob], LAST.name, { type: 'application/pdf' }); } catch (e) {}
+      $('shShare').style.display = (fl && navigator.canShare && navigator.canShare({ files: [fl] })) ? '' : 'none';
+      $('sheet').classList.add('show');
+    }).catch(function (e) { busy(); alert('Không tạo được PDF: ' + (e && e.message || e)); });
+  };
+  veLich();
+}
+function dLich() { return Object.assign({}, D, { B_TEN: (D.B_TEN || '').toUpperCase() }); }
+function veLich() {
+  var el = $('lichV'); if (!el || !window.LUX_LICH) return;
+  $('lichNN').textContent = D.SONG ? 'song ngữ (khách nước ngoài)' : 'tiếng Việt (khách Việt Nam)';
+  var L = window.LUX_LICH.lich(dLich()), f = window.LUX_LICH.fmt;
+  if (!L) { el.innerHTML = '<div class="hint">Nhập ngày ký, ngày kết thúc và giá thuê để lập lịch.</div>'; return; }
+  function dm(t) { return ('0' + t.getDate()).slice(-2) + '/' + ('0' + (t.getMonth() + 1)).slice(-2) + '/' + t.getFullYear(); }
+  el.innerHTML = '<table><thead><tr><th>Đợt</th><th>Ngày TT</th><th>Kỳ thuê</th><th>Tiền thuê</th><th>Cộng thêm</th></tr></thead><tbody>'
+    + L.rows.map(function (r) { return '<tr' + (r.k === 1 ? ' class="d1"' : '') + '><td>' + r.k + '</td><td>' + dm(r.due) + '</td><td>' + dm(r.s) + ' – ' + dm(r.e) + '</td><td class="n">' + f(r.tien) + '</td><td>'
+      + (r.k === 1 ? 'Cọc ' + f(L.coc) + '<br><b>Tổng đợt 1: ' + f(r.tien + (+L.coc || 0)) + '</b>' : 'Điện nước T' + r.dn) + '</td></tr>'; }).join('')
+    + '</tbody><tfoot><tr><td colspan="3">Tổng tiền thuê' + (L.n && !L.extra ? ' = ' + L.n + ' × ' + f(L.gt) : '') + '</td><td class="n">' + f(L.total) + '</td><td></td></tr></tfoot></table>'
+    + (L.extra ? '<div class="hint">⚠️ Thời hạn lẻ ' + L.extra + ' ngày (ngày kết thúc chưa phải "ngày ký + N tháng − 1 ngày"). Bấm nút 1/2/3/6/12 tháng để chọn cho chẵn.</div>' : '');
+}
 // ===== Nhân viên môi giới (danh sách lưu trên máy chủ, chủ thêm/sửa) =====
 var MG_DS = null, MG_OWNER = !TOK, MG_SUA = null;
 try { var _m = JSON.parse(localStorage.getItem('luxMG') || 'null'); if (_m) MG_DS = _m; } catch (e) {}
@@ -560,7 +612,7 @@ function formMG(m) {
     + '<div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm" id="mgLuu">💾 Lưu</button><button class="btn sm ghost" id="mgHuy">Huỷ</button>' + (m.id ? '<button class="btn sm ghost" id="mgXoa" style="margin-left:auto;color:var(--red);border-color:var(--red)">Xoá</button>' : '') + '</div></div>';
 }
 // ===== Gửi link cho khách ký từ xa =====
-function dOut() { return Object.assign({}, D, { KY: undefined, B_TEN: (D.B_TEN || '').toUpperCase(), B_LIENHE: D.LH_SO ? D.LH_APP + ': ' + D.LH_SO : '' }); }
+function dOut() { return Object.assign({}, D, { KY: undefined, KEM_LICH: D.KEM_LICH !== false, B_TEN: (D.B_TEN || '').toUpperCase(), B_LIENHE: D.LH_SO ? D.LH_APP + ': ' + D.LH_SO : '' }); }
 function linkKy(x) { return location.origin + location.pathname.replace(/[^\/]*$/, '') + 'ky.html?s=' + encodeURIComponent(x.id) + '&k=' + encodeURIComponent(x.k); }
 var KY_DS = [];
 function veLink() {

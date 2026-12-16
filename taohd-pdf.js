@@ -23,7 +23,7 @@
   function tinh(d) {
     var z = soNgay(d.X_NGAY, d.Y_NGAY);
     var t = Number(d.T || d.GT || 0);
-    var X = (z && t) ? Math.round(t / 30 * z) : "";
+    var X = (z && t) ? Math.round(t / 30 * z / 1000) * 1000 : "";   // làm tròn nghìn đồng (tiền thuê chẵn)
     var Y = d.COC === "" || d.COC == null ? "" : Number(d.COC);
     var tong = (X !== "" && Y !== "") ? X + Y : "";
     return { z: z, t: t || "", X: X, Y: Y, tong: tong };
@@ -235,6 +235,8 @@
 
     // ---- Chữ ký (cuối hợp đồng, sau các phụ lục) ----
     C.push(sig());
+    // ---- Lịch thanh toán + Những điều cần nhớ + bảng khấu trừ (khách NN: song ngữ; khách VN: tiếng Việt) ----
+    if ((opt.lich || d.KEM_LICH) && root.LUX_LICH) C = C.concat(root.LUX_LICH.content(d, SONG));
 
     // ---- Ảnh đính kèm: giấy tờ tùy thân ở ĐẦU file (như bộ HĐ scan: trang 1 hộ chiếu, trang 2 dấu nhập cảnh),
     //      ảnh công tơ, bill chuyển tiền, giấy tờ khác ở CUỐI file — mỗi ảnh 1 trang
