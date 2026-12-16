@@ -91,7 +91,12 @@ function kyLuu_(p) {
   if (o.status !== 'daky') return { ok: false, err: 'chuaky' };
   if (o.pdfId) return { ok: true, pdfOk: true };
   const b64 = String(p.pdf || ''); if (!b64 || b64.length > 25e6) return { ok: false, err: 'pdf' };
-  const name = 'HD_' + String(o.ma || 'HD').replace(/[^A-Za-z0-9-]/g, '') + '_' + String(o.ten || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').slice(0, 30) + '_DA_KY_' + o.id + '.pdf';
+  const d = o.d || {}, bo = s => String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const nk = String(d.NGAY_KY || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const name = /^PL /.test(o.ma || '')
+    ? 'PL_giahan_' + String(o.ma).replace(/^PL /, '').replace(/[^A-Za-z0-9-]/g, '') + '_DA_KY_' + o.id + '.pdf'
+    // Hợp đồng: <mã căn hộ>_<dd.mm.yyyy>_<TÊN SALE>.pdf (giống tên file trong app)
+    : [bo(String(o.ma || 'HD')), nk ? nk[3] + '.' + nk[2] + '.' + nk[1] : '', bo((d.MG && d.MG.ten) || d.NV_TEN || '').toUpperCase()].filter(Boolean).join('_') + '.pdf';
   const f = kyFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(b64), 'application/pdf', name));
   o.pdfId = f.getId(); o.pdfName = name; kyWrite_(o);
   return { ok: true, pdfOk: true };

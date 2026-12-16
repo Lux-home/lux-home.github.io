@@ -435,11 +435,7 @@ function thieu() {
   if (!D.NGAY_KT) L.push('Ngày kết thúc HĐ'); if (!D.CHI_SO_DIEN) L.push('Chỉ số điện');
   return L;
 }
-function tenFile() {
-  var ten = (D.B_TEN || 'khach').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 30);
-  var ma = (D.CAN_HO && D.MA_TOA) ? D.CAN_HO + '-' + D.MA_TOA : (D.CAN_HO || 'HD');
-  return 'HD_' + ma.replace(/[^A-Za-z0-9-]/g, '') + '_' + ten + '_' + (D.NGAY_KY || today()).split('-').reverse().join('') + (D.SONG ? '_VI-EN' : '') + '.pdf';
-}
+function tenFile() { return window.LUX_HD_TENFILE(D); }   // 201-T08_15.12.2026_NGUYỄN THÙY LIÊN.pdf
 var LAST = null;
 function xuat() {
   var L = thieu();

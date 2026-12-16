@@ -265,6 +265,18 @@
   }
 
   root.LUX_HD_BUILD = build;
+  // Tên file hợp đồng: <mã căn hộ>_<ngày.tháng.năm ký>_<TÊN SALE>.pdf  (VD: 201-T08_15.12.2026_NGUYỄN THÙY LIÊN.pdf)
+  // Sale = nhân viên môi giới đã chọn; không có thì lấy nhân viên ký bên A. Dấu "/" không dùng được trong tên file nên thay bằng "_".
+  function tenFile(d) {
+    d = d || {};
+    var bo = function (s) { return String(s || "").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim(); };
+    var ma = (d.CAN_HO && d.MA_TOA) ? d.CAN_HO + "-" + d.MA_TOA : (d.CAN_HO || "HD");
+    var m = String(d.NGAY_KY || "").match(/^(\d{4})-(\d{2})-(\d{2})/), t = new Date();
+    var ngay = m ? m[3] + "." + m[2] + "." + m[1] : ("0" + t.getDate()).slice(-2) + "." + ("0" + (t.getMonth() + 1)).slice(-2) + "." + t.getFullYear();
+    var sale = bo((d.MG && d.MG.ten) || d.NV_TEN || "").toUpperCase();
+    return [bo(ma), ngay, sale].filter(Boolean).join("_") + ".pdf";
+  }
+  root.LUX_HD_TENFILE = tenFile;
   root.LUX_HD_TINH = tinh;
   root.LUX_HD_FMT = fmt;
 })(typeof window !== "undefined" ? window : globalThis);
