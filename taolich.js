@@ -40,15 +40,15 @@
   function khau(d) {
     var l = LOAI[d.LOAI];
     return [
-      ["Tiền điện tháng cuối", "Electricity, last month", "(chỉ số khi trả − chỉ số đầu kỳ) × 4,500", ""],
-      ["Tiền nước tháng cuối", "Water, last month", "150,000 × số người × số ngày / 30", ""],
-      ["Phí dịch vụ tháng cuối", "Service fee, last month", "100,000 × số người × số ngày / 30", ""],
-      ["Vệ sinh máy lạnh", "A/C cleaning", "200,000 × số máy", ""],
+      ["Tiền điện tháng cuối", "Electricity, last month", "", ""],
+      ["Tiền nước tháng cuối", "Water, last month", "", ""],
+      ["Phí dịch vụ tháng cuối", "Service fee, last month", "", ""],
+      ["Vệ sinh máy lạnh", "A/C cleaning", "200,000 × số máy", "200,000 × units"],
       ["Vệ sinh sàn" + (l ? " – " + l[0] : ""), "Floor cleaning" + (l ? " – " + l[1] : ""), l ? SAN[d.LOAI] : "Studio 150,000 · 1PN 200,000 · 2PN 250,000", ""],
       ["Giặt ga, rèm (nếu bẩn)", "Sheets/curtain washing", "theo thỏa thuận", "as agreed"],
       ["Hư hỏng, mất mát", "Damage or loss", "theo giá thị trường", "market price"],
-      ["Trả phòng sau 14h", "Check-out after 14:00", "giá thuê ÷ 30 × 50%", ""],
-      ["Ở quá hạn hợp đồng", "Days after end date", "số ngày × giá thuê ÷ 30 × 2", ""],
+      ["Trả phòng sau 14h", "Check-out after 14:00", "giá thuê ÷ 30 × 50%", "monthly rent ÷ 30 × 50%"],
+      ["Ở quá hạn hợp đồng", "Days after end date", "số ngày × giá thuê ÷ 30 × 2", "days × monthly rent ÷ 30 × 2"],
       ["Tiền phạt, khoản còn nợ", "Fines, unpaid amounts", "nếu có", "if any"]];
   }
   var BT = [[{"vi": "Kết cấu căn hộ: tường, trần, sàn, mái, cửa", "en": "Structure: walls, ceiling, floor, roof, doors"}, {"vi": "Hư hỏng do va đập, khoan, đục, dán, đóng đinh, sơn vẽ; ổ khóa hỏng do mất chìa, cạy phá", "en": "Damage from impact, drilling, chiselling, sticking, nailing, painting; locks damaged by lost keys or forcing"}], [{"vi": "Hệ thống điện, nước âm tường", "en": "Concealed electrical and water systems"}, {"vi": "Chập, cháy do dùng thiết bị quá tải, tự ý đấu nối thêm hoặc sửa chữa hệ thống điện nước", "en": "Short circuits or fire from overloading, unauthorised connections or repairs"}], [{"vi": "Thiết bị điện, điện tử: máy lạnh, tủ lạnh, máy giặt, ti vi, bếp từ, bình nóng lạnh, lò vi sóng…", "en": "Electrical appliances: air conditioner, fridge, washing machine, TV, induction cooker, water heater, microwave…"}, {"vi": "Hỏng do sử dụng sai hướng dẫn, va đập, vào nước, để vật lạ vào máy giặt; rơi vỡ remote; sử dụng quá tải", "en": "Damage from misuse, impact, water, foreign objects in the washing machine; dropped/broken remotes; overloading"}], [{"vi": "Thiết bị vệ sinh: bồn cầu, lavabo, vòi sen, vòi xịt, ống thoát nước", "en": "Sanitary fittings: toilet, washbasin, shower, spray, drains"}, {"vi": "Tắc nghẽn, nứt vỡ, dùng sai quy cách", "en": "Blockages, cracks or breakage, improper use"}], [{"vi": "Nội thất: giường, nệm, tủ, sofa, bàn ghế, rèm, chăn ga gối", "en": "Furniture: bed, mattress, wardrobe, sofa, tables, chairs, curtains, bedding"}, {"vi": "Rách, gãy, ố bẩn, cháy tàn thuốc, ẩm mốc do để ướt, bẩn không giặt sạch được", "en": "Tears, breakage, stains, cigarette burns, mould from wetness, dirt that cannot be washed out"}], [{"vi": "Vệ sinh điều hòa, máy giặt, tủ lạnh, sàn nhà, ga giường và rèm", "en": "Cleaning of air conditioner, washing machine, fridge, floor, bedding and curtains"}, {"vi": "Bên B chịu trách nhiệm kể từ ngày ký hợp đồng; khi check-out chịu phí vệ sinh theo bảng giá tại Phụ lục 04", "en": "Party B is responsible from signing; at check-out Party B pays the cleaning fees in Appendix 04"}], [{"vi": "Công tác nhỏ: thay pin khóa cửa phòng, thay bóng đèn", "en": "Minor works: door-lock batteries, light bulbs"}, {"vi": "Bên B chịu trách nhiệm thay thế nếu hỏng sau 1 tháng kể từ ngày ký hợp đồng", "en": "Party B replaces if failing after 1 month from signing"}]];
