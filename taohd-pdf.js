@@ -50,7 +50,7 @@
       return out;
     }
     // Bản song ngữ dùng cỡ chữ nhỏ hơn một chút để gọn trong 8 trang
-    var Z = SONG ? { body: 11, en: 11, td: 9.5, tdEn: 9.5, lh: 1.0 } : { body: 10.5, en: 9.5, td: 9.5, tdEn: 8.5, lh: 1.08 };
+    var Z = SONG ? { body: 11, en: 11, td: 9.5, tdEn: 9.5, lh: 1.0 } : { body: 10.5, en: 9.5, td: 9.5, tdEn: 8.5, lh: 1.05 };
     var EN = { italics: true, fontSize: Z.en };
     // Một đoạn 2 thứ tiếng
     function bi(o, viStyle) {
