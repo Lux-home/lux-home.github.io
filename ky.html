@@ -76,7 +76,7 @@ function taoPdf(withB) {
   });
 }
 function laPL() { return H && H.d && H.d.LOAI_VB === 'pl'; }
-function tenFile(da) { var d = H.d, ma = (d.CAN_HO && d.MA_TOA) ? d.CAN_HO + '-' + d.MA_TOA : 'HD'; return laPL() ? 'LUXHOME_PL_giahan_' + ma + (da ? '_signed' : '') + '.pdf' : window.LUX_HD_TENFILE(d); }
+function tenFile(da) { var d = H.d, ma = (d.CAN_HO && d.MA_TOA) ? d.CAN_HO + '-' + d.MA_TOA : 'HD'; return laPL() ? window.LUX_PL_TENFILE(d) : window.LUX_HD_TENFILE(d); }
 function moFile(url, name) { var a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; if (name) a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
 
 // ---- Giao diện ----

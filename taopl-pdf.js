@@ -117,6 +117,12 @@
     e.setDate(e.getDate() - 1);
     return e.getFullYear() + "-" + pad(e.getMonth() + 1) + "-" + pad(e.getDate());
   }
+  // Tên file phụ lục: <mã căn hộ>_<dd.mm.yyyy ký phụ lục>_PLHĐ.pdf  (VD: 201-T08_15.11.2026_PLHĐ.pdf)
+  function tenFile(d) {
+    d = d || {}; var ma = (d.CAN_HO && d.MA_TOA) ? d.CAN_HO + "-" + d.MA_TOA : (d.CAN_HO || "PL"), t = parseD(d.NGAY_PL) || new Date();
+    return String(ma).replace(/[\\/:*?"<>|]+/g, " ").trim() + "_" + pad(t.getDate()) + "." + pad(t.getMonth() + 1) + "." + t.getFullYear() + "_PLHĐ.pdf";
+  }
+  root.LUX_PL_TENFILE = tenFile;
   root.LUX_PL_BUILD = build;
   root.LUX_PL_DEN = denNgay;
 })(typeof window !== "undefined" ? window : globalThis);

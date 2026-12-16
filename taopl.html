@@ -233,11 +233,7 @@ function initPdf() {
     .catch(function (e) { pdfReady = null; throw e; });
   return pdfReady;
 }
-function tenFile() {
-  var ten = (D.B_TEN || 'khach').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 30);
-  var ma = (D.CAN_HO && D.MA_TOA) ? D.CAN_HO + '-' + D.MA_TOA : 'PL';
-  return 'PLHD_giahan_' + ma.replace(/[^A-Za-z0-9-]/g, '') + '_' + ten + '_' + (D.NGAY_PL || today()).split('-').reverse().join('') + (D.SONG ? '_VI-EN' : '') + '.pdf';
-}
+function tenFile() { return window.LUX_PL_TENFILE(D); }   // 201-T08_15.11.2026_PLHĐ.pdf
 var LAST = null;
 function xuat() {
   var L = thieu(); if (L.length && !confirm('Còn thiếu: ' + L.join(', ') + '.\n\nVẫn xuất phụ lục? (Ô thiếu để dấu chấm …… để ghi tay)')) return;

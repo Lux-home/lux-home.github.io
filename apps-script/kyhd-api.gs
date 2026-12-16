@@ -94,7 +94,8 @@ function kyLuu_(p) {
   const d = o.d || {}, bo = s => String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
   const nk = String(d.NGAY_KY || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
   const name = /^PL /.test(o.ma || '')
-    ? 'PL_giahan_' + String(o.ma).replace(/^PL /, '').replace(/[^A-Za-z0-9-]/g, '') + '_DA_KY_' + o.id + '.pdf'
+    // Phụ lục: <mã căn hộ>_<dd.mm.yyyy ký phụ lục>_PLHĐ.pdf
+    ? [bo(String(o.ma).replace(/^PL /, '')), (String(d.NGAY_PL || '').match(/^(\d{4})-(\d{2})-(\d{2})/) || []).slice(1).reverse().join('.'), 'PLHĐ'].filter(Boolean).join('_') + '.pdf'
     // Hợp đồng: <mã căn hộ>_<dd.mm.yyyy>_<TÊN SALE>.pdf (giống tên file trong app)
     : [bo(String(o.ma || 'HD')), nk ? nk[3] + '.' + nk[2] + '.' + nk[1] : '', bo((d.MG && d.MG.ten) || d.NV_TEN || '').toUpperCase()].filter(Boolean).join('_') + '.pdf';
   const f = kyFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(b64), 'application/pdf', name));
