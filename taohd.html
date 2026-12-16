@@ -233,11 +233,6 @@ function render() {
     + '<div class="row3"><div><label>Ngày check-in (x)</label><input class="y" id="X_NGAY" type="date"></div><div><label>Kết thúc đợt 1 (y)</label><input class="y" id="Y_NGAY" type="date"></div>'
     + '<div><label>Đơn giá thuê (t)</label><input class="y" id="T" inputmode="numeric"></div></div>'
     + '<div class="sum" id="sum"></div></div>';
-  // 5b. Lịch thanh toán & Những điều cần nhớ
-  H += '<div class="card"><h3><span class="n">📅</span>Lịch thanh toán & Tóm tắt hợp đồng <span class="legend" id="lichNN"></span></h3>'
-    + '<div class="lichv" id="lichV"></div>'
-    + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" id="lichPdf">📄 Xuất PDF lịch thanh toán (gửi khách)</button><button class="btn sm ghost" id="lichChep">📋 Chép gửi khách (Zalo / WhatsApp / WeChat)</button></div>'
-    + '<div class="hint" style="margin-top:6px">Tiền thuê chẵn: thuê N tháng = N × giá thuê; đợt 1 tính theo ngày (làm tròn nghìn), đợt cuối là phần còn lại. Kèm Tóm tắt các ý quan trọng của hợp đồng, bảng trách nhiệm bảo trì của bên B và bảng khấu trừ tiền cọc khi check-out (mẫu).</div></div>';
   // 6. Trang thiết bị
   H += '<div class="card"><details id="dTB"><summary><h3 style="margin:0"><span class="n">6</span>Trang thiết bị (Phụ lục 01) <span class="hint" id="tbCount"></span> ▾</h3></summary>'
     + '<div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"><button class="btn sm" id="tbAll">✅ Tất cả CÓ, SL 1</button><button class="btn sm ghost" id="tbClear">Bỏ chọn hết</button></div>'
@@ -254,8 +249,13 @@ function render() {
   H += '<div class="card"><h3><span class="n">8</span>Ký điện tử trên máy (tùy chọn)</h3>'
     + '<div class="hint">Mỗi người ký bằng ngón tay ngay trên màn hình; chữ ký được in vào chỗ ký cuối hợp đồng kèm thời điểm ký. Không ký thì để trống để ký tay.</div>'
     + '<div class="kybox" id="kybox"></div></div>';
-  // 9. Ký từ xa qua link
-  H += '<div class="card"><h3><span class="n">9</span>Gửi link cho khách ký từ xa</h3>'
+  // 9. Lịch thanh toán & Tóm tắt hợp đồng
+  H += '<div class="card"><h3><span class="n">9</span>Lịch thanh toán & Tóm tắt hợp đồng <span class="legend" id="lichNN"></span></h3>'
+    + '<div class="lichv" id="lichV"></div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" id="lichPdf">📄 Xuất PDF lịch thanh toán (gửi khách)</button><button class="btn sm ghost" id="lichChep">📋 Chép gửi khách (Zalo / WhatsApp / WeChat)</button></div>'
+    + '<div class="hint" style="margin-top:6px">Tiền thuê chẵn: thuê N tháng = N × giá thuê; đợt 1 tính theo ngày (làm tròn nghìn), đợt cuối là phần còn lại. Kèm Tóm tắt các ý quan trọng của hợp đồng, bảng trách nhiệm bảo trì của bên B và bảng khấu trừ tiền cọc khi check-out (mẫu).</div></div>';
+  // 10. Ký từ xa qua link
+  H += '<div class="card"><h3><span class="n">10</span>Gửi link cho khách ký từ xa</h3>'
     + '<div class="hint">Khách mở link trên điện thoại (không cần cài app, giao diện Việt – Anh), đọc hợp đồng, tick đồng ý và ký bằng ngón tay. Bạn nhận thông báo; bản PDF khách đã ký tự lưu vào Drive (thư mục LUXHOME KÝ HĐ ĐIỆN TỬ). Link hết hạn sau 14 ngày. Nên để chủ / nhân viên ký ở mục 8 trước khi gửi link.</div>'
     + '<button class="btn" id="bLink" style="width:100%;margin-top:10px">📨 Tạo link ký & gửi khách</button>'
     + '<div id="kyLink" style="margin-top:8px"><div class="hint">Đang tải…</div></div></div>';
