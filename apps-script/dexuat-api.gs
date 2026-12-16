@@ -31,7 +31,7 @@ function kpDetail_(o) {
   if (o.type === 'export') return 'Xuất file QUAN LY KHACH HANG';
   if (o.type === 'thuhoi') return (o.ma || '') + ' · ' + (o.guests || []).map(g => g.ten).join(', ') + (o.note ? ' · ghi chú: ' + o.note : '');
   if (o.type === 'unitout') return (o.ma || '') + ' · ' + (o.guests || []).map(g => g.ten).join(', ') + (o.note ? ' · ghi chú: ' + o.note : '');
-  if (o.type === 'add') return (o.add.step === 'giayto' ? 'BƯỚC 1 — cho check-in, CHƯA kiểm tra thanh toán (O–U tô đen) · ' : o.add.step === 'pay' ? 'BƯỚC 2 — thanh toán đạt, điền cột O–U · ' : '') + (o.add.ma || '') + ' · ' + (o.add.guests || []).map(g => g.ten).join(', ') + (o.add.file ? ' · HĐ ' + o.add.file : '') + (o.kq ? ' · thanh toán: ' + o.kq : '');
+  if (o.type === 'add') return (o.add.step === 'giayto' ? 'BƯỚC 1 — cho check-in, CHƯA kiểm tra thanh toán · ' : o.add.step === 'pay' ? 'BƯỚC 2 — thanh toán đạt, điền cột O–U · ' : '') + (o.add.ma || '') + ' · ' + (o.add.guests || []).map(g => g.ten).join(', ') + (o.add.file ? ' · HĐ ' + o.add.file : '') + (o.kq ? ' · thanh toán: ' + o.kq : '');
   const g = o.expect || {};
   let d = (g.ma || '') + ' · ' + (g.ten || '(dòng trống)') + ' · dòng ' + o.row;
   if (o.type === 'save') d += ' · ' + Object.keys(o.fields || {}).map(k => k + ': "' + ((o.before || {})[k] || '') + '" → "' + o.fields[k] + '"').join('; ');

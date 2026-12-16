@@ -2409,13 +2409,35 @@ function bkVe(){
       +(tre>=7&&!q.sk?' <span style="background:#fee2e2;color:#b91c1c;border-radius:8px;padding:1px 6px;font-size:.78rem">'+tre+' ngày chưa khớp sao kê</span>':'')+'</summary>'+the(h)+'</details>'; };
   var nhom=function(tieuDe, mo, ds2, mau){ return ds2.length?'<details '+(mo?'open ':'')+'style="margin-top:12px"><summary style="cursor:pointer;font-weight:800;font-size:1rem;color:'+mau+'">'+tieuDe+' ('+ds2.length+')</summary>':''; };
   g2.sort(function(a,b){ var la=(a.kq&&a.kq.ok)?1:0, lb=(b.kq&&b.kq.ok)?1:0; return la-lb; });
+  var den=TOK?[]:HD.filter(bkDen);
   s3.innerHTML=_hdr
+    +(den.length?'<div class="hdC" style="margin-top:10px;border:2px solid #111"><b>🖤 '+den.length+' hợp đồng đang tô đen cột O–U trong file QUAN LY KHACH HANG</b><div class="hint">Ghi đủ tiền cọc, tiền phòng… vào cột O–U và bỏ tô đen. Cột AG vẫn ghi "chưa kiểm tra thanh toán" để cuối tháng tra soát. Ghi 1 lần cho tất cả.</div>'
+      +'<button class="btn ok" id="bkDenBtn" onclick="bkDienDen()">✍️ Ghi cột O–U cho '+den.length+' hợp đồng</button></div>':'')
     +(g1.length?'<div style="margin-top:10px;font-weight:800;font-size:1rem">① Cần xử lý — chưa cho check-in ('+g1.length+')</div>'+g1.map(the).join(''):'<div class="kpW g" style="margin-top:10px">① Không còn hợp đồng nào cần xử lý để check-in 👍</div>')
     +(g2.length?nhom('② Đã cho check-in — chờ đối chiếu sao kê',false,g2,'#b45309')+'<div class="hint">Đã ghi khách vào file QLKH; thanh toán đợt 1 chưa được sao kê xác nhận. Bấm từng dòng để mở. Đối chiếu hàng loạt ở <a href="checkin.html?mode=ts'+(TOK?'&tok='+encodeURIComponent(TOK):'')+'">💳 Tra soát thanh toán</a>.</div>'+g2.map(tom).join('')+'</details>':'')
     +(g3.length?nhom('③ Hoàn tất — đã check-in & khớp sao kê',false,g3,'#15803d')+g3.map(tom).join('')+'</details>':'');
   bkThangLink();
 }
 // đã cho check-in = đã ghi khách vào file QLKH (bước ① giấy tờ hoặc đủ cả 2 bước)
+function bkDen(h){ if(h.qlkh!=='ok' || h.qlkh2==='ok' || !h.file) return false; var x=(TD||[]).filter(function(r){ return r.file===h.file; })[0]; return !!(x && /^BƯỚC 1/.test(x.qlkh||'') && !/đã điền O–U/.test(x.qlkh||'')); }
+function bkDienDen(){
+  var ds=HD.filter(bkDen); if(!ds.length) return;
+  if(!confirm('Ghi cột O–U (tiền cọc, tiền phòng, …) cho '+ds.length+' hợp đồng và bỏ tô đen trong file QUAN LY KHACH HANG?\n\n'+ds.map(function(h){ return h.room; }).join(', '))) return;
+  var b=document.getElementById('bkDenBtn'), i=0, loi=[];
+  function buoc(){
+    if(i>=ds.length){ if(b) b.textContent='⏳ Đang ghi vào file 1 lần…';
+      return luxApi('khaddrun', tdAuth({}), true).then(function(d){
+        var er=(d&&d.errors)||[]; if(!d||!d.ok) loi.push((d&&(d.msg||d.err))||'lỗi ghi file');
+        er.forEach(function(e){ loi.push((e.ma||'')+': '+(e.msg||'')); });
+        tdTai();
+        if(loi.length) alert('Đã ghi '+((d&&d.added)||[]).length+'/'+ds.length+' hợp đồng.\n\nChưa ghi được:\n'+loi.join('\n'));
+        else toast('✅ Đã ghi cột O–U cho '+ds.length+' hợp đồng, bỏ tô đen',6000);
+      }).catch(function(){ alert('Mất kết nối khi ghi file — thử lại'); tdTai(); }); }
+    var h=ds[i++]; if(b){ b.disabled=true; b.textContent='⏳ Xếp hàng '+i+'/'+ds.length+'…'; }
+    bkGhi(h,false,'pay',{ chuaKT:true, queueOnly:true }).then(function(r){ if(!r.ok) loi.push(h.room+': '+r.msg); h.qlkh2=''; buoc(); });
+  }
+  buoc();
+}
 function bkDaCI(h){ if(h.qlkh==='ok') return true; var x=(TD||[]).filter(function(r){ return r.file===h.file; })[0]; return !!(x && x.qlkh); }
 function bkMoKhoa(){ var v=document.getElementById('bkMK').value; if(!v){ toast('Nhập mật khẩu file sao kê'); return; }
   TT_PW=v; try{ if(document.getElementById('bkNho').checked) localStorage.setItem('tt_skpw',v); else localStorage.removeItem('tt_skpw'); }catch(e){}
@@ -2437,8 +2459,8 @@ function bkTrangThai(ds){
 }
 /* ===================== CHECK-IN 2 BƯỚC =====================
    ① GIẤY TỜ: đủ giấy tờ + hạn lưu trú / visa còn ≥ 5 ngày tính từ ngày check-in → đề xuất ghi khách vào file
-      QUAN LY KHACH HANG, cột O–U để trống + tô đen, cột AG ghi "Cho khách check in nhưng chưa kiểm tra thanh toán".
-   ② THANH TOÁN: đối chiếu sao kê ĐẠT → đề xuất điền cột O–U (bỏ tô đen), AG ghi "Đã kiểm tra thanh toán đợt 1 …".
+      QUAN LY KHACH HANG, ghi đủ cột O–U (không tô đen), cột AG ghi "Cho khách check in nhưng chưa kiểm tra thanh toán".
+   ② THANH TOÁN: đối chiếu sao kê ĐẠT → đề xuất cập nhật cột O–U, AG ghi "Đã kiểm tra thanh toán đợt 1 …".
    Nhân viên: gửi Admin duyệt. Admin: ghi ngay. */
 var GT_NGAY=5;
 function gtKiemTra(h){
@@ -2463,7 +2485,7 @@ function bk2Buoc(h, q){
   var gt=h.gt=gtKiemTra(h), tt=!!(q.ttOk && (q.sk||q.choCI)), h1=h.qlkh, h2=h.qlkh2;
   var o='<div class="hdC" style="margin-top:10px;border:2px solid '+(gt.ok?'#15803d':'#b91c1c')+'"><b>① GIẤY TỜ & HẠN LƯU TRÚ / VISA: '+(gt.ok?'<span style="color:#15803d">ĐẠT</span>':'<span style="color:#b91c1c">CHƯA ĐẠT</span>')+'</b>'
     +gt.loi.map(function(x){ return '<div class="l lbad">⛔ '+esc(x)+'</div>'; }).join('')+gt.okL.map(function(x){ return '<div class="l lok">✓ '+esc(x)+'</div>'; }).join('');
-  if(h1==='ok') o+='<div class="kpW g">📁 Đã ghi khách vào file (cột O–U tô đen · '+(h2==='ok'?'đã điền thanh toán':'chưa KT thanh toán')+')'+(h.qlkhRows?' · dòng '+h.qlkhRows.join(', '):'')+'</div>';
+  if(h1==='ok') o+='<div class="kpW g">📁 Đã ghi khách vào file (' +(h2==='ok'?'đã điền thanh toán':'chưa KT thanh toán')+')'+(h.qlkhRows?' · dòng '+h.qlkhRows.join(', '):'')+'</div>';
   else if(h1==='pend') o+='<div class="kpW y">📨 Đã gửi Admin duyệt bước ① — chờ duyệt</div>';
   else if(h1==='dang') o+='<button class="btn" disabled>⏳ Đang gửi…</button>';
   else o+='<button class="btn'+(gt.ok?' ok':'')+'"'+(gt.ok?'':' style="background:linear-gradient(135deg,#ef4444,#b91c1c)"')+' onclick="bkB1('+h.id+')">'
@@ -2484,7 +2506,7 @@ function bkB1(id, force){
   h.qlkh='dang'; bkVe();
   bkGhi(h, force, 'giayto').then(function(r){
     bkVe(); tdTai();
-    if(r.ok){ toast(r.proposed?'📨 Đã gửi Admin duyệt bước ① cho '+h.room:'✅ Bước ①: đã ghi '+r.n+' khách '+h.room+' vào file (O–U tô đen, dòng '+r.rows.join(', ')+')',5000); return; }
+    if(r.ok){ toast(r.proposed?'📨 Đã gửi Admin duyệt bước ① cho '+h.room:'✅ Bước ①: đã ghi '+r.n+' khách '+h.room+' vào file (dòng '+r.rows.join(', ')+')',5000); return; }
     if(!force && (r.dup || /chưa OUT|đã được bổ sung|TRÙNG/.test(r.msg))){ if(confirm(r.msg+'\n\n'+(r.dup?'Ghi đè thông tin mới lên dòng khách cũ?':'Vẫn ghi vào file?'))) bkB1(id, true); return; }
     toast('⛔ '+r.msg,7000);
   });
@@ -2511,17 +2533,17 @@ function bkAdd(id, force){
   });
 }
 /** Ghi khách của 1 hợp đồng vào file QUAN LY KHACH HANG → Promise {ok, rows, n, proposed, msg} */
-function bkGhi(h, force, step){
+function bkGhi(h, force, step, opt){ opt=opt||{};
   if(!h.daThem) hdThem(HD.indexOf(h));
   var q=h.kq||{}, PAY=['coc','tp','sn','dck','nuoc','bt','ttnp'], st=step==='pay'?'qlkh2':'qlkh';
   var K=['','','','','ten','ns','qt','gt','cccd','hc','dc','bd','kt','lt','coc','tp','sn','dck','nuoc','bt','ttnp','sale','lh','sdt'];
   var guests=hdRows(h).map(function(r){ r=chuanHoa(r); var g={}; K.forEach(function(k,j){ if(k && r[j]!=null && String(r[j]).trim()!=='') g[k]=String(r[j]).trim(); }); return g; });
-  if(step==='giayto') guests=guests.map(function(g){ var o={}; Object.keys(g).forEach(function(k){ if(PAY.indexOf(k)<0) o[k]=g[k]; }); return o; });
   if(step==='pay') guests=guests.slice(0,1).map(function(g){ var o={ ten:g.ten }; PAY.forEach(function(k){ if(g[k]!=null) o[k]=g[k]; }); return o; });
   var kq=step==='giayto'?'Giấy tờ: '+((h.gt&&h.gt.ok)?'ĐẠT':'CHƯA ĐẠT — '+((h.gt&&h.gt.loi)||[]).join(' · '))+' · thanh toán: CHƯA KIỂM TRA'
         :(q.ok?(q.sk?'Đạt':'Tạm đạt theo bill'):'Chưa đúng: '+(q.loi||[]).join(' · '));
-  return luxApi('khadd',tdAuth({ ma:String(h.room).toUpperCase(), guests:guests, file:h.file, force:!!force, kq:kq, step:step||'' }),true).then(function(d){
+  return luxApi('khadd',tdAuth({ ma:String(h.room).toUpperCase(), guests:guests, file:h.file, force:!!force, kq:kq, step:step||'', chuaKT:!!opt.chuaKT, queueOnly:!!opt.queueOnly }),true).then(function(d){
     if(d&&d.ok){
+      if(d.queued) return { ok:true, queued:true };
       if(d.proposed){ h[st]='pend'; return { ok:true, proposed:true, n:guests.length }; }
       h[st]='ok'; if(step!=='pay') h.qlkhRows=d.rows; if(!step) h.qlkh2='ok'; return { ok:true, rows:d.rows, n:guests.length };
     }

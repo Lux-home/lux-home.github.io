@@ -546,7 +546,7 @@ function khQueue_(p) {
   if (p.type === 'add') {
     const guests = (p.guests || []).map(g => { const f = {}; (p.full ? K_EDIT : K_ADD).forEach(k => { if (g[k] != null && String(g[k]).trim() !== '') f[k] = String(g[k]).trim(); }); return f; }).filter(f => f.ten);
     if (!p.ma || !guests.length) return { ok: false, err: 'nothing', msg: 'Chưa có mã phòng hoặc khách' };
-    const item = { t: +p._t || Date.now(), type: 'add', ma: String(p.ma).toUpperCase().trim(), guests: guests, force: !!p.force, file: String(p.file || '').slice(0, 200), by: p.by || 'Admin', mode: p.mode || '', step: p.step === 'giayto' || p.step === 'pay' ? p.step : '' };
+    const item = { t: +p._t || Date.now(), type: 'add', ma: String(p.ma).toUpperCase().trim(), guests: guests, force: !!p.force, file: String(p.file || '').slice(0, 200), by: p.by || 'Admin', mode: p.mode || '', step: p.step === 'giayto' || p.step === 'pay' ? p.step : '', chuaKT: !!p.chuaKT };
     const key = KQ_PREFIX + item.t + '_' + Math.random().toString(36).slice(2, 7);
     PropertiesService.getScriptProperties().setProperty(key, JSON.stringify(item));
     return { ok: true, id: key, t: item.t, pending: p._t ? 0 : khPending_().length };
@@ -668,10 +668,10 @@ function khApplyAdds_(adds) {
         const f = {}; K_PAY.forEach(k => { if (g0[k] != null && g0[k] !== '') f[k] = g0[k]; });
         const sp = editSpec_(f), cf = {};
         K_PAY.forEach(k => { const L = KF[k]; cf[L] = 'none'; if (sp.setV[L] == null) { sp.setV[L] = ''; sp.kinds[L] = 'text'; } });
-        sp.setV.AG = 'Đã kiểm tra thanh toán đợt 1 ' + Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy'); sp.kinds.AG = 'text';
+        sp.setV.AG = it.chuaKT ? 'Cho khách check in nhưng chưa kiểm tra thanh toán' : 'Đã kiểm tra thanh toán đợt 1 ' + Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy'); sp.kinds.AG = 'text';
         const x = S.edit(main.row, {}, sp.setV, sp.kinds, { colFill: cf, skipFormula: true });
         if (!x.ok) return fail(x.msg || x.err);
-        done++; added.push({ t: it.t, ma: it.ma, rows: [main.row], upd: [main.row], file: it.file, step: 'pay', by: it.by });
+        done++; added.push({ t: it.t, ma: it.ma, rows: [main.row], upd: [main.row], file: it.file, step: 'pay', by: it.by, chuaKT: !!it.chuaKT });
         return;
       }
       const blk = S.findBlock(it.ma);
@@ -690,12 +690,9 @@ function khApplyAdds_(adds) {
       const ghi = (r, g) => {
         if (r !== blk[0].row) { const o = {}; KHACH_PHU.forEach(k => { if (g[k] != null && g[k] !== '') o[k] = g[k]; }); g = o; }
         const cf = { E: 'none' };
-        if (it.step === 'giayto' && r === blk[0].row) {   // BƯỚC 1: cho check-in, CHƯA kiểm tra thanh toán → O–U để trống, tô đen; ghi chú cột AG
-          const o = {}; Object.keys(g).forEach(k => { if (K_PAY.indexOf(k) < 0) o[k] = g[k]; }); g = o;
-        }
         const sp = editSpec_(g);
-        if (it.step === 'giayto' && r === blk[0].row) {
-          K_PAY.forEach(k => { const L = KF[k]; sp.setV[L] = ''; sp.kinds[L] = 'text'; cf[L] = 'black'; });
+        if (it.step === 'giayto' && r === blk[0].row) {   // BƯỚC 1: cho check-in, CHƯA kiểm tra thanh toán → vẫn ghi đủ cột O–U (không tô đen); ghi chú cột AG
+          K_PAY.forEach(k => { cf[KF[k]] = 'none'; });
           sp.setV.AG = 'Cho khách check in nhưng chưa kiểm tra thanh toán'; sp.kinds.AG = 'text';
         }
         sp.setV.D = it.ma; sp.kinds.D = 'text'; sp.setV.C = toa; sp.kinds.C = 'text';
@@ -721,11 +718,12 @@ function khApplyAdds_(adds) {
     const at = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
     added.forEach(a => {
       if (!a.file) return;
+      if (a.step === 'pay' && a.chuaKT) { tdMarkAdd_(a.file, 'BƯỚC 1 (chưa KT thanh toán) · đã điền O–U ' + at + ' · dòng ' + a.rows.join(', ')); return; }
       if (a.step === 'pay') { reg[a.file + '#pay'] = { at: at, rows: a.rows }; tdMarkAdd_(a.file, 'Đã bổ sung + điền thanh toán ' + at + ' · dòng ' + a.rows.join(', ')); return; }
       reg[a.file] = { at: at, rows: a.rows, step: a.step || '' };
       tdMarkAdd_(a.file, (a.step === 'giayto' ? 'BƯỚC 1 (chưa KT thanh toán) ' : 'Đã bổ sung ') + at + ' · dòng ' + a.rows.join(', '));
     });
-    added.forEach(a => { try { feedAdd_(a.step === 'pay' ? 'pay' : 'in', (a.step === 'pay' ? 'Điền thanh toán đợt 1 (cột O–U) ' : a.step === 'giayto' ? 'Cho check-in (chưa KT thanh toán) ' : 'Check-in ') + a.ma + (a.ten ? ' · ' + a.ten : ''), a.by || 'Admin'); } catch (e) {} });
+    added.forEach(a => { try { feedAdd_(a.step === 'pay' ? 'pay' : 'in', (a.step === 'pay' ? (a.chuaKT ? 'Điền cột O–U (bỏ tô đen, chưa KT thanh toán) ' : 'Điền thanh toán đợt 1 (cột O–U) ') : a.step === 'giayto' ? 'Cho check-in (chưa KT thanh toán) ' : 'Check-in ') + a.ma + (a.ten ? ' · ' + a.ten : ''), a.by || 'Admin'); } catch (e) {} });
     const ks = Object.keys(reg); if (ks.length > 600) ks.slice(0, ks.length - 600).forEach(k => delete reg[k]);
     P.setProperty('khadd_reg', JSON.stringify(reg));
     // Khách đã vào file QUAN LY KHACH HANG → tự KHÓA căn trên catalog (bước điền thanh toán không khoá lại)
@@ -763,7 +761,7 @@ function catLockAfterAdd_(list) {
 function khAddRoute_(p) {
   const who = hdAuth_(p, ['checkin', 'checkinout']);
   if (!who) return { ok: false, err: 'noperm' };
-  const add = { type: 'add', ma: p.ma, guests: p.guests, force: !!p.force, file: p.file, mode: p.mode === 'bao' ? 'bao' : 'ghide', step: p.step === 'giayto' || p.step === 'pay' ? p.step : '' };
+  const add = { type: 'add', ma: p.ma, guests: p.guests, force: !!p.force, file: p.file, mode: p.mode === 'bao' ? 'bao' : 'ghide', step: p.step === 'giayto' || p.step === 'pay' ? p.step : '', chuaKT: !!p.chuaKT };
   if (!who.owner) {
     if (!(p.guests || []).length || !p.ma) return { ok: false, err: 'nothing' };
     const o = { t: Date.now(), status: 'cho', who: { ma: who.ma, ten: who.ten }, type: 'add', add: add, kq: String(p.kq || '').slice(0, 300) };
