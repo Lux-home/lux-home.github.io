@@ -69,7 +69,12 @@
 <script src="canho-api.js"></script>
 <script src="luxdate-o.js"></script>
 <script>
-var PWKEY="luxAdminPw";
+var PWKEY="luxAdminPw", TOK=(new URLSearchParams(location.search)).get('tok')||'';
+if(!TOK){ try{ if(!localStorage.getItem(PWKEY)) TOK=localStorage.getItem('nv_tok')||''; }catch(e){} }
+if(/[?&]tok=/.test(location.search)) document.getElementById('backLink').href='hopdong.html'+location.search;
+function devId(){ try{ var k=localStorage.getItem('nv_devid'); if(!k){ k=String(Date.now())+Math.random().toString(36).slice(2); localStorage.setItem('nv_devid',k); } return k; }catch(e){ return 'nodev'; } }
+function auth(o){ o=o||{}; if(TOK){ o.tok=TOK; o.dev=devId(); } else o.pw=pw(); return o; }
+var OWNER=false, PEND=[];
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function pw(){ try{ return localStorage.getItem(PWKEY)||''; }catch(e){ return ''; } }
@@ -102,19 +107,19 @@ var ROWS=[], HH={}, KY={loai:'nay', tu:'', den:'', nam:new Date().getFullYear()}
 try{ var _k=JSON.parse(localStorage.getItem('hh_ky')||'null'); if(_k) KY=Object.assign(KY,_k); }catch(e){}
 
 function showLogin(msg){
-  $('main').innerHTML='<div class="login"><h2>🔐 Đăng nhập Admin</h2><div class="hint">Hoa hồng môi giới chỉ Admin xem được.</div>'+(msg?'<div class="msg err">'+esc(msg)+'</div>':'')
+  $('main').innerHTML='<div class="login"><h2>🔐 Đăng nhập Admin</h2><div class="hint">Admin nhập mật khẩu. Nhân viên mở từ App nhân viên.</div>'+(msg?'<div class="msg err">'+esc(msg)+'</div>':'')
     +'<input id="lp" type="password" placeholder="Mật khẩu Admin"><button class="btn" id="lb" style="width:100%">Vào</button></div>';
   var go=function(){ var v=$('lp').value.trim(); if(!v) return; $('lb').disabled=true;
     luxApi('login',{pw:v}).then(function(d){ if(d&&d.ok&&d.role==='admin'){ try{ localStorage.setItem(PWKEY,v); }catch(e){} tai(); } else showLogin('Sai mật khẩu'); }).catch(function(){ showLogin('Không kết nối được máy chủ'); }); };
   $('lb').onclick=go; $('lp').onkeydown=function(e){ if(e.key==='Enter') go(); };
 }
 function tai(){
-  if(!pw()) return showLogin('');
+  if(!TOK && !pw()) return showLogin('');
   busy('⏳ Đang tải hợp đồng…');
-  luxApi('mghhds',{pw:pw()},true).then(function(r){
+  luxApi('mghhds',auth({}),true).then(function(r){
     busy();
     if(!r||!r.ok) return showLogin((r&&r.msg)||'Không có quyền');
-    HH=r.hh||{};
+    HH=r.hh||{}; OWNER=!!r.owner; PEND=r.pend||[];
     ROWS=(r.rows||[]).map(function(x){
       var f=tenFile(x.file), o=HH[x.file]||{};
       var bd=ngay(x.start)||ngay(f.start), kt=ngay(x.end)||ngay(f.end), th=soThang(bd,kt), gia=so(x.gia), tl=TYLE[th];
@@ -162,6 +167,7 @@ function ve(){
     +'<label>Tìm môi giới / căn / khách</label><input id="q" value="'+esc(qv)+'" placeholder="Gõ tên môi giới, mã căn…" oninput="clearTimeout(window._qt);window._qt=setTimeout(ve2,250)"></div>';
   H+='<div class="card"><h3>🧮 Cách tính hoa hồng</h3><div class="rule"><div><b>HĐ 1 tháng</b><br>15% × giá thuê</div><div><b>HĐ 3 tháng</b><br>25% × giá thuê</div><div><b>HĐ 6 tháng</b><br>50% × giá thuê</div><div><b>Loại khác</b><br>theo số tiền thoả thuận</div></div>'
     +'<p class="hint" style="margin:8px 0 0">Thời hạn HĐ = ngày kết thúc − ngày bắt đầu, làm tròn theo tháng. Ô hoa hồng sửa tay được (thoả thuận) — để trống để quay lại cách tính tự động.</p></div>';
+  H+=choHtml();
   H+='<div class="stats"><div class="st"><b>'+fm(tong)+'</b><span>Tổng hoa hồng</span></div><div class="st"><b class="ok">'+fm(tra)+'</b><span>Đã trả</span></div><div class="st"><b class="bad">'+fm(tong-tra)+'</b><span>Còn phải trả</span></div><div class="st"><b class="warn">'+chuaNhap+'</b><span>HĐ chưa nhập tiền thoả thuận</span></div></div>';
   H+='<div style="display:flex;gap:8px;margin:12px 0 0;flex-wrap:wrap"><button class="btn ghost sm" onclick="tai()">↻ Tải lại</button><button class="btn ghost sm" onclick="xuat()">📥 Xuất Excel</button></div>';
   H+='<div id="ds"></div>';
@@ -180,23 +186,41 @@ function ve2(){
       +(t-da>0?'<span class="pill p3">còn '+fm(t-da)+'</span>':t?'<span class="pill p2">✓ đã trả đủ</span>':'')+(cn?'<span class="pill p4">'+cn+' chưa nhập</span>':'')+'</summary>'
       +'<div class="tbw"><table class="tb"><tr><th>Căn</th><th>Khách</th><th>Bắt đầu – Kết thúc</th><th>Thời hạn</th><th class="num">Giá thuê</th><th class="num">Hoa hồng</th><th>Đã trả</th><th>Ghi chú</th></tr>'
       +L.map(function(r){ var i=ROWS.indexOf(r);
-        return '<tr><td><b>'+esc(r.room)+'</b></td><td>'+esc(r.khach)+'</td><td style="white-space:nowrap">'+(r.bd?dmy(r.bd):'?')+' – '+(r.kt?dmy(r.kt):'?')+'</td><td style="white-space:nowrap">'+esc(loaiTxt(r))+'</td>'
+        return '<tr><td><b>'+esc(r.room)+'</b>'+(choCua(r.file).length?'<div><span class="pill p4">⏳ chờ duyệt</span></div>':'')+'</td><td>'+esc(r.khach)+'</td><td style="white-space:nowrap">'+(r.bd?dmy(r.bd):'?')+' – '+(r.kt?dmy(r.kt):'?')+'</td><td style="white-space:nowrap">'+esc(loaiTxt(r))+'</td>'
           +'<td class="num">'+(r.gia?fm(r.gia):'<span class="warn">chưa có</span>')+'</td>'
           +'<td class="num"><input class="tien" inputmode="numeric" value="'+(r.tay!=null?fm(r.tay):'')+'" placeholder="'+(r.tu?fm(r.tu):'nhập tiền')+'" onfocus="this.value=this.value.replace(/,/g,\'\')" onblur="luu('+i+',this)" title="'+(r.tu?'Tự tính: '+fm(r.tu):'Nhập số tiền thoả thuận')+'">'+(r.tay!=null&&r.tu&&r.tay!==r.tu?'<div class="hint">tự tính '+fm(r.tu)+'</div>':'')+'</td>'
-          +'<td style="text-align:center"><input type="checkbox" style="width:20px;height:20px" '+(r.tra?'checked':'')+' onchange="ROWS['+i+'].tra=this.checked;luu('+i+')">'+(r.tra&&r.ngayTra?'<div class="hint">'+esc(r.ngayTra)+'</div>':'')+'</td>'
+          +'<td style="text-align:center"><input type="checkbox" style="width:20px;height:20px" '+(OWNER?'':'disabled ')+(r.tra?'checked':'')+' onchange="ROWS['+i+'].tra=this.checked;luu('+i+')">'+(r.tra&&r.ngayTra?'<div class="hint">'+esc(r.ngayTra)+'</div>':'')+'</td>'
           +'<td><input value="'+esc(r.ghi)+'" placeholder="…" onchange="ROWS['+i+'].ghi=this.value;luu('+i+')" style="min-width:110px"><div class="hint"><a href="#" onclick="doiMG('+i+');return false">đổi môi giới</a></div></td></tr>'; }).join('')
       +'</table></div></details>';
   });
   $('ds').innerHTML=H;
 }
+function choCua(file){ return PEND.filter(function(x){ return x.file===file; }); }
+function choHtml(){
+  if(!PEND.length) return OWNER?'':'<div class="card hint">Nhân viên sửa tiền hoa hồng / môi giới / ghi chú → gửi <b>Admin duyệt</b>. Chỉ Admin đánh dấu "Đã trả".</div>';
+  var H='<div class="card" style="border:2px solid #e8c547"><h3>⏳ Đề xuất hoa hồng chờ duyệt ('+PEND.length+')</h3>';
+  PEND.forEach(function(x){ var r=ROWS.filter(function(y){ return y.file===x.file; })[0];
+    var cu=r?(r.tay!=null?fm(r.tay)+' (thoả thuận)':(r.tu?fm(r.tu)+' (tự tính)':'chưa có')):'';
+    H+='<div style="border-top:1px solid var(--line);padding:8px 0"><b>'+esc(x.room)+'</b> · '+esc((x.who&&x.who.ten)||'')+' · '+esc(x.at)
+      +'<div>Hoa hồng: <s class="hint">'+esc(cu)+'</s> → <b>'+(x.tien?fm(x.tien)+' đ':'quay về tự tính')+'</b>'+(x.mg&&r&&x.mg!==r.mg?' · MG: <b>'+esc(x.mg)+'</b>':'')+(x.ghi?' · 📝 '+esc(x.ghi):'')+'</div>'
+      +(OWNER?'<div style="display:flex;gap:8px;margin-top:6px"><button class="btn sm" onclick="duyet(\''+x.pid+'\',1)">✓ Duyệt</button><button class="btn ghost sm" style="color:#b91c1c;border-color:#b91c1c" onclick="duyet(\''+x.pid+'\',0)">✕ Từ chối</button></div>':'<div class="hint">Chờ Admin duyệt</div>')+'</div>'; });
+  return H+'</div>';
+}
+function duyet(pid, ok){
+  var ly=''; if(!ok){ ly=prompt('Lý do từ chối (có thể bỏ trống):',''); if(ly==null) return; }
+  busy('⏳ Đang lưu…');
+  luxApi('mghhduyet',auth({pid:pid, ok:ok?1:0, ly:ly}),true).then(function(d){ busy(); if(!d||!d.ok){ alert((d&&(d.msg||d.err))||'Lỗi'); } tai(); }).catch(function(){ busy(); alert('Mất kết nối'); });
+}
 function luu(i, inp){
   var r=ROWS[i]; if(!r) return;
   if(inp){ var v=inp.value.replace(/\D/g,''); var moi=v===''?null:+v; inp.value=moi!=null?fm(moi):''; if(moi===r.tay) return; r.tay=moi; r.hh=moi!=null?moi:r.tu; }
-  luxApi('mghhluu',{pw:pw(), file:r.file, room:r.room, mg:r.mg!==r.mgGoc?r.mg:'', tien:r.tay!=null?r.tay:'', tra:r.tra?1:0, ghi:r.ghi},true).then(function(d){
+  luxApi('mghhluu',auth({file:r.file, room:r.room, mg:r.mg!==r.mgGoc?r.mg:'', tien:r.tay!=null?r.tay:'', tra:r.tra?1:0, ghi:r.ghi, tu:r.tu}),true).then(function(d){
     if(!d||!d.ok){ alert('Chưa lưu được: '+((d&&(d.msg||d.err))||'lỗi')); return; }
-    r.ngayTra=d.ngayTra||''; ve();
+    if(d.pending){ PEND=d.pend||PEND; toast2('📤 Đã gửi Admin duyệt'); return tai(); }
+    r.ngayTra=d.ngayTra||''; PEND=PEND.filter(function(x){ return x.file!==r.file; }); ve();
   }).catch(function(){ alert('Mất kết nối — chưa lưu'); });
 }
+function toast2(t){ var d=document.createElement('div'); d.textContent=t; d.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#13242a;color:#fff;padding:10px 16px;border-radius:12px;z-index:60;font-weight:700'; document.body.appendChild(d); setTimeout(function(){ d.remove(); },2500); }
 function doiMG(i){
   var r=ROWS[i], v=prompt('Tên môi giới cho căn '+r.room+' (để trống = lấy theo tên file hợp đồng):', r.mg); if(v==null) return;
   r.mg=v.trim()||r.mgGoc; luu(i);
