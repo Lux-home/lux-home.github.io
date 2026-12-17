@@ -32,6 +32,10 @@
   function build(HD, d, opt) {
     opt = opt || {};
     var SONG = !!opt.song;
+    // Ngôn ngữ thứ 2 của bản song ngữ: 'en' (Việt – Anh, mặc định) hoặc 'ru' (Việt – Nga, từ điển LUX_RU trong taohd-ru.js)
+    var L2 = opt.lang === "ru" || d.LANG2 === "ru" ? "ru" : "en", RU = root.LUX_RU || {};
+    function T(s) { return L2 === "ru" ? (RU[s] || s) : s; }
+    function E(o) { return L2 === "ru" ? (o.ru || RU[o.en] || o.en) : o.en; }
     var A = HD.benA, c = tinh(d);
     var maCH = (d.CAN_HO && d.MA_TOA) ? (d.CAN_HO + "-" + d.MA_TOA) : (d.CAN_HO || "");
     var loai = d.LOAI || "";
@@ -40,7 +44,7 @@
       CAN_HO: d.CAN_HO || DOTS, TOA_DIACHI: d.TOA_DIACHI || DOTS + DOTS,
       // đã chọn loại căn → chỉ in đúng 1 loại; chưa chọn → in 3 ô □ để đánh dấu tay
       LOAI_VI: loai ? "**" + { studio: "Studio", "1pn": "1 phòng ngủ", "2pn": "2 phòng ngủ" }[loai] + "**" : box("studio") + " Studio    " + box("1pn") + " 1 phòng ngủ    " + box("2pn") + " 2 phòng ngủ",
-      LOAI_EN: loai ? "**" + { studio: "Studio", "1pn": "1 bedroom", "2pn": "2 bedrooms" }[loai] + "**" : box("studio") + " Studio    " + box("1pn") + " 1 bedroom    " + box("2pn") + " 2 bedrooms",
+      LOAI_EN: loai ? "**" + T({ studio: "Studio", "1pn": "1 bedroom", "2pn": "2 bedrooms" }[loai]) + "**" : box("studio") + " " + T("Studio") + "    " + box("1pn") + " " + T("1 bedroom") + "    " + box("2pn") + " " + T("2 bedrooms"),
       A_TK: A.taiKhoan, A_NH: A.nganHang, A_CHUTK: A.chuTK
     };
     function fill(s) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return V[k] != null ? V[k] : m; }); }
@@ -51,14 +55,15 @@
     }
     // Bản song ngữ dùng cỡ chữ nhỏ hơn một chút để gọn trong 8 trang
     var Z = SONG ? { body: 11, en: 11, td: 9.5, tdEn: 9.5, lh: 1.0 } : { body: 10.5, en: 9.5, td: 9.5, tdEn: 8.5, lh: 1.05 };
+    if (SONG && L2 === "ru") Z = { body: 11, en: 10.5, td: 9.5, tdEn: 8.5, lh: 1.0 };   // tiếng Nga dài hơn tiếng Anh: chữ Nga nhỏ hơn một chút
     var EN = { italics: true, fontSize: Z.en };
     // Một đoạn 2 thứ tiếng
     function bi(o, viStyle) {
       if (!SONG) return { text: rich(o.vi, viStyle) };
       var enS = viStyle && viStyle.fontSize ? Object.assign({}, EN, { fontSize: viStyle.fontSize }) : EN;   // cỡ chữ tiếng Anh theo cỡ đoạn tiếng Việt
-      return { stack: [{ text: rich(o.vi, viStyle) }, { text: rich(o.en, enS), margin: [0, 1, 0, 0] }] };
+      return { stack: [{ text: rich(o.vi, viStyle) }, { text: rich(E(o), enS), margin: [0, 1, 0, 0] }] };
     }
-    function label(vi, en) { return SONG ? vi + "/" + en : vi; }
+    function label(vi, en) { return SONG ? vi + "/" + T(en) : vi; }
 
     function listItem(it) {
       var st = [bi(it)];
@@ -77,12 +82,12 @@
     // ---- Quốc hiệu, tên HĐ, ngày ----
     C.push({ text: "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", bold: true, alignment: "center", fontSize: 11.5 });
     C.push({ text: "Độc lập – Tự do – Hạnh phúc", bold: true, alignment: "center", fontSize: 11 });
-    if (SONG) C.push({ text: "SOCIALIST REPUBLIC OF VIETNAM · Independence – Freedom – Happiness", italics: true, alignment: "center", fontSize: 9 });
+    if (SONG) C.push({ text: T("SOCIALIST REPUBLIC OF VIETNAM · Independence – Freedom – Happiness"), italics: true, alignment: "center", fontSize: 9 });
     C.push({ canvas: [{ type: "line", x1: 200, y1: 2, x2: 327, y2: 2, lineWidth: 0.6 }], margin: [0, 0, 0, 8] });
     C.push({ text: "HỢP ĐỒNG THUÊ CĂN HỘ", bold: true, alignment: "center", fontSize: 15 });
-    if (SONG) C.push({ text: "APARTMENT LEASE CONTRACT", bold: true, italics: true, alignment: "center", fontSize: 11 });
+    if (SONG) C.push({ text: T("APARTMENT LEASE CONTRACT"), bold: true, italics: true, alignment: "center", fontSize: 11 });
     var nk = parseD(d.NGAY_KY);
-    C.push({ text: nk ? ("Ngày " + pad(nk.getDate()) + " tháng " + pad(nk.getMonth() + 1) + " năm " + nk.getFullYear() + (SONG ? "  (Date: " + dmy(d.NGAY_KY) + ")" : ""))
+    C.push({ text: nk ? ("Ngày " + pad(nk.getDate()) + " tháng " + pad(nk.getMonth() + 1) + " năm " + nk.getFullYear() + (SONG ? "  (" + T("Date") + ": " + dmy(d.NGAY_KY) + ")" : ""))
                       : "Ngày …… tháng …… năm 20……", alignment: "right", italics: true, margin: [0, 6, 0, 6] });
 
     // ---- Các bên ----
@@ -94,7 +99,7 @@
     C.push(line("Mã số kinh doanh", "Business code", A.msKD));
     C.push(line("Địa chỉ", "Address", A.diaChi));
     C.push(line("Số điện thoại", "Phone", A.dienThoai));
-    C.push({ text: SONG ? "VÀ/AND" : "VÀ", bold: true, margin: [0, 4, 0, 4] });
+    C.push({ text: SONG ? "VÀ/" + T("AND") : "VÀ", bold: true, margin: [0, 4, 0, 4] });
     C.push({ text: label("BÊN THUÊ", "THE LESSEE") + " (" + label("Bên B", "Party B") + ")", bold: true, decoration: "underline", margin: [0, 0, 0, 2] });
     C.push(line("Họ và tên", "Full name", d.B_TEN, true));
     C.push(line("Ngày sinh", "Date of birth", dmy(d.B_NGAYSINH) || d.B_NGAYSINH_TXT));
@@ -113,23 +118,23 @@
 
     // ---- Khối chữ ký ----
     function sig() {
-      var KY = SONG ? "(Ký, ghi rõ họ tên / Sign and full name)" : "(Ký, ghi rõ họ tên)";
+      var KY = SONG ? "(Ký, ghi rõ họ tên / " + T("Sign and full name") + ")" : "(Ký, ghi rõ họ tên)";
       var KYD = opt.ky || {};
       function nguoi(vi, en, name, img, at) {      // 1 người ký: chức danh, chỗ ký (ảnh chữ ký điện tử nếu có), họ tên
         // ô ký luôn cao như nhau (có hay không có chữ ký điện tử) để 3 tên thẳng hàng
         var cho = img ? { image: img, fit: [120, 52], alignment: "center", margin: [0, 3, 0, 1] } : { text: " ", fontSize: 1, margin: [0, 0, 0, 55] };
-        var st = [{ text: SONG ? vi + " / " + en : vi, bold: true, fontSize: Z.td + 0.5 }, cho];
-        st.push({ text: img && at ? (SONG ? "Ký điện tử / e-signed " : "Ký điện tử ") + at : " ", italics: true, fontSize: 7.5, color: "#555" });
+        var st = [{ text: SONG ? vi + " / " + T(en) : vi, bold: true, fontSize: Z.td + 0.5 }, cho];
+        st.push({ text: img && at ? (SONG ? "Ký điện tử / " + T("e-signed") + " " : "Ký điện tử ") + at : " ", italics: true, fontSize: 7.5, color: "#555" });
         st.push({ text: name || "………………………………", bold: true });
         return { stack: st, alignment: "center" };
       }
       var benA = { width: "*", stack: [
-        { text: SONG ? "ĐẠI DIỆN BÊN A / PARTY A" : "ĐẠI DIỆN BÊN A", bold: true, alignment: "center" },
+        { text: SONG ? "ĐẠI DIỆN BÊN A / " + T("PARTY A") : "ĐẠI DIỆN BÊN A", bold: true, alignment: "center" },
         { text: KY, italics: true, fontSize: 9.5, alignment: "center", margin: [0, 0, 0, 4] },
         { columns: [nguoi("Chủ căn hộ", "Owner", A.ten, KYD.chu, KYD.chuAt), nguoi("Nhân viên", "Staff", d.NV_TEN, KYD.nv, KYD.nvAt)], columnGap: 8 }
       ] };
       var benB = { width: "34%", stack: [
-        { text: SONG ? "ĐẠI DIỆN BÊN B / PARTY B" : "ĐẠI DIỆN BÊN B", bold: true, alignment: "center" },
+        { text: SONG ? "ĐẠI DIỆN BÊN B / " + T("PARTY B") : "ĐẠI DIỆN BÊN B", bold: true, alignment: "center" },
         { text: KY, italics: true, fontSize: 9.5, alignment: "center", margin: [0, 0, 0, 4] },
         nguoi("Bên thuê", "Lessee", d.B_TEN, KYD.b, KYD.bAt)
       ] };
@@ -137,9 +142,9 @@
       var mg = d.MG && d.MG.ten ? d.MG : null;
       if (!mg) return Object.assign(cols, { margin: [0, 14, 0, 0], unbreakable: true });
       // Nhân viên môi giới (chọn trong app) — ghi cuối hợp đồng
-      var ct = [mg.hkd ? mg.hkd : "", mg.ms ? (SONG ? "Mã số HKD / Business code: " : "Mã số HKD: ") + mg.ms : "", mg.dt ? (SONG ? "ĐT / Tel: " : "ĐT: ") + mg.dt : ""].filter(Boolean).join(" · ");
+      var ct = [mg.hkd ? mg.hkd : "", mg.ms ? (SONG ? "Mã số HKD / " + T("Business code") + ": " : "Mã số HKD: ") + mg.ms : "", mg.dt ? (SONG ? "ĐT / " + T("Tel") + ": " : "ĐT: ") + mg.dt : ""].filter(Boolean).join(" · ");
       return { stack: [cols, { margin: [0, 8, 0, 0], fontSize: Z.td + 0.5, text: [
-        { text: (SONG ? "Nhân viên môi giới / Broker: " : "Nhân viên môi giới: ") }, { text: mg.ten, bold: true }, ct ? { text: "  (" + ct + ")", fontSize: Z.td } : "" ] }],
+        { text: (SONG ? "Nhân viên môi giới / " + T("Broker") + ": " : "Nhân viên môi giới: ") }, { text: mg.ten, bold: true }, ct ? { text: "  (" + ct + ")", fontSize: Z.td } : "" ] }],
         margin: [0, 14, 0, 0], unbreakable: true };
     }
     // ---- Phụ lục ----
@@ -149,16 +154,16 @@
       if (o == null) return Object.assign({ text: "" }, TD, extra || {});
       if (typeof o === "string") return Object.assign({ text: o }, TD, extra || {});
       if (!SONG) return Object.assign({ text: o.vi }, TD, extra || {});
-      var enR = { text: o.en, italics: true, fontSize: Z.tdEn };
+      var enR = { text: E(o), italics: true, fontSize: Z.tdEn };
       if (o.vi.length <= 60) return Object.assign({ text: [{ text: o.vi }, { text: " / "  }, enR] }, TD, extra || {});   // ô ngắn: tiếng Anh nối cùng dòng
       return Object.assign({ stack: [{ text: o.vi }, enR] }, TD, extra || {});
     }
-    function hcell(vi, en, extra) { return Object.assign({ text: SONG && en ? vi + "\n" + en : vi }, TH, extra || {}); }
+    function hcell(vi, en, extra) { return Object.assign({ text: SONG && en ? vi + "\n" + T(en) : vi }, TH, extra || {}); }
     var LAY = { hLineWidth: function () { return 0.5; }, vLineWidth: function () { return 0.5; }, hLineColor: function () { return "#333"; }, vLineColor: function () { return "#333"; },
                 paddingLeft: function () { return 3; }, paddingRight: function () { return 3; }, paddingTop: function () { return 1.5; }, paddingBottom: function () { return 1.5; } };
     function title(no, o, pb) {
       return { text: [{ text: label("Phụ lục", "Appendix") + " " + pad(no) + ": ", bold: true, italics: true, decoration: "underline" },
-                      { text: o.vi, bold: true }].concat(SONG ? [{ text: "\n" + o.en, bold: true, italics: true, fontSize: 10 }] : []),
+                      { text: o.vi, bold: true }].concat(SONG ? [{ text: "\n" + E(o), bold: true, italics: true, fontSize: 10 }] : []),
                fontSize: 11.5, margin: [0, pb ? 0 : 10, 0, 4], pageBreak: pb ? "before" : undefined, headlineLevel: 1, isPL: true };
     }
     var C_ = { alignment: "center" };
@@ -169,7 +174,7 @@
     var b1 = [[hcell("STT", "No."), hcell("Tên trang thiết bị", "Item"), hcell("Đơn vị", "Unit"), hcell("Có", "Yes"), hcell("Không", "No"), hcell("Số lượng", "Qty"), hcell("Ghi chú", "Note")]];
     HD.pl01.items.forEach(function (it, i) {
       var t = (d.TB && d.TB[i]) || {};
-      b1.push([cell(String(i + 1), C_), cell({ vi: it[0], en: it[1] }), cell(SONG ? it[2] + "/" + (dv[it[2]] || "") : it[2], C_),
+      b1.push([cell(String(i + 1), C_), cell({ vi: it[0], en: it[1] }), cell(SONG ? it[2] + "/" + T(dv[it[2]] || "") : it[2], C_),
                cell(t.co === true ? "■" : "□", C_), cell(t.co === false ? "■" : "□", C_), cell(t.sl ? String(t.sl) : (t.co === false ? "–" : "……"), C_), cell(t.gc || "")]);
     });
     C.push({ table: { headerRows: 1, dontBreakRows: true, widths: [24, "*", 46, 28, 34, 44, 95], body: b1 }, layout: LAY, keepWithHeaderRows: 1 });
@@ -229,7 +234,7 @@
       [{}, {}, hcell("x"), hcell("y"), hcell("z = y − x + 1"), hcell("t"), hcell("= t : 30 × z")],
       [cell("1", C_), cell({ vi: "Tiền thuê căn hộ đợt 1 (X)", en: "1st rent instalment (X)" }), v(dmy(d.X_NGAY)), v(dmy(d.Y_NGAY)), v(c.z), v(fmt(c.t)), v(fmt(c.X), true)],
       [cell("2", C_), cell({ vi: "Tiền đặt cọc (Y)", en: "Deposit (Y)" }), cell("", { colSpan: 4 }), {}, {}, {}, v(fmt(c.Y), true)],
-      [cell(SONG ? "Tổng số tiền bên B thanh toán đợt 1 = X + Y\nTotal first payment by Party B = X + Y" : "Tổng số tiền bên B thanh toán đợt 1 = X + Y", { colSpan: 6, bold: true, alignment: "center" }), {}, {}, {}, {}, {}, v(fmt(c.tong), true)]
+      [cell(SONG ? "Tổng số tiền bên B thanh toán đợt 1 = X + Y\n" + T("Total first payment by Party B = X + Y") : "Tổng số tiền bên B thanh toán đợt 1 = X + Y", { colSpan: 6, bold: true, alignment: "center" }), {}, {}, {}, {}, {}, v(fmt(c.tong), true)]
     ];
     KEEP.push({ table: { headerRows: 2, dontBreakRows: true, widths: [24, "*", 62, 66, 56, 62, 72], body: b6 }, layout: LAY }); keepTogether();
 
@@ -251,7 +256,7 @@
       content: C,
       footer: function (cur, tot) {
         return { columns: [{ text: "LUXHOME · HĐ " + (maCH || ""), fontSize: 8, color: "#777" },
-                           { text: (SONG ? "Trang/Page " : "Trang ") + cur + "/" + tot, fontSize: 8, color: "#777", alignment: "right" }], margin: SONG ? [30, 10, 30, 0] : [36, 10, 36, 0] };
+                           { text: (SONG ? "Trang/" + T("Page") + " " : "Trang ") + cur + "/" + tot, fontSize: 8, color: "#777", alignment: "right" }], margin: SONG ? [30, 10, 30, 0] : [36, 10, 36, 0] };
       },
       pageBreakBefore: function (node, follow) {
         // không để tiêu đề Điều / Phụ lục nằm trơ ở cuối trang

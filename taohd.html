@@ -38,7 +38,9 @@
   .seg button.on{border-color:var(--cyan);background:rgba(14,123,168,.1);color:var(--cyan)}
   .seg.y button.on{border-color:var(--yelb);background:var(--yel);color:inherit}
   .hint{color:var(--muted);font-size:.8rem}
-  .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .sec{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px}.sec .sh{font-weight:800;margin-bottom:6px;display:flex;align-items:center;gap:8px}.sec .sh .x{margin-left:auto}
+  .btns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
   .th{position:relative;width:104px;height:104px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#000}
   .th img{width:100%;height:100%;object-fit:cover}
   .th button{position:absolute;right:4px;top:4px;border:0;border-radius:999px;width:24px;height:24px;background:rgba(0,0,0,.6);color:#fff;font-weight:800;cursor:pointer}
@@ -122,6 +124,7 @@
 <script src="taohd-noidung.js"></script>
 <script src="taohd-pdf.js"></script>
 <script src="taolich.js"></script>
+<script src="taohd-ru.js"></script>
 <script src="taohd-giayto.js"></script>
 <script src="lib/jsQR.js" defer></script>
 <script>
@@ -196,18 +199,26 @@ function toaOpts() {
 }
 function render() {
   var H = '';
-  // 1. Giấy tờ
-  H += '<div class="card"><h3><span class="n">1</span>Giấy tờ của khách (ảnh)</h3>'
+  // 1. Giấy tờ & ảnh (đúng thứ tự trong file scan)
+  H += '<div class="card"><h3><span class="n">1</span>Giấy tờ khách & ảnh đính kèm</h3>'
+    + '<div class="hint">Thứ tự trong file PDF (bản scan): <b>giấy tờ khách 1 → hợp đồng → giấy tờ khách 2…n → công tơ → bill → khác</b>. Mỗi ảnh nằm 1 trang.</div>'
+    + '<div class="sec"><div class="sh">👤 Khách 1 (khách chính)</div>'
     + '<div class="seg" id="segGT"><button data-v="hc">🛂 Hộ chiếu</button><button data-v="cccd">🪪 CCCD / Căn cước</button></div>'
-    + '<div class="hint" style="margin-top:8px" id="gtHint"></div>'
-    + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="bCam">📷 Chụp ảnh</button><button class="btn ghost" id="bLib">🖼 Chọn ảnh có sẵn</button>'
-    + '<button class="btn ghost" id="bRead" style="display:none">🔎 Đọc lại thông tin</button></div>'
+    + '<div class="hint" style="margin-top:6px" id="gtHint"></div>'
+    + '<div class="hint">Khách nước ngoài: chụp trang hộ chiếu, visa hoặc thẻ tạm trú… App tự đọc thông tin điền vào mục 3.</div>'
+    + '<div class="btns"><button class="btn sm" id="bCam">📷 Chụp ảnh</button><button class="btn sm ghost" id="bLib">🖼 Chọn ảnh</button><button class="btn sm ghost" id="bRead" style="display:none">🔎 Đọc lại thông tin</button></div>'
     + '<input type="file" id="fCam" accept="image/*" capture="environment" hidden><input type="file" id="fLib" accept="image/*" multiple hidden>'
-    + '<div class="thumbs" id="thumbs"></div><div class="msg" id="gtMsg"></div></div>';
+    + '<div class="thumbs" id="thumbs"></div><div class="msg" id="gtMsg"></div></div>'
+    + '<div id="khPhu"></div>'
+    + '<button class="btn sm ghost" id="bThemKh" style="margin-top:8px">➕ Thêm khách ở cùng (khách 2, 3…)</button>'
+    + secAnh('cto', '⚡ Ảnh đồng hồ điện') + secAnh('bill', '💸 Ảnh bill chuyển khoản') + secAnh('khac', '📎 Ảnh / giấy tờ khác')
+    + '<input type="file" id="fAdd" accept="image/*,application/pdf" multiple hidden><input type="file" id="fAddCam" accept="image/*" capture="environment" hidden>'
+    + '<label class="chk"><input type="checkbox" id="kemAnh"> Gộp giấy tờ + ảnh vào file PDF hợp đồng (bản scan)</label>'
+    + '<div class="hint">Bỏ tick nếu chỉ muốn gửi khách bản hợp đồng để xem trước.</div></div>';
   // 2. Ngôn ngữ
   H += '<div class="card"><h3><span class="n">2</span>Bản hợp đồng</h3>'
-    + '<div class="seg" id="segLang"><button data-v="vi">🇻🇳 Tiếng Việt</button><button data-v="song">🇻🇳🇬🇧 Song ngữ Việt – Anh</button></div>'
-    + '<div class="hint" style="margin-top:6px">Song ngữ: mỗi điều khoản có thêm bản tiếng Anh (in nghiêng) ngay bên dưới.</div></div>';
+    + '<div class="seg" id="segLang"><button data-v="vi">🇻🇳 Tiếng Việt</button><button data-v="song">🇻🇳🇬🇧 Việt – Anh</button><button data-v="ru">🇻🇳🇷🇺 Việt – Nga</button></div>'
+    + '<div class="hint" style="margin-top:6px">Song ngữ: mỗi điều khoản có thêm bản tiếng Anh hoặc tiếng Nga (in nghiêng) ngay bên dưới. Lịch thanh toán gửi khách cũng theo ngôn ngữ này.</div></div>';
   // 3. Bên B
   H += '<div class="card"><h3><span class="n">3</span>Thông tin bên B (khách thuê)</h3>'
     + '<label>Họ và tên</label><input id="B_TEN" autocomplete="off" style="text-transform:uppercase">'
@@ -237,25 +248,17 @@ function render() {
   H += '<div class="card"><details id="dTB"><summary><h3 style="margin:0"><span class="n">6</span>Trang thiết bị (Phụ lục 01) <span class="hint" id="tbCount"></span> ▾</h3></summary>'
     + '<div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"><button class="btn sm" id="tbAll">✅ Tất cả CÓ, SL 1</button><button class="btn sm ghost" id="tbClear">Bỏ chọn hết</button></div>'
     + '<div class="hint">Bỏ trống thì trong HĐ để ô □ trống để ghi tay.</div><table class="tb" id="tb"></table></details></div>';
-  // 7. Đính kèm
-  H += '<div class="card"><h3><span class="n">7</span>Đính kèm: bill chuyển tiền, công tơ, giấy tờ khác</h3>'
-    + '<div class="hint">Ảnh (chụp hoặc chọn) hoặc file PDF. Mỗi ảnh nằm 1 trang. Thứ tự trong file PDF: giấy tờ tùy thân → hợp đồng → ảnh công tơ → bill chuyển tiền → giấy tờ khác.</div>'
-    + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm" data-dk="bill">💸 Bill chuyển tiền</button><button class="btn sm" data-dk="cto">⚡ Ảnh công tơ điện</button><button class="btn sm" data-dk="khac">📎 Giấy tờ khác</button></div>'
-    + '<input type="file" id="fDk" accept="image/*,application/pdf" multiple hidden>'
-    + '<div class="thumbs" id="thumbs2"></div>'
-    + '<label class="chk"><input type="checkbox" id="kemAnh"> Gộp giấy tờ tùy thân + mục đính kèm vào file PDF hợp đồng</label>'
-    + '<div class="hint">Bỏ tick nếu chỉ muốn gửi khách bản hợp đồng để xem trước.</div></div>';
-  // 8. Ký điện tử
-  H += '<div class="card"><h3><span class="n">8</span>Ký điện tử trên máy (tùy chọn)</h3>'
+  // 7. Ký điện tử
+  H += '<div class="card"><h3><span class="n">7</span>Ký điện tử trên máy (tùy chọn)</h3>'
     + '<div class="hint">Mỗi người ký bằng ngón tay ngay trên màn hình; chữ ký được in vào chỗ ký cuối hợp đồng kèm thời điểm ký. Không ký thì để trống để ký tay.</div>'
     + '<div class="kybox" id="kybox"></div></div>';
-  // 9. Lịch thanh toán & Tóm tắt hợp đồng
-  H += '<div class="card"><h3><span class="n">9</span>Lịch thanh toán & Tóm tắt hợp đồng <span class="legend" id="lichNN"></span></h3>'
+  // 8. Lịch thanh toán & Tóm tắt hợp đồng
+  H += '<div class="card"><h3><span class="n">8</span>Lịch thanh toán & Tóm tắt hợp đồng <span class="legend" id="lichNN"></span></h3>'
     + '<div class="lichv" id="lichV"></div>'
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" id="lichPdf">📄 Xuất PDF lịch thanh toán (gửi khách)</button><button class="btn sm ghost" id="lichChep">📋 Chép gửi khách (Zalo / WhatsApp / WeChat)</button></div>'
     + '<div class="hint" style="margin-top:6px">Tiền thuê chẵn: thuê N tháng = N × giá thuê; đợt 1 tính theo ngày (làm tròn nghìn), đợt cuối là phần còn lại. Kèm Tóm tắt các ý quan trọng của hợp đồng, bảng trách nhiệm bảo trì của bên B và bảng khấu trừ tiền cọc khi check-out (mẫu).</div></div>';
-  // 10. Ký từ xa qua link
-  H += '<div class="card"><h3><span class="n">10</span>Gửi link cho khách ký từ xa</h3>'
+  // 9. Ký từ xa qua link
+  H += '<div class="card"><h3><span class="n">9</span>Gửi link cho khách ký từ xa</h3>'
     + '<div class="hint">Khách mở link trên điện thoại (không cần cài app, giao diện Việt – Anh), đọc hợp đồng, tick đồng ý và ký bằng ngón tay. Bạn nhận thông báo; bản PDF khách đã ký tự lưu vào Drive (thư mục LUXHOME KÝ HĐ ĐIỆN TỬ). Link hết hạn sau 14 ngày. Nên để chủ / nhân viên ký ở mục 8 trước khi gửi link.</div>'
     + '<button class="btn" id="bLink" style="width:100%;margin-top:10px">📨 Tạo link ký & gửi khách</button>'
     + '<div id="kyLink" style="margin-top:8px"><div class="hint">Đang tải…</div></div></div>';
@@ -279,14 +282,15 @@ function bind() {
     el.addEventListener('change', function () { onChange(k); });
   });
   seg('segGT', D.B_LOAIGT, function (v) { D.B_LOAIGT = v; gtHint(); save(); });
-  seg('segLang', D.SONG ? 'song' : 'vi', function (v) { D.SONG = v === 'song'; save(); veLich(); });
+  seg('segLang', !D.SONG ? 'vi' : D.LANG2 === 'ru' ? 'ru' : 'song', function (v) { D.SONG = v !== 'vi'; D.LANG2 = v === 'ru' ? 'ru' : 'en'; save(); veLich(); });
   seg('segLoai', D.LOAI, function (v) { D.LOAI = v; save(); });
   $('kemAnh').checked = !!D.KEM_ANH; $('kemAnh').onchange = function () { D.KEM_ANH = this.checked; save(); };
   $('bCam').onclick = function () { $('fCam').click(); }; $('bLib').onclick = function () { $('fLib').click(); };
   $('fCam').onchange = $('fLib').onchange = function () { themAnh(this.files); this.value = ''; };
   $('bRead').onclick = function () { docLai(); };
-  document.querySelectorAll('[data-dk]').forEach(function (b) { b.onclick = function () { DK_LOAI = b.dataset.dk; $('fDk').click(); }; });
-  $('fDk').onchange = function () { themDinhKem(this.files, DK_LOAI); this.value = ''; };
+  $('fAdd').onchange = $('fAddCam').onchange = function () { themDinhKem(this.files, ADD.loai, ADD.kh); this.value = ''; };
+  $('bThemKh').onclick = function () { D.SO_KH = (D.SO_KH || 1) + 1; veKhPhu(); veAnh(); save(); };
+  veKhPhu();
   veKy(); veMG(); taiMG(); ganLich();
   $('bLink').onclick = taoLink; taiDsKy();
   $('tbAll').onclick = function () { D.TB.forEach(function (t) { t.co = true; t.sl = t.sl || 1; }); veTB(); save(); };
@@ -335,24 +339,45 @@ function onChange(k) {
 
 // ===== Ảnh giấy tờ =====
 function msg(t, kind) { var m = $('gtMsg'); m.className = 'msg show ' + (kind || 'info'); m.innerHTML = t; }
-var DK_LOAI = 'bill', TEN_LOAI = { hc: 'Hộ chiếu', cccd: 'CCCD', bill: 'Bill CK', cto: 'Công tơ', khac: 'Giấy tờ khác' };
-function laGiayTo(a) { return a.loai === 'hc' || a.loai === 'cccd'; }
+var ADD = { loai: 'khac', kh: 0 }, TEN_LOAI = { hc: 'Hộ chiếu', cccd: 'CCCD', gt: 'Giấy tờ', bill: 'Bill CK', cto: 'Công tơ', khac: 'Khác' };
+function laGiayTo(a) { return (a.loai === 'hc' || a.loai === 'cccd') && !(a.kh > 1); }   // giấy tờ khách 1 (đọc thông tin)
+function khOf(a) { return a.loai === 'gt' ? (a.kh || 2) : laGiayTo(a) ? 1 : 0; }
+function secAnh(loai, ten, kh) {
+  var id = loai + (kh ? kh : '');
+  return '<div class="sec"><div class="sh">' + ten + (kh ? '<button class="btn sm ghost x" data-xkh="' + kh + '">Bỏ khách ' + kh + '</button>' : '') + '</div>'
+    + '<div class="btns"><button class="btn sm" data-add="' + loai + ':' + (kh || 0) + ':cam">📷 Chụp</button><button class="btn sm ghost" data-add="' + loai + ':' + (kh || 0) + '">🖼 Chọn ảnh / PDF</button></div>'
+    + '<div class="thumbs" id="th_' + id + '"></div></div>';
+}
+function veKhPhu() {
+  var n = D.SO_KH || 1, h = '';
+  for (var k = 2; k <= n; k++) h += secAnh('gt', '👥 Khách ' + k + ' (hộ chiếu, visa, thẻ tạm trú / CCCD…)', k);
+  $('khPhu').innerHTML = h;
+  document.querySelectorAll('[data-add]').forEach(function (b) { b.onclick = function () {
+    var p = b.dataset.add.split(':'); ADD = { loai: p[0], kh: +p[1] || 0 }; (p[2] ? $('fAddCam') : $('fAdd')).click(); }; });
+  document.querySelectorAll('[data-xkh]').forEach(function (b) { b.onclick = function () {
+    var k = +b.dataset.xkh, co = ANH.some(function (a) { return a.loai === 'gt' && a.kh === k; });
+    if (co && !confirm('Bỏ khách ' + k + ' và ảnh giấy tờ của khách này?')) return;
+    ANH = ANH.filter(function (a) { return !(a.loai === 'gt' && a.kh === k); });
+    ANH.forEach(function (a) { if (a.loai === 'gt' && a.kh > k) a.kh--; });
+    D.SO_KH = Math.max(1, (D.SO_KH || 1) - 1); veKhPhu(); veAnh(); save(); }; });
+}
 function veAnh() {
   var tile = function (a, i) { return a.pdf ? '<div class="th pdf"><b>📄</b>' + esc((a.name || 'PDF').slice(0, 28)) + '<span class="tag">' + TEN_LOAI[a.loai] + '</span><button data-i="' + i + '">×</button></div>'
-                                         : '<div class="th"><img src="' + a.src + '"><span class="tag">' + TEN_LOAI[a.loai] + '</span><button data-i="' + i + '">×</button></div>'; };
-  var h1 = '', h2 = '';
-  ANH.forEach(function (a, i) { if (laGiayTo(a)) h1 += tile(a, i); else h2 += tile(a, i); });
-  $('thumbs').innerHTML = h1; if ($('thumbs2')) $('thumbs2').innerHTML = h2;
-  document.querySelectorAll('#thumbs button,#thumbs2 button').forEach(function (b) { b.onclick = function () { ANH.splice(+b.dataset.i, 1); veAnh(); save(); }; });
+                                         : '<div class="th"><img src="' + a.src + '"><span class="tag">' + (a.loai === 'gt' ? 'Khách ' + a.kh : TEN_LOAI[a.loai]) + '</span><button data-i="' + i + '">×</button></div>'; };
+  var box = {};
+  ANH.forEach(function (a, i) { var id = laGiayTo(a) ? 'thumbs' : 'th_' + a.loai + (a.loai === 'gt' ? a.kh : ''); (box[id] = box[id] || []).push(tile(a, i)); });
+  document.querySelectorAll('#thumbs,[id^="th_"]').forEach(function (el) { el.innerHTML = (box[el.id] || []).join(''); });
+  document.querySelectorAll('#thumbs button,[id^="th_"] button').forEach(function (b) { b.onclick = function () { ANH.splice(+b.dataset.i, 1); veAnh(); save(); }; });
   $('bRead').style.display = ANH.some(laGiayTo) ? '' : 'none';
 }
-function themDinhKem(files, loai) {
+function themDinhKem(files, loai, kh) {
   files = Array.prototype.slice.call(files || []); if (!files.length) return;
   busy('⏳ Đang nạp ' + files.length + ' file…');
   files.reduce(function (p, f) {
     return p.then(function () { return readFile(f); }).then(function (src) {
-      if (/pdf/i.test(f.type) || /\.pdf$/i.test(f.name)) { ANH.push({ pdf: src, name: f.name, loai: loai }); return; }
-      return LUX_GT.nen(src, 1800, 0.85).then(function (small) { ANH.push({ src: small, loai: loai, name: f.name }); });
+      var o = { loai: loai, name: f.name }; if (loai === 'gt') o.kh = kh || 2;
+      if (/pdf/i.test(f.type) || /\.pdf$/i.test(f.name)) { o.pdf = src; ANH.push(o); return; }
+      return LUX_GT.nen(src, 1800, 0.85).then(function (small) { o.src = small; ANH.push(o); });
     });
   }, Promise.resolve()).then(function () { busy(); veAnh(); save(); }).catch(function (e) { busy(); alert('Không nạp được file: ' + (e && e.message || e)); });
 }
@@ -443,37 +468,45 @@ function xuat() {
   busy('⏳ Đang tạo file PDF…');
   initPdf().then(function () {
     var d = Object.assign({}, D, { B_TEN: (D.B_TEN || '').toUpperCase(), B_LIENHE: D.LH_SO ? D.LH_APP + ': ' + D.LH_SO : '' });
-    var kem = D.KEM_ANH ? ANH : [], thu = ['cto', 'bill', 'khac'];
+    // Thứ tự bản scan: giấy tờ khách 1 → HỢP ĐỒNG → giấy tờ khách 2…n → công tơ → bill → khác
+    var kem = D.KEM_ANH ? ANH : [];
     var truoc = kem.filter(function (a) { return laGiayTo(a) && a.src; }).map(function (a) { return a.src; });
-    var sau = []; thu.forEach(function (l) { kem.forEach(function (a) { if (a.loai === l && a.src) sau.push(a.src); }); });
-    var pdfs = []; thu.forEach(function (l) { kem.forEach(function (a) { if (a.loai === l && a.pdf) pdfs.push(a.pdf); }); });
-    var dd = window.LUX_HD_BUILD(window.LUX_HD, d, { song: D.SONG, truoc: truoc, sau: sau, ky: D.KY || {} });
-    return new Promise(function (ok) { pdfMake.createPdf(dd).getBuffer(ok); }).then(function (buf) { return ghepPdf(buf, pdfs); });
+    var sau = [];
+    for (var k = 2; k <= (D.SO_KH || 1); k++) kem.forEach(function (a) { if (a.loai === 'gt' && a.kh === k) sau.push(a); });
+    ['cto', 'bill', 'khac'].forEach(function (l) { kem.forEach(function (a) { if (a.loai === l) sau.push(a); }); });
+    var dd = window.LUX_HD_BUILD(window.LUX_HD, d, { song: D.SONG, lang: D.LANG2, truoc: truoc, sau: [], ky: D.KY || {} });
+    return new Promise(function (ok) { pdfMake.createPdf(dd).getBuffer(ok); }).then(function (buf) { return ghepPdf(buf, sau); });
   }).then(function (blob) {
     busy();
     LAST = { blob: blob, name: tenFile() };
     if (LAST.url) URL.revokeObjectURL(LAST.url); LAST.url = URL.createObjectURL(blob);
     $('shName').textContent = '✅ ' + LAST.name;
-    $('shInfo').textContent = (D.SONG ? 'Bản song ngữ Việt – Anh' : 'Bản tiếng Việt') + ' · ' + Math.round(blob.size / 1024) + ' KB · ' + (D.KY && (D.KY.b || D.KY.chu || D.KY.nv) ? 'đã có chữ ký điện tử.' : 'in ra, khách chỉ cần ký tay.');
+    $('shInfo').textContent = (!D.SONG ? 'Bản tiếng Việt' : D.LANG2 === 'ru' ? 'Bản song ngữ Việt – Nga' : 'Bản song ngữ Việt – Anh') + ' · ' + Math.round(blob.size / 1024) + ' KB · ' + (D.KY && (D.KY.b || D.KY.chu || D.KY.nv) ? 'đã có chữ ký điện tử.' : 'in ra, khách chỉ cần ký tay.');
     var f = null; try { f = new File([blob], LAST.name, { type: 'application/pdf' }); } catch (e) {}
     $('shShare').style.display = (f && navigator.canShare && navigator.canShare({ files: [f] })) ? '' : 'none';
     $('sheet').classList.add('show');
     if (window.luxNvLog) luxNvLog('taohd', 'Tạo HĐ ' + LAST.name);
   }).catch(function (e) { busy(); alert('Không tạo được PDF: ' + (e && e.message || e)); });
 }
-// Ghép thêm các file PDF đính kèm (bill, giấy tờ khác) vào cuối hợp đồng
-function ghepPdf(buf, pdfs) {
-  if (!pdfs.length) return new Blob([buf], { type: 'application/pdf' });
-  busy('⏳ Đang ghép ' + pdfs.length + ' file PDF đính kèm…');
+// Ghép phần sau hợp đồng theo đúng thứ tự: mỗi ảnh 1 trang A4 (căn giữa, vừa trang), file PDF chép nguyên các trang
+function ghepPdf(buf, items) {
+  if (!items.length) return new Blob([buf], { type: 'application/pdf' });
+  busy('⏳ Đang ghép ' + items.length + ' ảnh / file đính kèm…');
+  function bytesOf(du) { return Uint8Array.from(atob(du.split(',')[1]), function (c) { return c.charCodeAt(0); }); }
   return (window.PDFLib ? Promise.resolve() : loadScript('lib/pdf-lib.min.js')).then(function () {
     var L = window.PDFLib;
     return L.PDFDocument.load(buf).then(function (out) {
-      return pdfs.reduce(function (p, du) {
+      return items.reduce(function (p, a) {
         return p.then(function () {
-          var bytes = Uint8Array.from(atob(du.split(',')[1]), function (c) { return c.charCodeAt(0); });
-          return L.PDFDocument.load(bytes, { ignoreEncryption: true }).then(function (src) {
+          if (a.pdf) return L.PDFDocument.load(bytesOf(a.pdf), { ignoreEncryption: true }).then(function (src) {
             return out.copyPages(src, src.getPageIndices()).then(function (pages) { pages.forEach(function (pg) { out.addPage(pg); }); });
           }).catch(function () { alert('Bỏ qua 1 file PDF đính kèm không mở được.'); });
+          var png = /^data:image\/png/.test(a.src);
+          return (png ? out.embedPng(bytesOf(a.src)) : out.embedJpg(bytesOf(a.src))).then(function (img) {
+            var W = 595.28, H = 841.89, M = 28, k = Math.min((W - 2 * M) / img.width, (H - 2 * M) / img.height, 1.5);
+            var w = img.width * k, h = img.height * k, pg = out.addPage([W, H]);
+            pg.drawImage(img, { x: (W - w) / 2, y: (H - h) / 2, width: w, height: h });
+          }).catch(function () {});
         });
       }, Promise.resolve()).then(function () { return out.save(); });
     });
@@ -538,8 +571,8 @@ function ganLich() {
       busy(); var blob = new Blob([buf], { type: 'application/pdf' });
       if (LAST && LAST.url) URL.revokeObjectURL(LAST.url);
       var ma = (D.CAN_HO && D.MA_TOA) ? D.CAN_HO + '-' + D.MA_TOA : 'HD';
-      LAST = { blob: blob, name: 'LUXHOME_Lich_thanh_toan_' + ma.replace(/[^A-Za-z0-9-]/g, '') + (D.SONG ? '_VI-EN' : '') + '.pdf', url: URL.createObjectURL(blob) };
-      $('shName').textContent = '✅ ' + LAST.name; $('shInfo').textContent = (D.SONG ? 'Song ngữ Việt – Anh' : 'Tiếng Việt') + ' · ' + Math.round(blob.size / 1024) + ' KB';
+      LAST = { blob: blob, name: 'LUXHOME_Lich_thanh_toan_' + ma.replace(/[^A-Za-z0-9-]/g, '') + (!D.SONG ? '' : D.LANG2 === 'ru' ? '_VI-RU' : '_VI-EN') + '.pdf', url: URL.createObjectURL(blob) };
+      $('shName').textContent = '✅ ' + LAST.name; $('shInfo').textContent = (!D.SONG ? 'Tiếng Việt' : D.LANG2 === 'ru' ? 'Song ngữ Việt – Nga' : 'Song ngữ Việt – Anh') + ' · ' + Math.round(blob.size / 1024) + ' KB';
       var fl = null; try { fl = new File([blob], LAST.name, { type: 'application/pdf' }); } catch (e) {}
       $('shShare').style.display = (fl && navigator.canShare && navigator.canShare({ files: [fl] })) ? '' : 'none';
       $('sheet').classList.add('show');
@@ -550,7 +583,7 @@ function ganLich() {
 function dLich() { return Object.assign({}, D, { B_TEN: (D.B_TEN || '').toUpperCase() }); }
 function veLich() {
   var el = $('lichV'); if (!el || !window.LUX_LICH) return;
-  $('lichNN').textContent = D.SONG ? 'song ngữ (khách nước ngoài)' : 'tiếng Việt (khách Việt Nam)';
+  $('lichNN').textContent = !D.SONG ? 'tiếng Việt (khách Việt Nam)' : D.LANG2 === 'ru' ? 'Việt – Nga' : 'Việt – Anh';
   var L = window.LUX_LICH.lich(dLich()), f = window.LUX_LICH.fmt;
   if (!L) { el.innerHTML = '<div class="hint">Nhập ngày ký, ngày kết thúc và giá thuê để lập lịch.</div>'; return; }
   function dm(t) { return ('0' + t.getDate()).slice(-2) + '/' + ('0' + (t.getMonth() + 1)).slice(-2) + '/' + t.getFullYear(); }
