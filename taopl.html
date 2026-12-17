@@ -110,6 +110,7 @@
 <script src="taohd-toa.js"></script>
 <script src="taohd-noidung.js"></script>
 <script src="taopl-pdf.js"></script>
+<script src="taohd-ru.js"></script>
 <script>
 var PWKEY = "luxAdminPw", DRAFT = "luxTaoPL_nhap", TOK = (new URLSearchParams(location.search)).get('tok') || '';
 if (TOK) $('backLink').href = 'hopdong.html?tok=' + encodeURIComponent(TOK);
@@ -148,7 +149,7 @@ function f(id, lab, o) { o = o || {}; return '<div><label for="' + id + '">' + l
 function render() {
   $('bar').style.display = '';
   var H = '';
-  H += '<div class="card"><h3><span class="n">1</span>Bản phụ lục</h3><div class="seg" id="segLang"><button data-v="vi">🇻🇳 Tiếng Việt</button><button data-v="song">🇻🇳🇬🇧 Song ngữ Việt – Anh</button></div>'
+  H += '<div class="card"><h3><span class="n">1</span>Bản phụ lục</h3><div class="seg" id="segLang"><button data-v="vi">🇻🇳 Tiếng Việt</button><button data-v="song">🇻🇳🇬🇧 Việt – Anh</button><button data-v="ru">🇻🇳🇷🇺 Việt – Nga</button></div>'
     + '<button class="btn ghost sm" id="bLayHD" style="margin-top:10px;width:100%">📋 Lấy thông tin từ hợp đồng đang soạn ở "Tạo HĐ mới"</button>'
     + '<div class="hint" style="margin-top:6px">Lấy tên khách, giấy tờ, liên lạc, căn hộ, giá thuê; ngày bắt đầu gia hạn = ngày sau ngày kết thúc HĐ cũ.</div></div>';
   H += '<div class="card"><h3><span class="n">2</span>Căn cứ hợp đồng</h3><div class="row">' + f('SO_PL', 'Số phụ lục', { ph: 'VD: 01' }) + f('SO_HD', 'Số hợp đồng gốc', { ph: 'VD: 301-T121/2026' }) + '</div>'
@@ -187,7 +188,7 @@ function bind() {
     if (k === 'NV_TEN') el.addEventListener('change', veKy);
   });
   [0, 1, 2].forEach(function (i) { var el = $('GC' + i); el.value = D.GC[i] || ''; el.oninput = function () { D.GC[i] = el.value; if (i === 2) D.GC2_TAY = !!el.value; save(); }; });
-  seg('segLang', D.SONG ? 'song' : 'vi', function (v) { D.SONG = v === 'song'; save(); });
+  seg('segLang', !D.SONG ? 'vi' : D.LANG2 === 'ru' ? 'ru' : 'song', function (v) { D.SONG = v !== 'vi'; D.LANG2 = v === 'ru' ? 'ru' : 'en'; save(); });
   seg('segThang', String(D.THANG), chonThang);
   $('bLayHD').onclick = layHD; $('bLink').onclick = taoLink;
   toa();
@@ -217,7 +218,7 @@ function ghiChuGia() {
   D.GC[2] = D.GT === '' ? '' : D.GT === D.GT_CU ? 'Giữ nguyên' : (D.GT > D.GT_CU ? 'Tăng từ ' : 'Giảm từ ') + fmt(D.GT_CU);
   if ($('GC2')) $('GC2').value = D.GC[2];
 }
-function dOut() { return { LOAI_VB: 'pl', SO_PL: D.SO_PL, SO_HD: D.SO_HD, NGAY_HD: D.NGAY_HD, NGAY_PL: D.NGAY_PL, B_TEN: (D.B_TEN || '').toUpperCase(), B_SOGT: D.B_SOGT, B_QUOCTICH: D.B_QUOCTICH,
+function dOut() { return { LOAI_VB: 'pl', LANG2: D.SONG && D.LANG2 === 'ru' ? 'ru' : 'en', SO_PL: D.SO_PL, SO_HD: D.SO_HD, NGAY_HD: D.NGAY_HD, NGAY_PL: D.NGAY_PL, B_TEN: (D.B_TEN || '').toUpperCase(), B_SOGT: D.B_SOGT, B_QUOCTICH: D.B_QUOCTICH,
   B_LIENHE: D.LH_SO ? D.LH_APP + ': ' + D.LH_SO : '', MA_TOA: D.MA_TOA, CAN_HO: D.CAN_HO, TOA_DIACHI: D.TOA_DIACHI, THANG: D.THANG, TU: D.TU, DEN: D.DEN, GT: D.GT, GC: D.GC.slice(), NV_TEN: D.NV_TEN }; }
 function thieu() { var L = []; if (!D.B_TEN) L.push('Họ tên bên B'); if (!D.MA_TOA || !D.CAN_HO) L.push('Căn hộ'); if (!D.THANG) L.push('Số tháng gia hạn'); if (!D.TU || !D.DEN) L.push('Ngày gia hạn'); if (D.GT === '') L.push('Đơn giá thuê'); return L; }
 
@@ -239,14 +240,14 @@ function xuat() {
   var L = thieu(); if (L.length && !confirm('Còn thiếu: ' + L.join(', ') + '.\n\nVẫn xuất phụ lục? (Ô thiếu để dấu chấm …… để ghi tay)')) return;
   busy('⏳ Đang tạo file PDF…');
   initPdf().then(function () {
-    var dd = window.LUX_PL_BUILD(window.LUX_HD, dOut(), { song: D.SONG, ky: D.KY || {} });
+    var dd = window.LUX_PL_BUILD(window.LUX_HD, dOut(), { song: D.SONG, lang: D.LANG2, ky: D.KY || {} });
     return new Promise(function (ok) { pdfMake.createPdf(dd).getBuffer(ok); });
   }).then(function (buf) {
     busy(); var blob = new Blob([buf], { type: 'application/pdf' });
     if (LAST && LAST.url) URL.revokeObjectURL(LAST.url);
     LAST = { blob: blob, name: tenFile(), url: URL.createObjectURL(blob) };
     $('shName').textContent = '✅ ' + LAST.name;
-    $('shInfo').textContent = (D.SONG ? 'Bản song ngữ Việt – Anh' : 'Bản tiếng Việt') + ' · ' + Math.round(blob.size / 1024) + ' KB';
+    $('shInfo').textContent = (!D.SONG ? 'Bản tiếng Việt' : D.LANG2 === 'ru' ? 'Bản song ngữ Việt – Nga' : 'Bản song ngữ Việt – Anh') + ' · ' + Math.round(blob.size / 1024) + ' KB';
     var fl = null; try { fl = new File([blob], LAST.name, { type: 'application/pdf' }); } catch (e) {}
     $('shShare').style.display = (fl && navigator.canShare && navigator.canShare({ files: [fl] })) ? '' : 'none';
     $('sheet').classList.add('show');
@@ -335,7 +336,7 @@ function layChuKy(x) {
     busy(); if (!r || !r.ok || !r.bSig) { alert('Chưa lấy được chữ ký'); return; }
     var cung = String(r.d.B_TEN || '').toUpperCase() === String(D.B_TEN || '').toUpperCase() && r.d.CAN_HO === D.CAN_HO;
     if (!cung) { if (!confirm('Phụ lục đang mở khác phụ lục khách đã ký (' + (r.d.B_TEN || '') + ').\nMở lại đúng phụ lục khách đã ký?')) return;
-      var g = Object.assign({}, r.d); delete g.LOAI_VB; D = Object.assign(blank(), g, { SONG: !!r.song, DEN_TAY: true, KY: {} }); }
+      var g = Object.assign({}, r.d); delete g.LOAI_VB; D = Object.assign(blank(), g, { SONG: !!r.song, LANG2: g.LANG2 || 'en', DEN_TAY: true, KY: {} }); }
     ['chu', 'nv'].forEach(function (k) { if (!D.KY[k] && r.kyA && r.kyA[k]) { D.KY[k] = r.kyA[k]; D.KY[k + 'At'] = r.kyA[k + 'At']; } });
     D.KY.b = r.bSig; D.KY.bAt = r.signedAt + ' (qua link)';
     save(); render(); alert('✅ Đã lấy chữ ký khách — bấm "Xuất PDF" để ra bản có đủ chữ ký');

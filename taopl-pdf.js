@@ -12,10 +12,14 @@
     var S = !!opt.song, A = HD.benA, KYD = opt.ky || {};
     var Z = S ? { body: 10.5, en: 9.5, td: 9.5, tdEn: 8.5, lh: 1.0 } : { body: 11, en: 10, td: 10, tdEn: 9, lh: 1.06 };
     var maCH = (d.CAN_HO && d.MA_TOA) ? d.CAN_HO + "-" + d.MA_TOA : (d.CAN_HO || "");
+    // Ngôn ngữ thứ 2: 'en' (Việt – Anh) hoặc 'ru' (Việt – Nga, từ điển LUX_RU trong taohd-ru.js)
+    var RUm = opt.lang === "ru" || d.LANG2 === "ru", RUD = root.LUX_RU || {};
+    function T(s) { if (!RUm || typeof s !== "string") return s; var k = s.trim(); if (!k) return s; var r = RUD[k]; if (!r) { (root.__RUMISS = root.__RUMISS || []).push(k); return s; } return s.replace(k, r); }
+    function TX(x) { return Array.isArray(x) ? x.map(T) : T(x); }
     function v(x, dots) { return x ? { text: String(x), bold: true } : { text: dots || DOT }; }
-    function lab(vi, en) { return S ? vi + " / " + en : vi; }
+    function lab(vi, en) { return S ? vi + " / " + T(en) : vi; }
     var C = [];
-    function en(t, extra) { return Object.assign({ text: t, italics: true, fontSize: Z.en, margin: [0, 0, 0, 2] }, extra || {}); }
+    function en(t, extra) { return Object.assign({ text: TX(t), italics: true, fontSize: Z.en, margin: [0, 0, 0, 2] }, extra || {}); }
     // đoạn văn: mảng phần tử (chuỗi hoặc {text,bold}); tiếng Anh dòng dưới
     function para(parts, enParts, o) {
       o = o || {};
@@ -26,10 +30,10 @@
     // ---- Tiêu đề ----
     center("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", { bold: true, fontSize: 11.5 });
     center("Độc lập – Tự do – Hạnh phúc", { bold: true });
-    if (S) center("SOCIALIST REPUBLIC OF VIETNAM · Independence – Freedom – Happiness", { italics: true, fontSize: 8.5 });
+    if (S) center(T("SOCIALIST REPUBLIC OF VIETNAM · Independence – Freedom – Happiness"), { italics: true, fontSize: 8.5 });
     center("—————————", { margin: [0, 0, 0, 4] });
     center("PHỤ LỤC HỢP ĐỒNG THUÊ CĂN HỘ", { bold: true, fontSize: 15 });
-    if (S) center("ADDENDUM TO THE APARTMENT LEASE CONTRACT", { bold: true, italics: true, fontSize: 10.5 });
+    if (S) center(T("ADDENDUM TO THE APARTMENT LEASE CONTRACT"), { bold: true, italics: true, fontSize: 10.5 });
     center(lab("Về việc gia hạn thời hạn thuê và điều chỉnh đơn giá", "On extension of the rental term and adjustment of prices"), { italics: true, fontSize: S ? 9.5 : 10.5 });
     center([lab("Số", "No.") + ": ", v(d.SO_PL, "………"), " / PLHĐ"], { margin: [0, 0, 0, 6] });
     // ---- Căn cứ ----
@@ -61,8 +65,8 @@
     dieu(2, "Điều chỉnh đơn giá", "Price adjustment");
     para(["Kể từ ngày ", v(dmy(d.TU), DD), ", các đơn giá tại Phụ lục 05 của Hợp đồng được điều chỉnh như sau (ô để trống hoặc ghi \"giữ nguyên\" là không thay đổi):"],
       ["From ", v(dmy(d.TU), DD), ", the prices in Appendix 05 of the Contract are adjusted as follows (a blank cell or \"unchanged\" means no change):"], { after: 3 });
-    function th(vi, e) { return { stack: S ? [vi, { text: e, italics: true, bold: false, fontSize: Z.tdEn }] : [vi], bold: true, alignment: "center", fillColor: "#e7eef0", fontSize: Z.td }; }
-    function td(vi, e, o) { return Object.assign({ stack: S && e ? [vi, { text: e, italics: true, fontSize: Z.tdEn }] : [vi], fontSize: Z.td }, o || {}); }
+    function th(vi, e) { return { stack: S ? [vi, { text: T(e), italics: true, bold: false, fontSize: Z.tdEn }] : [vi], bold: true, alignment: "center", fillColor: "#e7eef0", fontSize: Z.td }; }
+    function td(vi, e, o) { return Object.assign({ stack: S && e ? [vi, { text: T(e), italics: true, fontSize: Z.tdEn }] : [vi], fontSize: Z.td }, o || {}); }
     var GC = d.GC || [];
     var rows = [
       ["Thời gian bắt đầu", "Start date", "ngày/tháng/năm", "dd/mm/yyyy", dmy(d.TU) || DD],
@@ -85,11 +89,11 @@
      ["Phụ lục có hiệu lực kể từ ngày ký. Hai bên có thể ký bằng chữ ký tay (lập 02 bản, mỗi bên giữ 01 bản có giá trị như nhau) hoặc bằng chữ ký điện tử theo Điều 10 của Hợp đồng.", "This Addendum takes effect on signing. The parties may sign by hand (02 originals, one for each party, of equal validity) or electronically under Article 10 of the Contract."]
     ].forEach(function (x, i) { para((i + 1) + ". " + x[0], "    " + x[1], { ind: 10 }); });
     // ---- Chữ ký ----
-    var KY = S ? "(Ký, ghi rõ họ tên / Sign and full name)" : "(Ký, ghi rõ họ tên)";
+    var KY = S ? "(Ký, ghi rõ họ tên / " + T("Sign and full name") + ")" : "(Ký, ghi rõ họ tên)";
     function nguoi(vi, e, name, img, at) {
       var cho = img ? { image: img, fit: [120, 52], alignment: "center", margin: [0, 3, 0, 1] } : { text: " ", fontSize: 1, margin: [0, 0, 0, 55] };
       return { stack: [{ text: lab(vi, e), bold: true, fontSize: Z.td + 0.5 }, cho,
-        { text: img && at ? (S ? "Ký điện tử / e-signed " : "Ký điện tử ") + at : " ", italics: true, fontSize: 7.5, color: "#555" },
+        { text: img && at ? (S ? "Ký điện tử / " + T("e-signed") + " " : "Ký điện tử ") + at : " ", italics: true, fontSize: 7.5, color: "#555" },
         { text: name || "………………………………", bold: true }], alignment: "center" };
     }
     C.push({ columns: [
@@ -106,7 +110,7 @@
       content: C,
       footer: function (cur, tot) {
         return { columns: [{ text: "LUXHOME · " + lab("Phụ lục gia hạn", "Extension addendum") + " " + maCH, fontSize: 8, color: "#777" },
-          { text: (S ? "Trang/Page " : "Trang ") + cur + "/" + tot, fontSize: 8, color: "#777", alignment: "right" }], margin: [M[0], 10, M[2], 0] };
+          { text: (S ? "Trang/" + T("Page") + " " : "Trang ") + cur + "/" + tot, fontSize: 8, color: "#777", alignment: "right" }], margin: [M[0], 10, M[2], 0] };
       }
     };
   }

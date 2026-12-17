@@ -166,6 +166,31 @@ function ky() {
     }).catch(function () { busy(); m.innerHTML = '<div class="msg err">Không kết nối được. Kiểm tra mạng rồi thử lại. <span class="en">Connection failed — please try again.</span></div>'; });
 }
 
+
+// ---- Khách thuê bản Việt – Nga: đổi các dòng tiếng Anh trên trang này sang tiếng Nga ----
+var KY_RU = [
+ ["I have read, understood and agree to the whole contract and its appendices, and agree to sign electronically.", "Я прочитал(а), понял(а) и согласен(на) со всем договором и приложениями, а также согласен(на) подписать его электронной подписью."],
+ ["I have read, understood and agree to the whole extension addendum, and agree to sign electronically.", "Я прочитал(а), понял(а) и согласен(на) со всем дополнительным соглашением о продлении, а также согласен(на) подписать его электронной подписью."],
+ ["LUXHOME has been notified. Please keep this file.", "LUXHOME получил уведомление. Пожалуйста, сохраните этот файл."],
+ ["Connection failed — please try again.", "Нет соединения — попробуйте ещё раз."], ["Please tick to confirm you agree.", "Отметьте галочку, чтобы подтвердить согласие."],
+ ["Please sign in the box.", "Пожалуйста, распишитесь в поле."], ["Sign below with your finger", "Распишитесь пальцем в поле ниже"],
+ ["Read the full contract", "Прочитать весь договор"], ["Read the full addendum", "Прочитать всё соглашение"], ["Download signed copy", "Скачать подписанный экземпляр"],
+ ["Lease extension addendum", "Доп. соглашение о продлении аренды"], ["Apartment lease", "Договор аренды квартиры"], ["Type your full name", "Введите своё полное имя"],
+ ["The contract was signed at", "Договор подписан"], ["The addendum was signed at", "Соглашение подписано"], ["Thank you!", "Спасибо!"],
+ ["Creating signed contract…", "Создаём подписанный договор…"], ["Sending signature…", "Отправляем подпись…"], ["Error, please try again", "Ошибка, попробуйте ещё раз"],
+ ["1st payment", "1-й платёж"], ["1 bedroom", "1 спальня"], ["2 bedrooms", "2 спальни"], ["(month)", "(месяц)"], ["months", "мес."],
+ ["Extension", "Продление"], ["Apartment", "Квартира"], ["Address", "Адрес"], ["Deposit", "Депозит"], ["Tenant", "Арендатор"], ["Period", "Период"],
+ ["Rent", "Аренда"], ["Term", "Срок"], ["Sign", "Подписать"], ["Loading…", "Загрузка…"]];
+function laRU() { return H && H.d && H.d.LANG2 === 'ru'; }
+function dichRU(t) { KY_RU.forEach(function (p) { t = t.split(p[0]).join(p[1]); }); return t; }
+function quetRU(el) {
+  if (!laRU()) return;
+  var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n, L = [];
+  while ((n = w.nextNode())) if (/[A-Za-z]{3}/.test(n.nodeValue)) L.push(n);
+  L.forEach(function (n) { var v = dichRU(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; });
+  el.querySelectorAll && el.querySelectorAll('input[placeholder]').forEach(function (i) { i.placeholder = dichRU(i.placeholder); });
+}
+new MutationObserver(function () { quetRU(document.body); }).observe(document.body, { childList: true, subtree: true });
 // ---- Khởi động ----
 if (!S || !K) loi('Link không đúng / Invalid link');
 else luxApi('kyxem', { s: S, k: K }, true).then(function (r) {
