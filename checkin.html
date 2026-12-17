@@ -358,7 +358,13 @@ function apiGet(qs){
 function apiPost(o){
   return fetch(CK_EXEC,{method:'POST',body:JSON.stringify(authObj(o))})
     .then(function(r){return r.text();})
-    .then(function(t){ var i=t.indexOf('{'); var d=JSON.parse(t.slice(i)); nkCheckin(o,d); return d; });
+    .then(function(t){ var i=t.indexOf('{'); var d=JSON.parse(t.slice(i)); nkCheckin(o,d); if(d&&d.ok&&d.mas&&/^approve/.test(o.act||'')) ckDemSN(d.mas); return d; });
+}
+// Duyệt đợt xong → máy chủ chính tự tính lại TỔNG SỐ NGƯỜI (cột Q) của các căn vừa thêm khách
+function ckDemSN(mas){
+  luxApi('khdemsn', tdAuth({mas:mas}), true).then(function(d){
+    if(d&&d.ok&&d.doi&&d.doi.length) toast('👥 Đã cập nhật số người: '+d.doi.map(function(x){ return x.ma+' → '+x.moi; }).join(', '),6000);
+  }).catch(function(){});
 }
 // Nhật ký nhân viên cho các lệnh thay đổi (chỉ khi mở bằng token app phụ)
 function nkCheckin(o,d){

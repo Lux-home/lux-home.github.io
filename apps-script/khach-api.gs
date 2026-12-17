@@ -348,7 +348,8 @@ function xlsmSession_() {
     s.slice(b, e).replace(/<row\b[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g, rx => {
       const r = +(rx.match(/ r="(\d+)"/) || [])[1]; if (r <= 8) return rx;
       const cs = parseRow(rx), m = cmp_(cellVal(cs[colNum_('D')]));
-      if (m === ma && (!out.length || out[out.length - 1].row === r - 1)) out.push({ row: r, ten: cmp_(cellVal(cs[colNum_('E')])), toa: String(cellVal(cs[colNum_('C')]) || '').trim() });
+      if (m === ma && (!out.length || out[out.length - 1].row === r - 1)) out.push({ row: r, ten: cmp_(cellVal(cs[colNum_('E')])), toa: String(cellVal(cs[colNum_('C')]) || '').trim(),
+        sn: String(cellVal(cs[colNum_('Q')]) == null ? '' : cellVal(cs[colNum_('Q')])).trim(), coc: String(cellVal(cs[colNum_('O')]) == null ? '' : cellVal(cs[colNum_('O')])).trim() });
       return rx;
     });
     return out;
@@ -501,7 +502,15 @@ function xlsmSession_() {
   /** Chữ ở ô tiêu đề (dòng tiêu đề của file) của cột L — dùng kiểm tra cột mới (vd AQ = Loại căn hộ) trước khi ghi */
   function hdrText(L) { const c = hdr[colNum_(L)]; return c ? String(cellVal(c) || '').trim() : ''; }
   function hdrStyle(L) { const c = hdr[colNum_(L)]; return c ? c.s : '0'; }
-  return { hdrText: hdrText, hdrStyle: hdrStyle, nhanNghin: nhanNghin, chuanHoa: chuanHoa, edit: edit, commit: commit, scanShifted: scanShifted, blockExtras: blockExtras, delRows: delRows, insRows: insRows, findBlock: findBlock, promote: promote };
+  /** Tự tính lại SỐ NGƯỜI (cột Q) của căn = số dòng có tên khách; ghi vào dòng đang giữ số người (hoặc dòng có tiền cọc, hoặc dòng đầu). */
+  function demSoNguoi(ma) {
+    const blk = findBlock(ma), co = blk.filter(x => x.ten); if (!co.length) return null;
+    const t = blk.find(x => x.sn !== '') || blk.find(x => x.coc !== '') || blk[0];
+    if (String(+t.sn) === String(co.length)) return null;
+    const r = edit(t.row, { ma: ma }, { Q: co.length }, { Q: 'num' }, { skipFormula: true });
+    return r.ok ? { ma: ma, row: t.row, cu: t.sn, moi: co.length } : null;
+  }
+  return { demSoNguoi: demSoNguoi, hdrText: hdrText, hdrStyle: hdrStyle, nhanNghin: nhanNghin, chuanHoa: chuanHoa, edit: edit, commit: commit, scanShifted: scanShifted, blockExtras: blockExtras, delRows: delRows, insRows: insRows, findBlock: findBlock, promote: promote };
 }
 /** Sửa 1 dòng và ghi ngay (dùng cho hàm thử). */
 function xlsmEditRow_(rowNum, expect, setV, kinds, opt) {
@@ -613,6 +622,10 @@ function khApply_() {
   outRows.forEach(r => { delList = delList.concat(S.blockExtras(r)); });
   delList = delList.filter((r, i, a) => a.indexOf(r) === i);
   S.delRows(delList);
+  // thêm / out khách → tự tính lại tổng số người của căn (cột Q)
+  const soNguoi = [];
+  done.filter(it => it.type === 'out').map(it => (it.expect || {}).ma).filter((m, i, a) => m && a.indexOf(m) === i)
+    .forEach(m => { try { const x = S.demSoNguoi(m); if (x) soNguoi.push(x); } catch (e) {} });
   const c = S.commit();   // lỗi ghi file -> ném lỗi, hàng chờ GIỮ NGUYÊN để thử lại lần sau
   items.forEach(it => P.deleteProperty(it.key));
   P.setProperty(KQ_ERR, JSON.stringify(errs.slice(0, 30)));
@@ -637,7 +650,7 @@ function khApply_() {
     const g = it.type === 'unitout' ? { ma: it.ma, ten: (it.guests || []).map(x => x.ten).join(', ') } : it.type === 'out' ? (it.guest || {}) : (it.expect || {});
     feedAdd_(it.type === 'save' ? 'save' : 'out', (it.type === 'unitout' ? 'Check-out cả phòng ' : it.type === 'out' ? 'Check-out khách ' : 'Sửa thông tin khách ') + (g.ma || it.ma || '') + (g.ten ? ' · ' + g.ten : ''), it.by || (/NV /.test(it.note || '') ? (it.note.match(/\(NV [^)]*\)/) || [''])[0].replace(/[()]/g, '') : 'Admin'));
   } catch (e) {} });
-  const res = { ok: true, applied: done.length, failed: items.length - done.length, deleted: delList.length, backupId: c.backupId || null, errors: errs.slice(0, 30) };
+  const res = { ok: true, soNguoi: soNguoi, applied: done.length, failed: items.length - done.length, deleted: delList.length, backupId: c.backupId || null, errors: errs.slice(0, 30) };
   if (adds.length) { const r2 = khApplyAdds_(adds); res.applied += r2.applied; res.failed += r2.failed; res.added = r2.added; res.errors = r2.errors; res.runErrors = r2.runErrors; }
   // đề xuất đã duyệt (ghi nền) mà ghi file lỗi → đánh dấu lỗi trên đề xuất để Admin thấy
   try {
@@ -711,6 +724,8 @@ function khApplyAdds_(adds) {
       done++; added.push({ t: it.t, ma: it.ma, rows: rows, upd: upd, file: it.file, step: it.step || '', by: it.by, ten: (it.guests[0] || {}).ten || '' });
     } catch (e) { fail(String(e.message || e)); }
   });
+  // thêm khách → tự tính lại tổng số người của căn (cột Q)
+  if (done) added.map(a => a.ma).filter((m, i, a) => m && a.indexOf(m) === i).forEach(m => { try { S.demSoNguoi(m); } catch (e) {} });
   if (done) S.commit();
   adds.forEach(it => P.deleteProperty(it.key));
   P.setProperty(KQ_ERR, JSON.stringify(errs.slice(0, 30)));
@@ -785,6 +800,21 @@ function khAddRun_(p) {
   if (!who || !who.owner) return { ok: false, err: 'noperm' };
   let r; try { r = withLock_(() => khApply_()); } catch (e) { return { ok: false, err: 'apply', msg: String(e.message || e) }; }
   return { ok: true, added: r.added || [], errors: r.runErrors || r.errors || [] };
+}
+/** Sau khi duyệt đợt check-in (máy chủ CHECKIN DUYET ghi file) → tự tính lại SỐ NGƯỜI (cột Q) của các căn vừa đụng tới. */
+function khDemSN_(p) {
+  const who = hdAuth_(p, ['checkin', 'checkinout', 'khach']);
+  if (!who) return { ok: false, err: 'noperm' };
+  const mas = (Array.isArray(p.mas) ? p.mas : String(p.mas || '').split(',')).map(x => String(x || '').trim().toUpperCase()).filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 80);
+  if (!mas.length) return { ok: true, doi: [] };
+  try {
+    return withLock_(() => {
+      const S = xlsmSession_(), doi = [];
+      mas.forEach(m => { try { const x = S.demSoNguoi(m); if (x) doi.push(x); } catch (e) {} });
+      if (doi.length) S.commit();
+      return { ok: true, doi: doi };
+    });
+  } catch (e) { return { ok: false, err: 'apply', msg: String(e.message || e) }; }
 }
 function khAddStatus_(p) {
   const who = hdAuth_(p, ['checkin', 'checkinout']);
