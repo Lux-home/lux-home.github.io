@@ -103,6 +103,7 @@ function tenFile(name){
   return o;
 }
 
+function sachMG(m){ return String(m||'').replace(/^\s*(?:P|CĂN|CAN)?\s*\d{1,4}[A-Z]?\s*[- ]?\s*T\s*\d{1,3}[A-Z]?\s*[-–]?\s*/i,'').trim(); }   // bỏ mã căn lẫn trong tên MG
 var ROWS=[], HH={}, KY={loai:'nay', tu:'', den:'', nam:new Date().getFullYear()}, MO={};
 try{ var _k=JSON.parse(localStorage.getItem('hh_ky')||'null'); if(_k) KY=Object.assign(KY,_k); }catch(e){}
 
@@ -125,7 +126,7 @@ function tai(){
       var bd=ngay(x.start)||ngay(f.start), kt=ngay(x.end)||ngay(f.end), th=soThang(bd,kt), gia=so(x.gia), tl=TYLE[th];
       var tu=tl&&gia?Math.round(gia*tl):0, tay=o.tien!==''&&o.tien!=null?so(o.tien):null;
       return { file:x.file, room:x.room||f.room||'', khach:x.khach||'', bd:bd, kt:kt, th:th, gia:gia, tl:tl||0, tu:tu,
-        mg:(o.mg||x.mg||f.mg||'').trim(), mgGoc:(x.mg||f.mg||'').trim(), tay:tay, hh:tay!=null?tay:tu, tra:!!o.tra, ngayTra:o.ngayTra||'', ghi:o.ghi||'' };
+        mg:(o.mg||sachMG(x.mg)||f.mg||'').trim(), mgGoc:(sachMG(x.mg)||f.mg||'').trim(), tay:tay, hh:tay!=null?tay:tu, tra:!!o.tra, ngayTra:o.ngayTra||'', ghi:o.ghi||'' };
     });
     ve();
   }).catch(function(){ busy(); $('main').innerHTML='<div class="msg err">Không kết nối được máy chủ</div>'; });
