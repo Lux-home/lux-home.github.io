@@ -91,8 +91,8 @@ function tenFile(name){
   var d=s.match(/(\d{1,2})[.\/](\d{1,2})(?:[.\/](\d{2,4}))?\s*(?:-|–|—|→|>|đến|den|to)\s*(\d{1,2})[.\/](\d{1,2})[.\/](\d{2,4})/i);
   if(d){ var ey=+d[6]; if(ey<100) ey+=2000; o.end=kp2(+d[4])+'/'+kp2(+d[5])+'/'+ey;
     var sy=d[3]?(+d[3]<100?2000+(+d[3]):+d[3]):((+d[2])>(+d[5])?ey-1:ey); o.start=kp2(+d[1])+'/'+kp2(+d[2])+'/'+sy; rest=rest.replace(d[0],' '); }
-  var r=rest.match(/(?:^|[^A-Z0-9])(?:P|CĂN|CAN|PHÒNG|PHONG)?\s*(\d{2,4}[A-Z]?)\s*[- ]?\s*(?:T|TÒA|TOA)\s*(\d{1,3}[A-Z]?)(?![0-9])/i);
-  if(r) rest=rest.replace(r[0],' ');
+  var r=rest.match(/(?:^|[^A-Z0-9])(?:P|CĂN|CAN|PHÒNG|PHONG)?\s*(\d{1,4}[A-Z]?)\s*[- ]?\s*(?:T|TÒA|TOA)\s*(\d{1,3}[A-Z]?)(?![0-9])/i);
+  if(r){ o.room=r[1].toUpperCase()+'-T'+r[2].toUpperCase(); rest=rest.replace(r[0],' '); }
   var mg=rest.replace(/[()\[\]]/g,' ').replace(/^[\s\-–—_.,]+|[\s\-–—_.,]+$/g,'').replace(/\s*-\s*/g,' - ').replace(/^-\s*|\s*-$/g,'').replace(/\s+\d+$/,'').trim();
   if(mg && !/^\d+$/.test(mg)) o.mg=mg;
   return o;
@@ -119,7 +119,7 @@ function tai(){
       var f=tenFile(x.file), o=HH[x.file]||{};
       var bd=ngay(x.start)||ngay(f.start), kt=ngay(x.end)||ngay(f.end), th=soThang(bd,kt), gia=so(x.gia), tl=TYLE[th];
       var tu=tl&&gia?Math.round(gia*tl):0, tay=o.tien!==''&&o.tien!=null?so(o.tien):null;
-      return { file:x.file, room:x.room||'', khach:x.khach||'', bd:bd, kt:kt, th:th, gia:gia, tl:tl||0, tu:tu,
+      return { file:x.file, room:x.room||f.room||'', khach:x.khach||'', bd:bd, kt:kt, th:th, gia:gia, tl:tl||0, tu:tu,
         mg:(o.mg||x.mg||f.mg||'').trim(), mgGoc:(x.mg||f.mg||'').trim(), tay:tay, hh:tay!=null?tay:tu, tra:!!o.tra, ngayTra:o.ngayTra||'', ghi:o.ghi||'' };
     });
     ve();
