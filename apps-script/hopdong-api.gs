@@ -273,6 +273,8 @@ function tdSaveData_(p) {
   const sh = tdSheet_(), n = sh.getLastRow(), v = n > 1 ? sh.getRange(2, 1, n - 1, 1).getDisplayValues() : [];
   for (let i = v.length - 1; i >= 0; i--) if (v[i][0] === file) {
     sh.getRange(i + 2, 12).setValue(data);
+    const rm = String(p.room || '').toUpperCase().trim();                  // đổi mã căn (vd 101-T48 → 102-T48) → cập nhật cột Phòng / Tòa
+    if (rm && /^[A-Z0-9]+-T[A-Z0-9]+$/.test(rm) && String(sh.getRange(i + 2, 2).getValue()).toUpperCase() !== rm) sh.getRange(i + 2, 2, 1, 2).setValues([[rm, rm.split('-')[1]]]);
     if (String(sh.getRange(i + 2, 8).getValue()) === 'Đã xoá') sh.getRange(i + 2, 8).setValue('Chưa kiểm tra');   // nạp lại sau khi xoá
     return { ok: true };
   }
