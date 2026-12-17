@@ -1111,9 +1111,12 @@ function kpDau(text){
   all.forEach(function(d){ r.hanLuuTru=kpSau(r.hanLuuTru,d); });
   // Hạn viết tay (đọc kém) sớm hơn ngày nhập cảnh in trên dấu → máy đọc sai số năm (27 đọc thành 22…):
   //   giữ ngày/tháng, lấy năm sớm nhất để hạn ≥ ngày nhập cảnh (trong vòng 1 năm). Ngày in trên dấu đáng tin hơn chữ viết tay.
-  if(tuChinh && r.nhapCanh && r.hanLuuTru && kpNgSo(r.nhapCanh)>kpNgSo(r.hanLuuTru)){
-    var nc=+r.nhapCanh.slice(6), dm=r.hanLuuTru.slice(0,6), moi='';
-    [nc, nc+1].forEach(function(y){ var x=dm+y; if(!moi && kpDate(x) && kpNgSo(x)>=kpNgSo(r.nhapCanh)) moi=x; });
+  //   Mốc so sánh = ngày nhập cảnh hoặc HÔM NAY (khách đang làm check-in thì hạn đọc từ chữ viết tay khó đọc không thể đã qua;
+  //   ngày in trên dấu cũng có thể bị đọc sai năm, vd 2026 → 2025)
+  var moc=r.nhapCanh?(kpNgSo(r.nhapCanh)>homNay?r.nhapCanh:kpHomNay()):kpHomNay();
+  if(tuChinh && r.hanLuuTru && kpNgSo(moc)>kpNgSo(r.hanLuuTru)){
+    var nc=+moc.slice(6), dm=r.hanLuuTru.slice(0,6), moi='';
+    [nc, nc+1].forEach(function(y){ var x=dm+y; if(!moi && kpDate(x) && kpNgSo(x)>=kpNgSo(moc)) moi=x; });
     if(moi){ r.hanLuuTru=moi; r.tuChinh=true; } else delete r.hanLuuTru;
   }
   if(r.nhapCanh && r.hanLuuTru && kpNgSo(r.nhapCanh)>kpNgSo(r.hanLuuTru)) delete r.nhapCanh;
