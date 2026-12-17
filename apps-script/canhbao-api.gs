@@ -18,7 +18,11 @@ function cbTinh_() {
     const L = khList_();
     (L.rows || []).forEach(r => {
       if (!r.ten) return;
-      const t = d0(r.lt); if (t == null) return;
+      const t = d0(r.lt);
+      if (t == null) {                                      // khách NƯỚC NGOÀI chưa nhập hạn lưu trú (cột N trống) → coi là QUÁ HẠN
+        if (String(r.qt || '').trim().toUpperCase() === 'NN' && String(r.lt || '').trim() !== '-') luutru.push({ ma: r.ma, ten: r.ten, lt: 'CHƯA CÓ HẠN LƯU TRÚ', con: -9999, chuaCo: 1, row: r.row, qt: r.qt });
+        return;
+      }
       const con = Math.round((t - today) / 864e5);
       if (con <= CB_NGAY && con >= -60) luutru.push({ ma: r.ma, ten: r.ten, lt: r.lt, con: con, row: r.row, qt: r.qt });
     });

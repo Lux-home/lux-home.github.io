@@ -207,7 +207,7 @@ function bcGuiBaoCao_() {
   ds.forEach(o => {
     if (laNN(o)) {
       const lt = bcNgay_(o.lt);
-      if (lt === '') { if (String(o.lt).trim() !== '-') thieuVisa.push(o); }
+      if (lt === '') { if (String(o.lt).trim() !== '-') quaVisa.push(Object.assign({}, o, { chuaCo: 1, con: -1e9, lt: '⚠️ CHƯA CÓ HẠN LƯU TRÚ' })); }   // NN quên nhập hạn → coi là QUÁ HẠN
       else if (lt < homNay) quaVisa.push(Object.assign({ con: lt - homNay }, o));
       else if (lt - homNay <= BC_VISA_NGAY) sapVisa.push(Object.assign({ con: lt - homNay }, o));
     }
@@ -220,15 +220,14 @@ function bcGuiBaoCao_() {
   const theoNgay = (a, b) => a.con - b.con || String(a.ma).localeCompare(String(b.ma));
   const cotKH = ['Toà', 'Mã căn', 'Tên khách', 'Quốc gia', 'Bắt đầu HĐ', 'Kết thúc HĐ', 'Hạn lưu trú', 'Còn (ngày)', 'Sale', 'Liên hệ', 'SĐT'];
   const dongKH = (o, mau) => '<tr>' + td(o.toa) + td(o.ma, 'font-weight:bold') + td(o.ten) + td(o.dc) + td(o.bd) + td(o.kt) + td(o.lt)
-    + td(o.con == null ? '' : o.con, 'text-align:center;font-weight:bold;color:' + mau) + td(o.sale) + td(o.lh) + td(o.sdt) + '</tr>';
+    + td(o.chuaCo ? 'chưa có' : o.con == null ? '' : o.con, 'text-align:center;font-weight:bold;color:' + mau) + td(o.sale) + td(o.lh) + td(o.sdt) + '</tr>';
   const muc = (tieuDe, mau, list) => '<h3 style="margin:16px 0 6px;color:' + mau + '">' + tieuDe + ' (' + list.length + ')</h3>'
     + (list.length ? bang(cotKH, list.sort(theoNgay).map(o => dongKH(o, mau))) : '<p style="color:#555">Không có.</p>');
 
-  h += muc('⛔ VISA KHÁCH NN ĐÃ QUÁ HẠN', '#b91c1c', quaVisa);
+  h += muc('⛔ VISA KHÁCH NN ĐÃ QUÁ HẠN (gồm khách chưa có hạn lưu trú)', '#b91c1c', quaVisa);
   h += muc('⚠️ VISA KHÁCH NN SẮP HẾT HẠN (trong ' + BC_VISA_NGAY + ' ngày)', '#b45309', sapVisa);
   h += muc('📄 HỢP ĐỒNG ĐÃ HẾT HẠN', '#b91c1c', hetHD);
   h += muc('📄 HỢP ĐỒNG SẮP HẾT HẠN (trong ' + BC_HD_NGAY + ' ngày)', '#b45309', sapHD);
-  h += muc('❔ KHÁCH NN CHƯA CÓ NGÀY HẠN LƯU TRÚ', '#6b21a8', thieuVisa);
 
   h += '<p style="margin-top:16px"><a href="https://lux-home.github.io/luutru.html">Mở app Lưu trú</a> · '
     + '<a href="' + bcSS_().getUrl() + '">Xem nhật ký check-in/check-out</a></p></div>';

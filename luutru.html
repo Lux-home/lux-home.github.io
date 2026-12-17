@@ -445,6 +445,8 @@ function fillTpl(t, ten, ph, ngay, con){
   return String(t).replace(/\{ten\}/g,ten).replace(/\{phong\}/g,ph).replace(/\{ngay\}/g,ngay).replace(/\{con\}/g,con);
 }
 function mkMsg(kind, ten, ph, ngay, con){
+  if(+con===-9999) return 'Chào '+ten+', LUXHOME chưa có thông tin HẠN LƯU TRÚ / VISA của bạn tại căn '+ph+'. Vui lòng gửi ảnh trang visa (hoặc dấu nhập cảnh / thẻ tạm trú) vào khung chat này để chúng tôi khai báo lưu trú theo quy định.'
+    +'\n\nHello '+ten+', LUXHOME does not have your VISA / permitted-stay expiry date for apartment '+ph+'. Please send a photo of your visa page (or entry stamp / temporary residence card) in this chat so we can complete the residence declaration as required by law.';
   var n = parseInt(con,10);
   var qua = (!isNaN(n) && n<0);
   var cd = isNaN(n) ? '' : Math.abs(n);           // số ngày hiển thị (luôn dương)
@@ -476,8 +478,12 @@ function render(d){
   document.getElementById('cards').innerHTML =
     card(d.tong,'Tổng khách')+card(d.phongTrong,'Phòng trống')+
     card(d.vn,'Khách VN')+card(d.nn,'Khách nước ngoài');
+  // Khách NƯỚC NGOÀI quên nhập hạn lưu trú (cột N trống) → coi là QUÁ HẠN, ghi chú "chưa có hạn lưu trú"
+  var khongHan=(d.thieu||[]).filter(function(x){ return String(x.qt||'').toUpperCase()==='NN' && /Hạn lưu trú/i.test(x.miss||''); })
+    .map(function(x){ return Object.assign({}, x, { ngay:'', con:-9999, chuaCo:1 }); });
+  var quaTT=khongHan.concat(d.quaTT||[]);
   document.getElementById('secs').innerHTML =
-    sec('r-dark','⛔','ĐÃ QUÁ HẠN tạm trú — cần xử lý gấp',d.quaTT||[],function(x){return rowNhac(x,function(y){return 'quá '+(-y.con)+'n · '+y.ngay;},'tt',true);})
+    sec('r-dark','⛔','ĐÃ QUÁ HẠN tạm trú — cần xử lý gấp',quaTT,function(x){return rowNhac(x,function(y){return y.chuaCo?'<b style="color:#dc2626">⚠️ CHƯA CÓ HẠN LƯU TRÚ</b>':'quá '+(-y.con)+'n · '+y.ngay;},'tt',true);})
    +sec('r-dark','⛔','ĐÃ HẾT hợp đồng — cần xử lý gấp',d.quaHD||[],function(x){return rowNhac(x,function(y){return 'quá '+(-y.con)+'n · '+y.ngay;},'hd',true);})
    +sec('r-red','🔴','Sắp hết hạn tạm trú (≤5 ngày)',d.hetTT,function(x){return rowNhac(x,function(y){return 'còn '+y.con+'n · '+y.ngay;},'tt');})
    +sec('r-amber','🟠','Sắp hết hợp đồng (≤15 ngày)',d.hetHD,function(x){return rowNhac(x,function(y){return 'còn '+y.con+'n · '+y.ngay;},'hd');})

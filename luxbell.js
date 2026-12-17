@@ -201,7 +201,7 @@
     var c = D.cb; if (!c || !cbN()) return '';
     var lt = c.luutru || [], tt = c.chuaTT || [], h = '';
     if (lt.length) h += sec('🛂', '#dc2626', 'Hạn lưu trú – visa ≤ 5 ngày / quá hạn', lt.length,
-      lt.slice(0, 8).map(function (x) { return '<li><b>' + esc(x.ma) + '</b> · ' + esc(x.ten) + ' · ' + esc(x.lt) + ' · <b style="color:' + (x.con < 0 ? '#dc2626' : '#b45309') + '">' + (x.con < 0 ? 'QUÁ HẠN ' + (-x.con) + ' ngày' : x.con === 0 ? 'HẾT HẠN HÔM NAY' : 'còn ' + x.con + ' ngày') + '</b></li>'; })
+      lt.slice(0, 8).map(function (x) { return '<li><b>' + esc(x.ma) + '</b> · ' + esc(x.ten) + ' · ' + esc(x.lt) + ' · <b style="color:' + (x.con < 0 ? '#dc2626' : '#b45309') + '">' + (x.chuaCo ? 'QUÁ HẠN · chưa có hạn lưu trú' : x.con < 0 ? 'QUÁ HẠN ' + (-x.con) + ' ngày' : x.con === 0 ? 'HẾT HẠN HÔM NAY' : 'còn ' + x.con + ' ngày') + '</b></li>'; })
         .concat(lt.length > 8 ? ['<li>… và ' + (lt.length - 8) + ' khách khác</li>'] : []), 'luutru.html' + (TOK ? '?tok=' + encodeURIComponent(TOK) : ''), 'Mở Lưu trú & hạn visa');
     if (tt.length) h += sec('💰', '#7c3aed', 'Đã check-in, CHƯA kiểm tra thanh toán', tt.length,
       tt.slice(0, 8).map(function (x) { return '<li><b>' + esc(x.room) + '</b> · vào ' + esc(x.vao || '?') + (x.ngay != null ? ' · <b style="color:' + (x.ngay >= 2 ? '#dc2626' : '#b45309') + '">đã ở ' + x.ngay + ' ngày</b>' : '') + (x.by ? ' · ' + esc(x.by) : '') + '</li>'; })
