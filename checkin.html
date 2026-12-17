@@ -1169,6 +1169,8 @@ function kpThemFile(list){
       // PDF visa điện tử có sẵn chữ → dùng chữ gốc (chính xác hơn OCR)
       f.id=d.fileId; f.text=(chuPdf.length>80?chuPdf:'')||d.text||''; f.st='xong';
       f.kq=kpPhanLoai(f.text, f.qr); f.loai=f.kq.loai;
+      // Ảnh có chữ PASSPORT / dòng mã <<< nhưng không đọc được 2 dòng mã → vẫn là trang hộ chiếu (không phải dấu nhập cảnh)
+      if(f.loai==='dau' && /PASSPORT|PASSEPORT|PASAPORTE|REISEPASS|ПАСПОРТ|<<<|P<[A-Z]{3}/i.test(f.text) && !(f.kq.nhapCanh && f.kq.hanLuuTru)){ f.loai='hc'; f.kq={ loai:'hc' }; f.mrzLoi=true; }
       if(f.loai==='dau' && !f.kq.nhapCanh && !f.kq.hanLuuTru && KP.loai==='VN') f.loai='khac';
       kpVeFiles(); kpTinh();
     }).catch(function(e){ f.st='loi'; f.err=String(e&&e.message||e); kpVeFiles(); kpTinh(); });
@@ -1187,7 +1189,8 @@ function kpVeFiles(){
   document.getElementById('kpFiles').innerHTML = KP.files.map(function(f,i){
     var st = f.st==='doc' ? '<span class="muted">⏳ Đang đọc…</span>' : f.st==='loi' ? '<span class="err" style="margin:0">❌ '+esc(f.err||'Lỗi')+'</span>'
       : '<select onchange="kpDoiLoai('+i+',this.value)" class="kpSel">'+Object.keys(KP_LOAI).map(function(k){ return '<option value="'+k+'"'+(k===f.loai?' selected':'')+'>'+KP_LOAI[k]+'</option>'; }).join('')+'</select>'+
-        (kpNhanRa(f) ? '' : '<div class="kpW y" style="margin-top:4px">⚠️ Không nhận ra giấy tờ trong ảnh — chọn đúng loại hoặc chụp lại rõ, thẳng, đủ sáng</div>');
+        (f.loai==='hc' && !(f.kq&&f.kq.hoChieu) ? '<div class="kpW y" style="margin-top:4px">⚠️ Trang hộ chiếu nhưng không đọc được 2 dòng mã &lt;&lt;&lt; ở cuối trang — chụp lại thẳng, rõ, không lóa, lấy đủ 2 dòng mã; hoặc gõ tay họ tên, ngày sinh, số hộ chiếu ở mục 3</div>'
+          : kpNhanRa(f) ? '' : '<div class="kpW y" style="margin-top:4px">⚠️ Không nhận ra giấy tờ trong ảnh — chọn đúng loại hoặc chụp lại rõ, thẳng, đủ sáng</div>');
     return '<div class="kpFile"><div class="kpFn">📄 '+esc(f.ten)+'</div><div class="kpFs">'+st+'<button class="btn o kpX" onclick="kpXoaFile('+i+')">✕</button></div></div>';
   }).join('');
 }
@@ -1233,7 +1236,7 @@ function kpCanhBao(g){
   if(KP.loai==='NN'){
     if(!has('dau') && !has('ev')) w.push('⛔ Thiếu ảnh hạn lưu trú (dấu nhập cảnh) hoặc visa điện tử');
     if(has('ev') && g.ev.denNgay && !KP.sua.kpHan) w.push('✅ Hạn lưu trú lấy theo visa điện tử: đến '+g.ev.denNgay);
-    if(!has('hc') && !has('ev')) w.push('⛔ Thiếu ảnh hộ chiếu hoặc visa điện tử');
+    if(!has('hc') && !has('ev')) w.push('⛔ Chưa có ảnh TRANG THÔNG TIN hộ chiếu (trang có ảnh và 2 dòng mã <<< ở cuối) hoặc visa điện tử — các ảnh đã chọn đều là dấu nhập cảnh nên app không đọc được họ tên, ngày sinh, số hộ chiếu');
     if(!v('kpHC')) w.push('⛔ Chưa có số hộ chiếu');
     var h=v('kpHan'), hd=kpDate(h);
     if(!h) w.push('⛔ Chưa có hạn lưu trú');
