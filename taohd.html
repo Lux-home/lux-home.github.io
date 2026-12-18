@@ -77,12 +77,12 @@
   .th.xem{background:#e0f2fe;color:#0e7ba8;display:flex;align-items:center;justify-content:center;flex-direction:column;font-weight:800;font-size:.75rem;text-align:center;cursor:pointer;border:2px dashed #7dd3fc}
   .th.xem b{font-size:1.6rem}
   #xa{position:fixed;inset:0;background:rgba(5,12,16,.94);z-index:9999;display:flex;flex-direction:column;color:#fff;touch-action:pan-y pinch-zoom}
-  #xa .bar{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 10px;font-weight:700}
-  #xa .bar span{flex:1;font-size:.95rem}
+  #xa .xtop{position:static;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 10px;font-weight:700}
+  #xa .xtop span{flex:1;font-size:.95rem}
   #xa button{border:0;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font-size:1.2rem;font-weight:800;min-width:46px;height:46px;cursor:pointer;padding:0 14px}
   #xa .anh{flex:1;display:flex;align-items:center;justify-content:center;overflow:auto;padding:6px}
   #xa .anh img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;background:#fff}
-  #xa .nav{display:flex;justify-content:space-between;gap:10px;padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 14px)}
+  #xa .xnav{position:static;display:flex;justify-content:space-between;gap:10px;padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 14px)}
   .kybox{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
   @media (max-width:520px){ .kybox{grid-template-columns:1fr} }
   .kyc{border:1px dashed var(--line);border-radius:12px;padding:8px;text-align:center}
@@ -393,9 +393,9 @@ function xemAnh(i) {
   }
   var than = a.pdf ? '<div style="text-align:center"><div style="font-size:3rem">📄</div><div style="margin:8px 0 14px">' + esc(a.name || 'PDF') + '</div><button id="xaPdf" style="background:#0e7ba8">Mở file PDF</button></div>'
                    : '<img src="' + a.src + '" alt="">';
-  el.innerHTML = '<div class="bar"><span>' + tenAnh(a) + ' · ' + (XA + 1) + '/' + ANH.length + '</span><button id="xaX" title="Đóng">✕</button></div>'
+  el.innerHTML = '<div class="xtop"><span>' + tenAnh(a) + ' · ' + (XA + 1) + '/' + ANH.length + '</span><button id="xaX" title="Đóng">✕</button></div>'
     + '<div class="anh" id="xaAnh">' + than + '</div>'
-    + (ANH.length > 1 ? '<div class="nav"><button id="xaT">‹ Trước</button><button id="xaS">Sau ›</button></div>' : '<div class="nav"></div>');
+    + (ANH.length > 1 ? '<div class="xnav"><button id="xaT">‹ Trước</button><button id="xaS">Sau ›</button></div>' : '<div class="xnav"></div>');
   $('xaX').onclick = dongXem;
   $('xaAnh').onclick = function (e) { if (e.target.id === 'xaAnh') dongXem(); };
   if ($('xaT')) { $('xaT').onclick = function () { xemAnh(XA - 1); }; $('xaS').onclick = function () { xemAnh(XA + 1); }; }
