@@ -166,7 +166,7 @@
   try { var _c = JSON.parse(localStorage.getItem('lx_bell_D') || 'null'); if (_c) for (var _k in _c) D[_k] = _c[_k]; } catch (e) {}
   /* BẢNG TIN: việc Admin đã duyệt / thông tin đã thay đổi (check-in, check-out, sửa khách, thanh toán…) — Admin và nhân viên đều thấy */
   var FEED_API = window.LUX_CANHO_API || 'https://script.google.com/macros/s/AKfycbzaTUFKx22skc9TsRs1dXl8cKMgeBrDCsPBihN3bMtJ9hLvVecgnC7G0925BWYqbQp5gw/exec';
-  var FEED_IC = { in: '🛎️', pay: '💰', out: '🚪', save: '✏️', tuchoi: '✕' };
+  var FEED_IC = { in: '🛎️', pay: '💰', out: '🚪', save: '✏️', tuchoi: '✕', kyhd: '✍️', kyluu: '📁' };
   function feedTai(qs) {
     return fetch(FEED_API + '?a=nvfeed' + qs + '&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var d = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
@@ -182,7 +182,7 @@
     f.slice(0, 30).forEach(function (x) {
       var moi = AMOI[x.id] || !ASEEN[x.id], tc = x.kind === 'tuchoi';
       h += '<div class="lxS"><div class="t"><i style="background:' + (tc ? '#b91c1c' : '#15803d') + '22">' + (FEED_IC[x.kind] || '📢') + '</i><span style="font-weight:700">' + esc(x.text) + '</span>'
-        + (moi ? '<b style="background:#dc2626">Mới</b>' : '') + '</div><ul><li><b style="color:' + (tc ? '#b91c1c' : '#15803d') + '">' + (tc ? '✕ Từ chối' : '✅ Đã duyệt · đã ghi file') + '</b> · ' + tf(x.t) + '</li>'
+        + (moi ? '<b style="background:#dc2626">Mới</b>' : '') + '</div><ul><li><b style="color:' + (tc ? '#b91c1c' : '#15803d') + '">' + (tc ? '✕ Từ chối' : x.kind === 'kyluu' ? (/check-in/.test(x.text) ? '📁 Đã lưu Kho HĐ · cần kiểm tra check-in' : '📁 Đã lưu Kho HĐ') : x.kind === 'kyhd' ? '✍️ Khách đã ký' : '✅ Đã duyệt · đã ghi file') + '</b> · ' + tf(x.t) + '</li>'
         + (x.by ? '<li>Đề xuất / thực hiện: ' + esc(x.by) + '</li>' : '') + '</ul></div>';
     });
     return h;
@@ -302,7 +302,7 @@
       // BẢNG TIN chung: lệnh Admin đã duyệt / đã ghi file (check-in, check-out, sửa khách, điền thanh toán…) — mọi nhân viên thấy
       var API = window.LUX_CANHO_API || 'https://script.google.com/macros/s/AKfycbzaTUFKx22skc9TsRs1dXl8cKMgeBrDCsPBihN3bMtJ9hLvVecgnC7G0925BWYqbQp5gw/exec';
       jobs.push(cbTai(q));
-      var FIC = { canhbao: '⚠️', in: '🛎️', pay: '💰', out: '🚪', save: '✏️', tuchoi: '✕' };
+      var FIC = { canhbao: '⚠️', in: '🛎️', pay: '💰', out: '🚪', save: '✏️', tuchoi: '✕', kyhd: '✍️', kyluu: '📁' };
       jobs.push(fetch(API + '?a=nvfeed' + q + '&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
         var d = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
         if (d && d.ok) (d.items || []).forEach(function (x) {

@@ -301,7 +301,7 @@ function veLink() {
   var L = KY_DS.filter(laPL);
   el.innerHTML = L.length ? L.map(function (x) { var t = TT[x.status] || ['', '#333'], i = KY_DS.indexOf(x);
     return '<div style="border-top:1px solid var(--line);padding:8px 0;font-size:.88rem"><b>' + esc(x.ma) + '</b> · ' + esc(x.ten || '') + ' <span style="color:' + t[1] + ';font-weight:800">' + t[0] + (x.signedAt ? ' ' + esc(x.signedAt) : '') + '</span>'
-      + '<div class="hint">Tạo ' + esc(x.at) + (x.by ? ' · ' + esc(x.by) : '') + (x.xem ? ' · khách mở link ' + esc(x.xem) : ' · khách chưa mở') + (x.status === 'cho' ? ' · hết hạn ' + esc(x.het) : '') + '</div>'
+      + '<div class="hint">Tạo ' + esc(x.at) + (x.by ? ' · ' + esc(x.by) : '') + (x.xem ? ' · khách mở link ' + esc(x.xem) : ' · khách chưa mở') + (x.kho ? ' · <b style="color:#15803d">📁 Đã lưu Kho HĐ: ' + esc(x.kho) + '</b>' : '') + (x.status === 'cho' ? ' · hết hạn ' + esc(x.het) : '') + '</div>'
       + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'
       + (x.status === 'cho' ? '<button class="btn sm ghost" data-kl="' + i + '">🔗 Gửi lại link</button><button class="btn sm ghost" data-kh="' + i + '">Huỷ link</button>' : '')
       + (x.status === 'daky' ? '<button class="btn sm" data-kg="' + i + '">⬇️ Lấy chữ ký khách vào phụ lục</button>' + (x.pdf ? '<a class="btn sm ghost" style="text-decoration:none" target="_blank" href="' + esc(x.pdf) + '">📄 PDF khách đã ký (Drive)</a>' : '') : '')
