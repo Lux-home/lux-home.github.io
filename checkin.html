@@ -159,10 +159,10 @@
     <!-- GỬI DANH SÁCH -->
     <div id="v_gui" style="display:none">
       <div class="napTab">
-        <button class="napB" data-n="pdf" onclick="napChon('pdf')"><b>1</b><i>🛎️</i>Bổ sung khách check-in</button>
-        <button class="napB" data-n="le" onclick="napChon('le')"><b>2</b><i>👤</i>Bổ sung khách ở thêm</button>
-        <button class="napB" data-n="duyet" onclick="napChon('duyet')"><b>3</b><i>📁</i>Bổ sung theo danh sách đã duyệt</button>
-        <button class="napB" data-n="xuat" onclick="napChon('xuat')"><b>4</b><i>📤</i>Xuất Excel theo đợt kiểm tra</button>
+        <!-- Bổ sung khách check-in (nạp HĐ PDF) đã bỏ: check-in đề xuất ngay ở Tạo HĐ → "Đề xuất duyệt check-in"; thanh toán ở Tra soát thanh toán -->
+        <button class="napB" data-n="le" onclick="napChon('le')"><b>1</b><i>👤</i>Bổ sung khách ở thêm</button>
+        <button class="napB" data-n="duyet" onclick="napChon('duyet')"><b>2</b><i>📁</i>Bổ sung theo danh sách đã duyệt</button>
+        <button class="napB" data-n="xuat" onclick="napChon('xuat')"><b>3</b><i>📤</i>Xuất Excel theo đợt kiểm tra</button>
       </div>
       <div class="card napP" id="napExcel" style="display:none">
         <div class="lb">Nạp theo file Excel DS Check-in</div>
@@ -2899,8 +2899,7 @@ function hdGiay(){ var a=[]; HD.forEach(function(h){ if(h.daThem) a=a.concat((h.
 // ===== Nạp danh sách khách: 3 cách =====
 var NAP='pdf'; try{ NAP=localStorage.getItem('ck_nap')||'pdf'; }catch(e){} if(['le','duyet','xuat'].indexOf(NAP)<0) NAP='pdf';   // đã bỏ mục File Excel
 function napChon(n){
-  if(['le','pdf','tt','duyet','xuat'].indexOf(n)<0) n='pdf';
-  if(n==='tt'){ n='pdf'; if(!TOK) setTimeout(bkThangMo,50); }   // mục 3 cũ đã gộp vào Bổ sung khách check-in
+  if(['le','duyet','xuat'].indexOf(n)<0) n='le';      // mục "Bổ sung khách check-in" (nạp HĐ PDF) đã bỏ → check-in đề xuất ở Tạo HĐ
   NAP=n; try{ localStorage.setItem('ck_nap',n); }catch(e){}
   [].forEach.call(document.querySelectorAll('.napB'),function(b){ b.classList.toggle('on', b.getAttribute('data-n')===n); });
   document.getElementById('napExcel').style.display = 'none';

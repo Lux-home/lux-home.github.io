@@ -134,32 +134,65 @@ function kyVaoKho_(o, f, im) {
 }
 /** HĐ ký điện tử → tạo sẵn đề xuất "Bổ sung khách check-in" (bước ①: cho check-in, chưa KT thanh toán) từ dữ liệu hợp đồng.
  *  Admin duyệt ở trang duyệt như đề xuất của nhân viên → ghi khách chính vào file QUAN LY KHACH HANG. Trả về ghi chú phần còn thiếu. */
-function kyDeXuatCheckin_(o, fileName) {
+function kyDeXuatCheckin_(o, fileName, opt) {
+  opt = opt || {};
   const d = o.d || {}, by = o.by || {};
   const ten = String(d.B_TEN || '').trim(); if (!ten || !d.CAN_HO || !d.MA_TOA) return '';
   const ma = (hdClean_(d.CAN_HO) + '-' + hdClean_(d.MA_TOA)).toUpperCase();
   const dmy = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
   const so = s => String(s == null ? '' : s).replace(/[^\d]/g, '');
-  const qtTxt = String(d.B_QUOCTICH || '').trim();
-  const vn = !qtTxt || /viet\s*nam|^vn$/i.test(qtTxt.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd'));
-  const g = { ten: vn ? ten : ten.toUpperCase(), ns: dmy(d.B_NGAYSINH), qt: vn ? 'VN' : 'NN', dc: vn ? String(d.B_DIACHI || '') : qtTxt,
-    bd: dmy(d.NGAY_KY), kt: dmy(d.NGAY_KT), coc: so(d.COC), tp: so(d.GT), sn: so(d.SO_NGUOI), dck: so(d.CHI_SO_DIEN),
-    ttnp: dmy(d.Y_NGAY), sale: String((d.MG && d.MG.ten) || ''), lh: String(d.LH_APP || ''), sdt: String(d.LH_SO || '') };
+  const laVN = q => { q = String(q || '').trim(); return !q || /viet\s*nam|^vn$/i.test(q.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd')); };
+  const nk = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim().split(' ').sort().join(' ');
+  // đã có đề xuất (chờ duyệt / đã duyệt) cho cùng căn + cùng khách chính trong 45 ngày → không tạo trùng
+  try {
+    const cu = kpAll_().find(x => x.type === 'add' && x.add && x.add.ma === ma && (x.status === 'cho' || x.status === 'duyet')
+      && x.add.step !== 'pay' && nk(((x.add.guests || [])[0] || {}).ten) === nk(ten) && Date.now() - x.t < 45 * 864e5);
+    if (cu) { o.dxId = cu.id; o.dxDup = cu.status; return ''; }
+  } catch (e) {}
+  const vn = laVN(d.B_QUOCTICH);
+  const g = { ten: vn ? ten : ten.toUpperCase(), ns: dmy(d.B_NGAYSINH), qt: vn ? 'VN' : 'NN', gt: String(d.B_GIOI || ''), dc: vn ? String(d.B_DIACHI || '') : String(d.B_QUOCTICH || ''),
+    bd: dmy(d.NGAY_KY), kt: dmy(d.NGAY_KT), lt: vn ? '' : dmy(d.B_HAN), coc: so(d.COC), tp: so(d.GT), sn: so(d.SO_NGUOI), dck: so(d.CHI_SO_DIEN),
+    nuoc: so(d._NUOC), bt: so(d._DV), ttnp: dmy(d.Y_NGAY), sale: String((d.MG && d.MG.ten) || ''), lh: String(d.LH_APP || ''), sdt: String(d.LH_SO || '') };
   if (d.B_LOAIGT === 'cccd') g.cccd = so(d.B_SOGT); else g.hc = String(d.B_SOGT || '').toUpperCase().replace(/\s/g, '');
-  Object.keys(g).forEach(k => { if (g[k] === '' || g[k] == null) delete g[k]; });
-  const thieu = [];
-  if (!vn) thieu.push('hạn lưu trú');
-  if ((+d.SO_KH || 1) > 1) thieu.push((+d.SO_KH - 1) + ' khách ở cùng (chỉ có ảnh giấy tờ)');
-  thieu.push('giới tính', 'đơn giá nước / dịch vụ');
+  const guests = [g], thieu = [];
+  if (!g.gt) thieu.push('giới tính khách 1');
+  if (!vn && !g.lt) thieu.push('hạn lưu trú khách 1');
+  const n = +d.SO_KH || 1, P = d.KHP || {};
+  for (let k = 2; k <= n; k++) {
+    const x = P[k] || P[String(k)] || {};
+    if (!x.ten) { thieu.push('thông tin khách ' + k); continue; }
+    const v2 = laVN(x.qt), sg = String(x.sogt || '').toUpperCase().replace(/\s/g, '');
+    const g2 = { ten: String(x.ten).toUpperCase(), ns: dmy(x.ns), qt: v2 ? 'VN' : 'NN', gt: String(x.gioi || ''), dc: v2 ? '' : String(x.qt || ''), lt: v2 ? '' : dmy(x.han) };
+    if (/^\d{9,12}$/.test(sg)) g2.cccd = sg; else g2.hc = sg;
+    if (!v2 && !g2.lt) thieu.push('hạn lưu trú khách ' + k);
+    if (!sg) thieu.push('số giấy tờ khách ' + k);
+    guests.push(g2);
+  }
+  guests.forEach(x => Object.keys(x).forEach(k => { if (x[k] === '' || x[k] == null) delete x[k]; }));
   const now = Date.now();
-  const p = { t: now, status: 'cho', who: { ma: by.ma || 'ADMIN', ten: (by.ten || 'Admin') + ' (ký điện tử)' }, type: 'add',
-    add: { type: 'add', ma: ma, guests: [g], force: false, file: fileName, mode: 'ghide', step: 'giayto', chuaKT: false },
-    kq: 'HĐ ký điện tử — dữ liệu lấy từ hợp đồng · thanh toán: CHƯA KIỂM TRA · cần bổ sung sau: ' + thieu.join(', '),
-    note: 'Tự tạo khi khách ký link ' + (o.signedAt || ''), tgN: 1 };
+  const p = { t: now, status: 'cho', who: { ma: by.ma || 'ADMIN', ten: (by.ten || 'Admin') + (opt.nhanVien ? '' : ' (ký điện tử)') }, type: 'add',
+    add: { type: 'add', ma: ma, guests: guests, force: false, file: fileName, mode: 'ghide', step: 'giayto', chuaKT: false },
+    kq: (opt.nhanVien ? 'Nhân viên đã kiểm tra giấy tờ ' + guests.length + ' khách lúc ký HĐ' : 'HĐ ký điện tử — dữ liệu lấy từ hợp đồng') + ' · thanh toán: CHƯA KIỂM TRA (Tra soát thanh toán)' + (thieu.length ? ' · còn thiếu: ' + thieu.join(', ') : ''),
+    note: opt.nhanVien ? 'Đề xuất từ Tạo HĐ' : 'Tự tạo khi khách ký ' + (o.signedAt || '') };
+  if (!opt.nhanVien) p.tgN = 1;           // tự tạo khi ký: tin báo gửi chung trong tin "hợp đồng đã hoàn thành"
   p.id = KP_PREFIX + now + '_' + Math.random().toString(36).slice(2, 7);
   kpSave_(p);
   o.dxId = p.id;
-  return ' (thiếu: ' + thieu.join(', ') + ')';
+  return ' (' + guests.length + ' khách' + (thieu.length ? ' · thiếu: ' + thieu.join(', ') : '') + ')';
+}
+/** Tạo HĐ: nhân viên đã kiểm tra giấy tờ mọi khách → "Đề xuất duyệt check-in" (Admin duyệt là ghi lên QUAN LY KHACH HANG) */
+function kyDxCi_(p) {
+  const who = hdAuth_(p, ['hopdong', 'checkin', 'checkinout']);
+  if (!who) return { ok: false, err: 'noperm', msg: 'Không có quyền' };
+  const d = typeof p.d === 'string' ? JSON.parse(p.d) : (p.d || {});
+  if (!d.B_TEN || !d.CAN_HO || !d.MA_TOA) return { ok: false, err: 'need', msg: 'Thiếu tên khách / căn hộ / mã tòa' };
+  const o = { d: d, by: { ma: who.ma || 'ADMIN', ten: who.owner ? 'Admin' : who.ten } };
+  const name = String(p.name || '').replace(/[\\/:*?"<>|]+/g, ' ').trim() || (d.CAN_HO + '-' + d.MA_TOA + '.pdf');
+  const r = kyDeXuatCheckin_(o, name, { nhanVien: true });
+  if (o.dxDup) return { ok: true, dup: true, st: o.dxDup, id: o.dxId };
+  if (!o.dxId) return { ok: false, err: 'need', msg: 'Không tạo được đề xuất' };
+  try { nkAppend_(who.ma || 'ADMIN', who.ten || 'Admin', 'Đề xuất duyệt check-in (Tạo HĐ)', d.CAN_HO + '-' + d.MA_TOA + ' · ' + d.B_TEN + r, 'taohd.html', p.devname || ''); } catch (e) {}
+  return { ok: true, id: o.dxId };
 }
 /* ---------- TIẾN TRÌNH 1 HỢP ĐỒNG: Đã gửi → Khách xem → Đã ký → Lưu kho → Duyệt check-in → KT thanh toán ---------- */
 function kyCtx_() {
@@ -273,6 +306,7 @@ function kyRoute_(a, p) {
   if (a === 'kyky')  return withLock_(() => kyKy_(p));
   if (a === 'kykhobu') return kyKhoBu_(p);
   if (a === 'kyluumay') return withLock_(() => kyLuuMay_(p));
+  if (a === 'kydxci') return withLock_(() => kyDxCi_(p));
   if (a === 'kyluu') return kyLuu_(p);
   if (a === 'kyds')  return kyDs_(p);
   if (a === 'kylay') return kyLay_(p);
