@@ -102,7 +102,7 @@
 <script>
 var PWKEY="luxAdminPw";
 var MODE=(function(m){ return m==='out'||m==='sua'?m:''; })(new URLSearchParams(location.search).get('m'));
-(function(){ var t=MODE==='out'?['CHECK-OUT KHÁCH','Check-out khách']:MODE==='sua'?['CHỈNH SỬA THÔNG TIN KHÁCH','Chỉnh sửa thông tin khách']:null; if(!t) return; document.title='LUXHOME · '+t[1]; var go=function(){ var e=document.getElementById('brandSub'); if(e) e.textContent=t[0]; }; if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',go); else go(); })();
+(function(){ var t=MODE==='out'?['THÊM KHÁCH VÀ XOÁ KHÁCH','Thêm khách và xoá khách']:MODE==='sua'?['CHỈNH SỬA THÔNG TIN KHÁCH','Chỉnh sửa thông tin khách']:null; if(!t) return; document.title='LUXHOME · '+t[1]; var go=function(){ var e=document.getElementById('brandSub'); if(e) e.textContent=t[0]; }; if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',go); else go(); })();
 var ROWS=[], AT='', CUR=null, VIEW=(function(v){ return v==='props'||v==='mine'?v:'list'; })(new URLSearchParams(location.search).get('view')), FQ='', FT='', FF='';
 
 /* Trường sửa được: [khoá, nhãn, loại, nhóm] — loại: t=chữ, d=ngày, n=số, m=tiền, s:… = chọn */
@@ -203,6 +203,7 @@ function render(){
     +'<select id="ft"><option value="">Mọi tòa</option>'+tl.map(function(t){return '<option'+(t===FT?' selected':'')+'>'+esc(t)+'</option>';}).join('')+'</select>'
     +'<select id="ff"><option value="">Tất cả</option><option value="warn"'+(FF==='warn'?' selected':'')+'>⚠️ Sắp/quá hạn</option><option value="empty"'+(FF==='empty'?' selected':'')+'>Dòng trống</option><option value="nn"'+(FF==='nn'?' selected':'')+'>Khách NN</option><option value="vn"'+(FF==='vn'?' selected':'')+'>Khách VN</option></select></div>'
     +(STAFF?'<div class="warn" style="background:#e8f4fb;color:#0e5f84">👤 '+esc(WHO?WHO.ten:'Nhân viên')+' — mọi chỉnh sửa, OUT và xuất file được gửi thành <b>đề xuất</b>, Admin duyệt mới có hiệu lực.</div>':'')
+    +(MODE==='out'?'<a class="btn" style="display:block;text-align:center;text-decoration:none;margin:4px 0 10px;background:linear-gradient(135deg,#a78bfa,#6d28d9)" href="checkin.html?mode=phu'+(TOK?'&tok='+encodeURIComponent(TOK):'')+'">➕ Thêm khách ở cùng (khách đến ở thêm vào phòng đang thuê)</a><div class="hint" style="margin:-4px 0 10px">Xoá khách: bấm vào tên khách bên dưới → 🚪 Check-out khách lẻ · trả cả phòng: nút 🏁 cạnh số phòng.</div>':'')
     +'<div class="bar"><button class="btn gh sm" onclick="load()">🔄 Tải lại</button>'
     +(STAFF?'<button class="btn gh sm" onclick="exportX()">📨 Yêu cầu xuất Excel</button><button class="btn sm" onclick="VIEW=\'mine\';render()">📨 Đề xuất của tôi</button><button class="btn gh sm" onclick="VIEW=\'out\';render()">📋 Khách đã trả phòng</button>'
            :'<button class="btn sm" id="propBtn" onclick="VIEW=\'props\';render()" style="background:#b91c1c">🔔 Đề xuất chờ duyệt'+(PROPN?' ('+PROPN+')':'')+'</button><button class="btn gh sm" onclick="exportX()">⬇️ Xuất Excel</button><button class="btn gh sm" onclick="VIEW=\'out\';render()">📋 Khách đã trả phòng</button>')

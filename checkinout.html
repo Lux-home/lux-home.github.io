@@ -56,12 +56,6 @@
   <div class="brand">LUXHOME<small>CHECK-OUT VÀ CHECK-IN</small></div>
 </div>
 <div class="wrap"><div class="grid">
-  <a class="item" id="lnkCheckin" href="checkin.html">
-    <div class="hd"><div class="ic">🛎️</div>
-      <div><span class="pill">CHECK-IN</span><div class="nm">Cập nhật khách check-in</div><div class="en">Check-in updates</div></div></div>
-    <div class="chips"><span>📄 Nạp hợp đồng PDF</span><span>🧾 Kiểm tra bill chuyển khoản</span><span>📁 Ghi file Quản lý khách hàng</span></div>
-    <div class="ft"><span>Nhân viên nạp · Admin duyệt</span><b class="go">Mở check-in ›</b></div>
-  </a>
   <a class="item ts" id="lnkTS" href="checkin.html?mode=ts">
     <div class="hd"><div class="ic">💳</div>
       <div><span class="pill">TRA SOÁT</span><div class="nm">Tra soát thanh toán</div><div class="en">Payment reconciliation</div></div></div>
@@ -70,9 +64,9 @@
   </a>
   <a class="item out" id="lnkKhach" href="khach.html?m=out">
     <div class="hd"><div class="ic">🏁</div>
-      <div><span class="pill">CHECK-OUT</span><div class="nm">Check-out khách</div><div class="en">Check-out</div></div></div>
-    <div class="chips"><span>🚪 Check-out khách lẻ</span><span>🏁 Check-out cả phòng</span></div>
-    <div class="ft"><span>Nhân viên đề xuất · Admin duyệt <b id="propBadge" style="display:none;background:#b91c1c;color:#fff;border-radius:999px;padding:1px 8px;margin-left:4px"></b></span><b class="go">Mở check-out ›</b></div>
+      <div><span class="pill">THÊM · XOÁ KHÁCH</span><div class="nm">Thêm khách và xoá khách</div><div class="en">Add &amp; remove guests</div></div></div>
+    <div class="chips"><span>➕ Thêm khách ở cùng</span><span>🚪 Xoá khách lẻ (check-out)</span><span>🏁 Check-out cả phòng</span></div>
+    <div class="ft"><span>Nhân viên đề xuất · Admin duyệt <b id="propBadge" style="display:none;background:#b91c1c;color:#fff;border-radius:999px;padding:1px 8px;margin-left:4px"></b></span><b class="go">Mở ›</b></div>
   </a>
   <a class="item sua" id="lnkSua" href="khach.html?m=sua">
     <div class="hd"><div class="ic">✏️</div>
@@ -91,7 +85,6 @@
     document.getElementById('backLink').href = 'nv.html';
     document.getElementById('backLink').textContent = '← App nhân viên';
   }
-  document.getElementById('lnkCheckin').href = 'checkin.html' + qs;
   document.getElementById('lnkTS').href = 'checkin.html?mode=ts' + (qs ? '&' + qs.slice(1) : '');
   document.getElementById('lnkKhach').href = 'khach.html?m=out' + (qs ? '&' + qs.slice(1) : '');
   document.getElementById('lnkSua').href = 'khach.html?m=sua' + (qs ? '&' + qs.slice(1) : '');

@@ -337,6 +337,11 @@ if(MODE==='ts'){
   document.querySelector('.brand small').textContent='TRA SOÁT THANH TOÁN ĐỢT 1';
   var _bl2=document.getElementById('backLink'); _bl2.href='checkinout.html'+location.search.replace(/([?&])mode=ts&?/,'$1').replace(/[?&]$/,''); _bl2.textContent='← Check-out và Check-in';
 }
+if(MODE==='phu'){
+  document.title='LUXHOME · Thêm khách';
+  document.querySelector('.brand small').textContent='THÊM KHÁCH Ở CÙNG';
+  var _bl3=document.getElementById('backLink'); _bl3.href='khach.html?m=out'+location.search.replace(/^\?/,'&').replace(/&?mode=phu/,''); _bl3.textContent='← Thêm khách và xoá khách';
+}
 if(MODE==='tt'){
   document.title='LUXHOME · Kiểm tra thanh toán đợt 1';
   document.querySelector('.brand small').textContent='KIỂM TRA THANH TOÁN ĐỢT 1';
@@ -400,6 +405,14 @@ function start(){
       document.getElementById('v_tt').style.display='block'; ttMo(); return;
     }
     window.CK_OWNER=!!d.owner;
+    if(MODE==='phu'){
+      document.getElementById('who').textContent = d.owner ? '👑 Admin' : ('👤 '+d.ten);
+      document.getElementById('tabs').style.display='none'; show('app');
+      ['v_list','v_dot','v_pw','v_tk','v_tt','v_ts'].forEach(function(x){ var e=document.getElementById(x); if(e) e.style.display='none'; });
+      document.getElementById('v_gui').style.display='block';
+      var _nt=document.querySelector('.napTab'); if(_nt) _nt.style.display='none';
+      napChon('le'); return;
+    }
     if(MODE==='ts'){
       document.getElementById('who').textContent = d.owner ? '👑 Admin' : ('👤 '+d.ten);
       document.getElementById('tabs').style.display='none'; show('app');
