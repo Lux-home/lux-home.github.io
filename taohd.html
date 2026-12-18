@@ -37,6 +37,8 @@
   .seg button{flex:1;min-width:110px;border:2px solid var(--line);background:var(--card);color:var(--fg);border-radius:12px;padding:11px 8px;font:inherit;font-weight:800;cursor:pointer}
   .seg button.on{border-color:var(--cyan);background:rgba(14,123,168,.1);color:var(--cyan)}
   .seg.y button.on{border-color:var(--yelb);background:var(--yel);color:inherit}
+  .seg.nho{flex-wrap:nowrap;gap:6px}
+  .seg.nho button{min-width:0;padding:7px 4px;border-radius:999px;font-size:.88rem;white-space:nowrap}
   .hint{color:var(--muted);font-size:.8rem}
   .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
   .sec{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px}.sec .sh{font-weight:800;margin-bottom:6px;display:flex;align-items:center;gap:8px}.sec .sh .x{margin-left:auto}
@@ -205,7 +207,8 @@ function showLogin(msg) {
 
 // ===== Giao diện =====
 function toaOpts() {
-  return '<option value="">— Chọn mã tòa —</option>' + window.LUX_TOA.map(function (t) { return '<option value="' + esc(t[0]) + '">' + esc(t[0]) + ' · ' + esc(t[1].split(',')[0]) + '</option>'; }).join('');
+  return '<option value="">— Chọn mã tòa —</option>' + window.LUX_TOA.map(function (t) { return '<option value="' + esc(t[0]) + '">' + esc(t[0]) + '</option>'; }).join('')
+    + (TOK ? '' : '<option value="__sua">⚙️ Sửa / thêm / xoá mã tòa…</option>');
 }
 function render() {
   var H = '';
@@ -242,9 +245,9 @@ function render() {
     + '<div class="row"><div><label>Ngày ký hợp đồng</label><input class="y" id="NGAY_KY" type="date"></div><div><label>Ngày kết thúc hợp đồng</label><input class="y" id="NGAY_KT" type="date"></div></div>'
     + '<div class="thang" id="segKT"><span class="hint">Thuê:</span><button data-v="1">1 tháng</button><button data-v="2">2 tháng</button><button data-v="3">3 tháng</button><button data-v="6">6 tháng</button><button data-v="12">12 tháng</button></div>'
     + '<div class="hint" id="kyHan" style="margin-top:4px"></div>'
-    + '<div class="row"><div><label>Mã tòa' + (TOK ? '' : ' <button type="button" id="toaSua" style="margin-left:6px;border:0;background:#e0f2fe;color:#0e7ba8;font-weight:700;border-radius:8px;padding:3px 10px;cursor:pointer;font-size:.8rem">✏️ Sửa / thêm / xoá</button>') + '</label><select class="y" id="MA_TOA">' + toaOpts() + '</select></div><div><label>Số căn hộ</label><input class="y" id="CAN_HO" placeholder="vd 301" autocomplete="off"></div></div>'
+    + '<div class="row"><div><label>Mã tòa</label><select class="y" id="MA_TOA">' + toaOpts() + '</select></div><div><label>Số căn hộ</label><input class="y" id="CAN_HO" placeholder="vd 301" autocomplete="off"></div></div>'
     + '<div class="addr" id="addr"></div>'
-    + '<label>Loại căn hộ <span class="hint" id="loaiTu" style="font-weight:600"></span></label><div class="seg y" id="segLoai"><button data-v="studio">Studio</button><button data-v="1pn">1 phòng ngủ</button><button data-v="2pn">2 phòng ngủ</button></div>'
+    + '<label>Loại căn hộ <span class="hint" id="loaiTu" style="font-weight:600"></span></label><div class="seg y nho" id="segLoai"><button data-v="studio">Studio</button><button data-v="1pn">1 phòng ngủ</button><button data-v="2pn">2 phòng ngủ</button></div>'
     + '<div class="row3"><div><label>Giá thuê / tháng (GT)</label><input class="y" id="GT" inputmode="numeric" placeholder="đồng"></div>'
     + '<div><label>Tiền đặt cọc</label><input class="y" id="COC" inputmode="numeric" placeholder="đồng"></div>'
     + '<div><label>Số người ở</label><input class="y" id="SO_NGUOI" inputmode="numeric"></div></div>'
@@ -335,7 +338,7 @@ function onChange(k) {
   if (k === 'MA_TOA' || k === 'CAN_HO') { clearTimeout(window._lt); window._lt = setTimeout(capNhatLoai, 500); }
   var toa = window.LUX_TOA.filter(function (t) { return t[0] === D.MA_TOA; })[0];
   D.TOA_DIACHI = toa ? toa[1] : '';
-  $('addr').textContent = toa ? '📍 ' + toa[1] + (D.CAN_HO ? '  ·  Mã căn hộ: ' + D.CAN_HO + '-' + D.MA_TOA : '') : '';
+  $('addr').innerHTML = toa ? '<details><summary style="cursor:pointer;list-style:none">📍 ' + (D.CAN_HO ? 'Mã căn hộ: <b>' + esc(D.CAN_HO + '-' + D.MA_TOA) + '</b> · ' : '') + '<u>xem địa chỉ</u></summary><div style="margin-top:4px">' + esc(toa[1]) + '</div></details>' : '';
   // kỳ hạn
   var a = D.NGAY_KY ? new Date(D.NGAY_KY) : null, b = D.NGAY_KT ? new Date(D.NGAY_KT) : null;
   $('kyHan').textContent = a && b ? (b > a ? '⏱ Thời hạn khoảng ' + Math.round((b - a) / 86400000 / 30.4 * 10) / 10 + ' tháng (' + (Math.round((b - a) / 86400000) + 1) + ' ngày)' : '⚠️ Ngày kết thúc phải sau ngày ký') : '';
@@ -767,7 +770,8 @@ $('shShare').onclick = function () {
 
 // ---- Mã tòa: tải bản mới nhất từ máy chủ, Admin sửa / thêm / xoá ----
 function veToa() { var s = $('MA_TOA'); if (!s) return; var v = s.value; s.innerHTML = toaOpts(); s.value = v; if (typeof toa === 'function' && D && D.MA_TOA) { try { toa(); } catch (e) {} } }
-document.addEventListener('click', function (e) { if (e.target && e.target.id === 'toaSua') { e.preventDefault(); luxToaQuanLy(auth, veToa); } });
+// chọn "⚙️ Sửa / thêm / xoá mã tòa…" trong ô chọn tòa → mở cửa sổ quản lý (chỉ Admin), ô chọn trở lại tòa đang chọn
+document.addEventListener('change', function (e) { var t = e.target; if (t && t.id === 'MA_TOA' && t.value === '__sua') { t.value = D.MA_TOA || ''; luxToaQuanLy(auth, veToa); } }, true);
 
 function start() { luxToaTai(auth, veToa); loadDraft(); loadIdb().then(function () { render(); }); }
 if (!TOK && !pw()) showLogin(); else start();
