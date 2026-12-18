@@ -37,14 +37,21 @@
   function parseMRZ(text) {
     var lines = String(text || "").toUpperCase().split(/\r?\n/).map(function (l) {
       return l.replace(/[«‹]/g, "<").replace(/\s+/g, "").replace(/[^A-Z0-9<]/g, "");
-    }).filter(function (l) { return l.length >= 30; });
-    var l1 = null, l2 = null;
-    for (var i = 0; i < lines.length; i++) {
-      if (/^P[A-Z<]/.test(lines[i]) && lines[i].indexOf("<<") > 0) { l1 = lines[i]; l2 = lines[i + 1] || null; break; }
+    }).filter(function (l) { return l.length >= 18; });
+    var l1 = null, l2 = null, i;
+    // Dòng 2: có cụm [ngày sinh 6 số][số KT][giới tính][ngày hết hạn 6 số] — nhận ra được cả khi đầu dòng bị mất (ảnh nghiêng / ngón tay che)
+    var RE2 = /[0-9OIDBSZQ]{7}[MF<X][0-9OIDBSZQ]{6}/;
+    for (i = 0; i < lines.length; i++) if (RE2.test(lines[i]) && lines[i].length >= 24) { l2 = lines[i]; break; }
+    for (i = 0; i < lines.length; i++) {
+      if (lines[i] !== l2 && /^P[A-Z<]/.test(lines[i]) && lines[i].indexOf("<<") > 0) { l1 = lines[i]; if (!l2) l2 = lines[i + 1] || null; break; }
     }
-    if (!l2) { // không thấy dòng 1 rõ ràng: lấy 2 dòng cuối dài nhất
-      if (lines.length >= 2) { l1 = lines[lines.length - 2]; l2 = lines[lines.length - 1]; } else return null;
+    if (!l2) { // không thấy dòng 2 rõ ràng: lấy 2 dòng cuối dài nhất
+      var dai = lines.filter(function (l) { return l.length >= 30; });
+      if (dai.length >= 2) { l1 = dai[dai.length - 2]; l2 = dai[dai.length - 1]; } else return null;
     }
+    if (!l1) l1 = "P<<<";
+    // đầu dòng 2 bị mất ký tự → đệm "<" phía trước cho đủ 44 ký tự (đuôi dòng luôn kết thúc bằng 2 số kiểm tra)
+    if (l2.length < 44 && /\d\d$/.test(l2)) l2 = "<".repeat(44 - l2.length) + l2;
     l1 = (l1 + "<".repeat(44)).slice(0, 44); l2 = (l2 + "<".repeat(44)).slice(0, 44);
     // Họ tên: phần đệm "<<<<" cuối dòng hay bị đọc nhầm thành L, K, S… -> cắt bỏ
     var names = fixAlp(l1.slice(5)).replace(/<+$/, "").split("<<");
@@ -53,16 +60,32 @@
     for (var t = 0; t < toks.length; t++) {
       if (/(.)\1\1/.test(toks[t])) break;                                   // 3 chữ giống nhau liền -> phần đệm
       if (keep.length && toks[t].length <= 2 && /^[LKSCEXRZ]+$/.test(toks[t])) break;
-      keep.push(toks[t]);
+      var tk = toks[t].length > 4 ? toks[t].replace(/[KL]{2,}$/, '') : toks[t];   // đệm <<< cuối tên hay bị đọc thành KK / LL
+      keep.push(tk); if (tk !== toks[t]) break;
     }
     var ten = keep.join(" ");
-    var soHC = l2.slice(0, 9), c1 = fixNum(l2[9]);
-    var nat = fixAlp(l2.slice(10, 13)), dob = fixNum(l2.slice(13, 19)), c2 = fixNum(l2[19]);
-    var sex = l2[20], exp = fixNum(l2.slice(21, 27)), c3 = fixNum(l2[27]);
-    var okSo = chk(soHC) === c1;
-    if (!okSo) { var alt = fixNum(soHC); if (chk(alt) === c1) { soHC = alt; okSo = true; } }
+    // Dòng 2 hay bị đọc thừa / thiếu 1–2 ký tự (ảnh nghiêng) → dò vị trí quốc tịch (3 chữ) + ngày sinh + giới tính + hạn
+    // sao cho số kiểm tra khớp nhiều nhất, thay vì cắt cứng ở ký tự 11.
+    function ngayOk(x) { return /^\d{6}$/.test(x) && +x.slice(2, 4) >= 1 && +x.slice(2, 4) <= 12 && +x.slice(4, 6) >= 1 && +x.slice(4, 6) <= 31; }
+    var bestP = 10, bestD = -1;
+    for (var q = 0; q <= 16; q++) {
+      var n_ = fixAlp(l2.slice(q, q + 3)), d_ = fixNum(l2.slice(q + 3, q + 9)), e_ = fixNum(l2.slice(q + 11, q + 17)), sx_ = l2[q + 10];
+      var dd = (/^[A-Z<]{3}$/.test(n_) ? 1 : 0) + (ngayOk(d_) ? 2 : 0) + (chk(d_) === fixNum(l2[q + 9]) ? 3 : 0)
+             + (/[MF<]/.test(sx_ || '') ? 1 : 0) + (ngayOk(e_) ? 1 : 0) + (chk(e_) === fixNum(l2[q + 17]) ? 3 : 0)
+             + (q >= 10 && chk(l2.slice(q - 10, q - 1)) === fixNum(l2[q - 1]) ? 2 : 0) - Math.abs(q - 10) * 0.1;
+      if (dd > bestD) { bestD = dd; bestP = q; }
+    }
+    var P0 = bestP;
+    var soHC = l2.slice(Math.max(0, P0 - 10), P0 - 1), c1 = fixNum(l2[P0 - 1]);
+    var nat = fixAlp(l2.slice(P0, P0 + 3)), dob = fixNum(l2.slice(P0 + 3, P0 + 9)), c2 = fixNum(l2[P0 + 9]);
+    var sex = l2[P0 + 10], exp = fixNum(l2.slice(P0 + 11, P0 + 17)), c3 = fixNum(l2[P0 + 17]);
+    // quốc tịch đọc hỏng → lấy nước cấp ở dòng 1 (P<RUS…), thường trùng quốc tịch
+    if (!/^[A-Z]{3}$/.test(nat.replace(/</g, '')) || !tenQT(nat)) { var nc = fixAlp(l1.slice(2, 5)); if (/^[A-Z]{3}$/.test(nc)) nat = nc; }
+    var thieuSo = /^</.test(soHC) || soHC.length < 9;                    // đầu dòng 2 bị mất → số hộ chiếu không đủ, để nhập tay
+    var okSo = !thieuSo && chk(soHC) === c1;
+    if (!okSo) { var alt = fixNum(soHC); if (!thieuSo && chk(alt) === c1) { soHC = alt; okSo = true; } }
     var res = {
-      loai: "hc", ten: (ho + " " + ten).trim(), soGT: soHC.replace(/</g, ""), quocTichMa: nat.replace(/</g, ""), quocTich: tenQT(nat),
+      loai: "hc", ten: (ho + " " + ten).trim(), soGT: thieuSo ? "" : soHC.replace(/</g, ""), quocTichMa: nat.replace(/</g, ""), quocTich: tenQT(nat),
       ngaySinh: ymd(dob, true), gioiTinh: sex === "F" ? "Nữ" : sex === "M" ? "Nam" : "", hetHan: ymd(exp, false),
       kiemTra: { soGT: okSo, ngaySinh: chk(dob) === c2, hetHan: chk(exp) === c3 }, mrz: [l1, l2]
     };
@@ -170,11 +193,11 @@
       { r: [0, 0, 1, 1], w: 1100, xoay: 90, ten: "xoay ngang" },
       { r: [0, 0, 1, 1], w: 1100, xoay: 270, ten: "xoay ngang" }
     ];
-    var tong = plan.length * srcs.length, buoc = 0, best = null, ims = [];
+    var tong = plan.length * srcs.length, buoc = 0, best = null, ims = [], phieu = {};
     return Promise.all([Promise.all(srcs.map(loadImg)), getWorker(function (st, pr) { if (onMsg && st !== "recognizing text") onMsg(st, pr); })]).then(function (r) {
       ims = r[0]; var w = r[1], pi = 0, ii = 0;
       function next() {
-        if (best && best.tinCay >= 2) return Promise.resolve(best);
+        if (best && best.tinCay >= 3) return Promise.resolve(best);       // đủ 3 số kiểm tra mới dừng sớm
         if (huy && huy()) return Promise.resolve(best);
         if (ii >= ims.length) { ii = 0; pi++; }
         if (pi >= plan.length) return Promise.resolve(best);
@@ -186,11 +209,16 @@
         if (onMsg) onMsg("Đang đọc" + (ims.length > 1 ? " ảnh " + (k + 1) + "/" + ims.length : "") + " · " + p.ten + " (bước " + buoc + "/" + tong + ")");
         return w.recognize(cv).then(function (res) {
           var m = parseMRZ(res.data.text);
+          if (m && m.ten) phieu[m.ten] = (phieu[m.ten] || 0) + 1 + m.tinCay * 0.01;
           if (m && (!best || m.tinCay > best.tinCay)) best = m;
           return next();
         });
       }
-      return next();
+      return next().then(function (b) {
+        // họ tên không có số kiểm tra → lấy tên đọc ra nhiều lần nhất qua các lượt (tránh 1 lượt đọc nhầm I → L)
+        if (b) { var top = null; Object.keys(phieu).forEach(function (k) { if (!top || phieu[k] > phieu[top]) top = k; }); if (top && phieu[top] >= 2) b.ten = top; }
+        return b;
+      });
     });
   }
 
