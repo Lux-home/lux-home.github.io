@@ -159,18 +159,31 @@
       return w.setParameters({ tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<", tessedit_pageseg_mode: "6" }).then(function () { worker = w; return w; });
     });
   }
-  function docMRZ(src, onMsg) {
-    return Promise.all([loadImg(src), getWorker(onMsg)]).then(function (r) {
-      var im = r[0], w = r[1], best = null;
-      // Thử: dải cuối ảnh (MRZ nằm cuối trang hộ chiếu), rồi cả ảnh, rồi ảnh xoay
-      var plan = [[[0, 0.55, 1, 0.45], 0], [[0, 0.4, 1, 0.6], 0], [[0, 0, 1, 1], 0], [[0, 0, 1, 1], 90], [[0, 0, 1, 1], 270], [[0, 0, 1, 1], 180]];
-      var i = 0;
+  function docMRZ(src, onMsg) { return docMRZNhieu([src], onMsg); }
+  // Đọc MRZ trên nhiều ảnh: thử LƯỢT NHANH trên mọi ảnh trước (dải cuối trang), rồi mới tới lượt chậm (cả trang, xoay).
+  // Dừng ngay khi đọc chắc chắn. huy() → true thì dừng giữa chừng.
+  function docMRZNhieu(srcs, onMsg, huy) {
+    var plan = [
+      { r: [0, 0.55, 1, 0.45], w: 1500, xoay: 0, ten: "dải cuối trang" },
+      { r: [0, 0.35, 1, 0.65], w: 1400, xoay: 0, ten: "nửa dưới" },
+      { r: [0, 0, 1, 1], w: 1200, xoay: 0, ten: "cả trang" },
+      { r: [0, 0, 1, 1], w: 1100, xoay: 90, ten: "xoay ngang" },
+      { r: [0, 0, 1, 1], w: 1100, xoay: 270, ten: "xoay ngang" }
+    ];
+    var tong = plan.length * srcs.length, buoc = 0, best = null, ims = [];
+    return Promise.all([Promise.all(srcs.map(loadImg)), getWorker(function (st, pr) { if (onMsg && st !== "recognizing text") onMsg(st, pr); })]).then(function (r) {
+      ims = r[0]; var w = r[1], pi = 0, ii = 0;
       function next() {
-        if (i >= plan.length || (best && best.tinCay >= 2)) return Promise.resolve(best);
-        var p = plan[i++], cv = canvasOf(im, 1800, p[0]);
-        if (p[1]) cv = rotate(cv, p[1]);
+        if (best && best.tinCay >= 2) return Promise.resolve(best);
+        if (huy && huy()) return Promise.resolve(best);
+        if (ii >= ims.length) { ii = 0; pi++; }
+        if (pi >= plan.length) return Promise.resolve(best);
+        var p = plan[pi], im = ims[ii], k = ii;
+        ii++; buoc++;
+        var cv = canvasOf(im, p.w, p.r);
+        if (p.xoay) cv = rotate(cv, p.xoay);
         grayContrast(cv);
-        if (onMsg) onMsg("Đang đọc mã MRZ (lần " + i + ")…");
+        if (onMsg) onMsg("Đang đọc" + (ims.length > 1 ? " ảnh " + (k + 1) + "/" + ims.length : "") + " · " + p.ten + " (bước " + buoc + "/" + tong + ")");
         return w.recognize(cv).then(function (res) {
           var m = parseMRZ(res.data.text);
           if (m && (!best || m.tinCay > best.tinCay)) best = m;
@@ -181,5 +194,5 @@
     });
   }
 
-  root.LUX_GT = { parseMRZ: parseMRZ, parseCCCD: parseCCCD, docQR: docQR, docMRZ: docMRZ, nen: nen, tenQT: tenQT, chk: chk };
+  root.LUX_GT = { parseMRZ: parseMRZ, parseCCCD: parseCCCD, docQR: docQR, docMRZ: docMRZ, docMRZNhieu: docMRZNhieu, nen: nen, tenQT: tenQT, chk: chk };
 })(typeof window !== "undefined" ? window : globalThis);

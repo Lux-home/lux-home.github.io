@@ -391,18 +391,20 @@ function themAnh(files) {
   }, Promise.resolve()).then(function () { busy(); veAnh(); save(); return docAnh(goc, loai); }).catch(function (e) { busy(); msg('Không nạp được ảnh: ' + esc(e && e.message || e), 'err'); });
 }
 function docLai() { var loai = D.B_LOAIGT === 'cccd' ? 'cccd' : 'hc'; docAnh(ANH.filter(function (a) { return a.loai === loai && a.src; }).map(function (a) { return a.src; }), loai); }
+var DOC_HUY = false;
 function docAnh(srcs, loai) {
   if (!srcs.length) return;
-  var found = null, i = 0;
-  msg(loai === 'cccd' ? '🔎 Đang tìm mã QR trên CCCD…' : '🔎 Đang đọc mã MRZ trên hộ chiếu… (lần đầu cần tải bộ đọc chữ, mất khoảng 10–30 giây)');
+  var found = null, i = 0; DOC_HUY = false;
+  var dung = ' <button type="button" onclick="DOC_HUY=true;this.disabled=true;this.textContent=\'Đang dừng…\'" style="margin-left:6px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:2px 10px;font-weight:700;cursor:pointer">⏹ Dừng, nhập tay</button>';
+  msg(loai === 'cccd' ? '🔎 Đang tìm mã QR trên CCCD…' : '🔎 Đang đọc mã MRZ trên hộ chiếu… (lần đầu cần tải bộ đọc chữ, mất khoảng 10–30 giây)' + dung);
   function next() {
+    if (loai !== 'cccd') return LUX_GT.docMRZNhieu(srcs, function (st, pr) { msg('🔎 ' + esc(viStatus(st)) + (pr ? ' ' + Math.round(pr * 100) + '%' : '') + dung); }, function () { return DOC_HUY; });
     if (i >= srcs.length || (found && found.tinCay >= 2)) return Promise.resolve(found);
     var s = srcs[i++];
-    var p = loai === 'cccd' ? LUX_GT.docQR(s).then(function (t) { return t ? LUX_GT.parseCCCD(t) : null; })
-                            : LUX_GT.docMRZ(s, function (st, pr) { msg('🔎 ' + esc(viStatus(st)) + (pr ? ' ' + Math.round(pr * 100) + '%' : '')); });
-    return p.then(function (r) { if (r && (!found || r.tinCay > found.tinCay)) found = r; return next(); });
+    return LUX_GT.docQR(s).then(function (t) { return t ? LUX_GT.parseCCCD(t) : null; }).then(function (r) { if (r && (!found || r.tinCay > found.tinCay)) found = r; return next(); });
   }
   next().then(function (r) {
+    if (!r && DOC_HUY) { msg('⏹ Đã dừng đọc — nhập tay thông tin khách bên dưới.', 'warn'); return; }
     if (!r) { msg(loai === 'cccd' ? '⚠️ Không đọc được mã QR. Chụp lại gần hơn, đủ sáng, không lóa — hoặc nhập tay bên dưới.' : '⚠️ Không đọc được mã MRZ. Chụp lại thẳng, rõ 2 dòng <<< cuối trang — hoặc nhập tay bên dưới.', 'warn'); return; }
     dien(r);
     var ok = r.tinCay >= 3, part = r.loai === 'hc' && !ok;
