@@ -89,6 +89,8 @@
       ngaySinh: ymd(dob, true), gioiTinh: sex === "F" ? "Nữ" : sex === "M" ? "Nam" : "", hetHan: ymd(exp, false),
       kiemTra: { soGT: okSo, ngaySinh: chk(dob) === c2, hetHan: chk(exp) === c3 }, mrz: [l1, l2]
     };
+    // Hộ chiếu Nga in số dạng "67№7884427" (2 số sê-ri + № + 7 số); MRZ bỏ chữ №  → ghi lại 67N7884427
+    if (res.quocTichMa === "RUS" && /^\d{9}$/.test(res.soGT)) res.soGT = res.soGT.slice(0, 2) + "N" + res.soGT.slice(2);
     res.tinCay = (res.kiemTra.soGT ? 1 : 0) + (res.kiemTra.ngaySinh ? 1 : 0) + (res.kiemTra.hetHan ? 1 : 0);
     return res;
   }
