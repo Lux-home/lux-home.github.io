@@ -117,7 +117,7 @@ function kyVaoKho_(o, f, im) {
   const name = o.pdfName || f.getName();
   if (!dir.getFilesByName(name).hasNext()) f.makeCopy(name, dir);
   const path = toa + ' / ' + lv2 + ' / ' + lv3, room = phong + '-' + toa, by = (o.by || {});
-  if (!pl) { try { tdRecord_(name, room, toa, lv2, ngay[3] + '/' + ngay[2] + '/' + ngay[1], 'Ký điện tử · ' + (by.ten || '')); } catch (e) {} }
+  if (!pl && !im) { try { tdRecord_(name, room, toa, lv2, ngay[3] + '/' + ngay[2] + '/' + ngay[1], 'Ký điện tử · ' + (by.ten || '')); } catch (e) {} }
   o.khoPath = path; o.khoAt = kyNow_(); kyWrite_(o);
   const txt = (pl ? 'Phụ lục' : 'Hợp đồng') + ' ký điện tử ' + String(o.ma).replace(/^PL /, '') + ' · ' + o.ten + ' đã lưu vào Kho HĐ (' + path + ')' + (pl ? '' : ' — cần kiểm tra để check-in');
   if (im) return path;
