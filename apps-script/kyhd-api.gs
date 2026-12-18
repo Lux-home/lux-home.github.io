@@ -117,7 +117,7 @@ function kyVaoKho_(o, f, im) {
   const name = o.pdfName || f.getName();
   if (!dir.getFilesByName(name).hasNext()) f.makeCopy(name, dir);
   const path = toa + ' / ' + lv2 + ' / ' + lv3, room = phong + '-' + toa, by = (o.by || {});
-  if (!pl && !im) { try { tdRecord_(name, room, toa, lv2, ngay[3] + '/' + ngay[2] + '/' + ngay[1], 'Ký điện tử · ' + (by.ten || '')); } catch (e) {} }
+  if (!pl && !im) { try { kyTdHD_(name, d, 'Ký điện tử · ' + (by.ten || '')); } catch (e) { try { tdRecord_(name, room, toa, lv2, ngay[3] + '/' + ngay[2] + '/' + ngay[1], 'Ký điện tử · ' + (by.ten || '')); } catch (e2) {} } }
   o.khoPath = path; o.khoAt = kyNow_(); kyWrite_(o);
   let deXuat = '';
   if (!pl && !im) { try { deXuat = kyDeXuatCheckin_(o, name); if (o.dxId) kyWrite_(o); } catch (e) { deXuat = ''; } }
@@ -188,11 +188,47 @@ function kyDxCi_(p) {
   if (!d.B_TEN || !d.CAN_HO || !d.MA_TOA) return { ok: false, err: 'need', msg: 'Thiếu tên khách / căn hộ / mã tòa' };
   const o = { d: d, by: { ma: who.ma || 'ADMIN', ten: who.owner ? 'Admin' : who.ten } };
   const name = String(p.name || '').replace(/[\\/:*?"<>|]+/g, ' ').trim() || (d.CAN_HO + '-' + d.MA_TOA + '.pdf');
+  try { kyTdHD_(name, d, (who.owner ? 'Admin' : who.ten) + ' · Tạo HĐ'); } catch (e) {}
   const r = kyDeXuatCheckin_(o, name, { nhanVien: true });
   if (o.dxDup) return { ok: true, dup: true, st: o.dxDup, id: o.dxId };
   if (!o.dxId) return { ok: false, err: 'need', msg: 'Không tạo được đề xuất' };
   try { nkAppend_(who.ma || 'ADMIN', who.ten || 'Admin', 'Đề xuất duyệt check-in (Tạo HĐ)', d.CAN_HO + '-' + d.MA_TOA + ' · ' + d.B_TEN + r, 'taohd.html', p.devname || ''); } catch (e) {}
   return { ok: true, id: o.dxId };
+}
+/** Dữ liệu hợp đồng từ Tạo HĐ (giá, cọc, đợt 1, khách, bill chuyển khoản) → cột "Dữ liệu hợp đồng" sheet theo dõi check-in,
+ *  để TRA SOÁT THANH TOÁN đối chiếu sao kê. Cùng căn + cùng ngày vào = 1 dòng (đề xuất ở Tạo HĐ rồi ký điện tử không tạo 2 dòng). */
+function kyTdHD_(name, d, who) {
+  const toa = hdClean_(d.MA_TOA).toUpperCase(), phong = hdClean_(d.CAN_HO).toUpperCase();
+  if (!toa || !phong) return;
+  const room = phong + '-' + toa;
+  const dmy = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : String(s || ''); };
+  const so = v => String(v == null ? '' : v).replace(/[^\d]/g, '');
+  const iso = String(d.X_NGAY || d.NGAY_KY || ''), start = dmy(iso), mm = iso.match(/^(\d{4})-(\d{2})/);
+  const lv2 = mm ? 'Tháng ' + (+mm[2]) + '-' + mm[1] : '';
+  const laVN = q => { q = String(q || '').trim(); return !q || /viet\s*nam|^vn$/i.test(q.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd')); };
+  const k1 = { ten: String(d.B_TEN || '').toUpperCase(), ns: dmy(d.B_NGAYSINH), nn: !laVN(d.B_QUOCTICH), gt: String(d.B_GIOI || ''), nuoc: laVN(d.B_QUOCTICH) ? String(d.B_DIACHI || '') : String(d.B_QUOCTICH || ''), han: dmy(d.B_HAN), cccd: '', hc: '' };
+  if (d.B_LOAIGT === 'cccd') k1.cccd = so(d.B_SOGT); else k1.hc = String(d.B_SOGT || '').toUpperCase().replace(/\s/g, '');
+  const khach = [k1], P = d.KHP || {};
+  for (let k = 2; k <= (+d.SO_KH || 1); k++) { const x = P[k] || P[String(k)] || {}; if (!x.ten) continue;
+    const sg = String(x.sogt || '').toUpperCase().replace(/\s/g, '');
+    khach.push({ ten: String(x.ten).toUpperCase(), ns: dmy(x.ns), nn: !laVN(x.qt), gt: String(x.gioi || ''), nuoc: String(x.qt || ''), han: dmy(x.han), cccd: /^\d{9,12}$/.test(sg) ? sg : '', hc: /^\d{9,12}$/.test(sg) ? '' : sg }); }
+  const d1 = d._D1 || {}, T = +so(d.T) || +so(d.GT) || 0, O = +so(d.COC) || 0;
+  let X = +d1.X || 0;
+  if (!X && T && d.X_NGAY && d.Y_NGAY) { const z = Math.round((new Date(d.Y_NGAY) - new Date(d.X_NGAY)) / 864e5) + 1; if (z > 0) X = Math.round(T * z / 30 / 1000) * 1000; }
+  const ck = [].concat(d.CK || []).filter(c => +c.so > 0).map(c => ({ so: +c.so, ngay: String(c.ngay || ''), nd: String(c.nd || '').slice(0, 300) }));
+  const h = { nguon: 'taohd', room: room, start: start, end: dmy(d.NGAY_KT), hetDot1: dmy(d.Y_NGAY), phong: T ? String(T) : '', donGia: so(d.GT), coc: so(d.COC),
+    soNguoi: so(d.SO_NGUOI), dien: so(d.CHI_SO_DIEN), nuoc: so(d._NUOC), dv: so(d._DV), lh: String(d.LH_APP || ''), sdt: String(d.LH_SO || ''),
+    mg: String((d.MG && d.MG.ten) || ''), tpd1: X ? String(X) : '', tong: (X || O) ? String(X + O) : '', khach: khach, ck: ck };
+  const sh = tdSheet_(), n = sh.getLastRow(), v = n > 1 ? sh.getRange(2, 1, n - 1, 12).getDisplayValues() : [];
+  let r = -1;
+  for (let i = v.length - 1; i >= 0; i--) if (v[i][0] === name || (String(v[i][1]).toUpperCase() === room && start && v[i][4] === start && v[i][7] !== 'Đã xoá')) { r = i + 2; break; }
+  if (r < 0) { tdRecord_(name, room, toa, lv2, start, who); r = sh.getLastRow(); }
+  else {   // dòng cũ: giữ bill đã có nếu lần này chưa có bill
+    let cu = {}; try { cu = JSON.parse(v[r - 2][11] || '{}'); } catch (e) {}
+    if (!h.ck.length && cu.ck && cu.ck.length) h.ck = cu.ck;
+    if (v[r - 2][7] === 'Đã xoá') sh.getRange(r, 8).setValue('Chưa kiểm tra');
+  }
+  sh.getRange(r, 12).setValue(JSON.stringify(h).slice(0, 45000));
 }
 /* ---------- TIẾN TRÌNH 1 HỢP ĐỒNG: Đã gửi → Khách xem → Đã ký → Lưu kho → Duyệt check-in → KT thanh toán ---------- */
 function kyCtx_() {

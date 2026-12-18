@@ -226,7 +226,7 @@ function render() {
     + '<div id="khPhu"></div>'
     + '<button class="btn sm ghost" id="bThemKh" style="margin-top:8px">➕ Thêm khách ở cùng (khách 2, 3…)</button>'
     + ' <button class="btn sm" id="bXemTatCa" style="margin-top:8px;display:none">🖼️ Xem tất cả ảnh giấy tờ & đính kèm</button>'
-    + secAnh('cto', '⚡ Ảnh đồng hồ điện') + secAnh('bill', '💸 Ảnh bill chuyển khoản') + secAnh('khac', '📎 Ảnh / giấy tờ khác')
+    + secAnh('cto', '⚡ Ảnh đồng hồ điện') + secAnh('bill', '💸 Ảnh bill chuyển khoản') + '<div id="billKQ" style="margin:-4px 0 10px"></div>' + secAnh('khac', '📎 Ảnh / giấy tờ khác')
     + '<input type="file" id="fAdd" accept="image/*,application/pdf" multiple hidden><input type="file" id="fAddCam" accept="image/*" capture="environment" hidden>'
     + '<label class="chk"><input type="checkbox" id="kemAnh"> Gộp giấy tờ + ảnh vào file PDF hợp đồng (bản scan)</label>'
     + '<div class="hint">Bỏ tick nếu chỉ muốn gửi khách bản hợp đồng để xem trước.</div></div>';
@@ -404,6 +404,7 @@ function ciThieu() {
     if (!x.qt) L.push('Khách ' + k + ': quốc tịch'); if (!x.gioi) L.push('Khách ' + k + ': giới tính'); if (laNN(x.qt) && !x.han) L.push('Khách ' + k + ': hạn lưu trú');
     if (!ANH.some(function (a) { return a.loai === 'gt' && a.kh === k; })) L.push('Khách ' + k + ': ảnh giấy tờ'); }
   if (!D.MA_TOA || !D.CAN_HO) L.push('Căn hộ'); if (!D.NGAY_KY) L.push('Ngày ký'); if (!D.NGAY_KT) L.push('Ngày kết thúc HĐ');
+  ANH.forEach(function (a, i) { if (a.loai === 'bill' && a.src && !(a.bk && +a.bk.so > 0)) L.push('Bill chuyển khoản ' + (billSo(i)) + ': số tiền'); });
   if (D.GT === '') L.push('Giá thuê'); if (D.COC === '') L.push('Tiền cọc'); if (!D.SO_NGUOI) L.push('Số người ở'); if (!D.CHI_SO_DIEN) L.push('Chỉ số điện');
   return L;
 }
@@ -488,7 +489,7 @@ function veAnh() {
   document.querySelectorAll('#thumbs button,[id^="th_"] button').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); ANH.splice(+b.dataset.i, 1); veAnh(); save(); }; });
   document.querySelectorAll('#thumbs [data-v],[id^="th_"] [data-v]').forEach(function (t) { t.onclick = function () { xemAnh(+t.dataset.v); }; });
   if (!ANH.some(function (a) { return a.loai === 'cto'; })) { delete D.CTO_DOC; delete D.CTO_KHAC; }
-  setTimeout(veCto, 0);
+  setTimeout(veCto, 0); setTimeout(veBill, 0);
   var tb = $('bXemTatCa'); if (tb) { tb.style.display = ANH.length ? '' : 'none'; tb.textContent = '🖼️ Xem tất cả ảnh giấy tờ & đính kèm (' + ANH.length + ')'; }
   $('bRead').style.display = ANH.some(laGiayTo) ? '' : 'none';
 }
@@ -501,8 +502,55 @@ function themDinhKem(files, loai, kh) {
       if (/pdf/i.test(f.type) || /\.pdf$/i.test(f.name)) { o.pdf = src; ANH.push(o); return; }
       return LUX_GT.nen(src, 1800, 0.85).then(function (small) { o.src = small; ANH.push(o); });
     });
-  }, Promise.resolve()).then(function () { busy(); veAnh(); save(); if (loai === 'cto') docCongTo();
+  }, Promise.resolve()).then(function () { busy(); veAnh(); save(); if (loai === 'cto') docCongTo(); if (loai === 'bill') docBills();
     if (loai === 'gt') { var kk = kh || 2, a1 = ANH.filter(function (x) { return x.loai === 'gt' && x.kh === kk && x.src; })[0], kp = (D.KHP || {})[kk] || {}; if (a1 && !kp.ten && !kp.sogt) docKhPhu(kk, a1.src); } }).catch(function (e) { busy(); alert('Không nạp được file: ' + (e && e.message || e)); });
+}
+// ===== Ảnh bill chuyển khoản: máy chủ đọc số tiền + ngày + nội dung → nhân viên kiểm tra → gửi kèm đề xuất check-in để TRA SOÁT THANH TOÁN đối chiếu sao kê =====
+var BILL_TIEN_RE = /(\d{1,3}(?:[.,\u00a0\u202f ]\d{3})+)\s*(?:VND|VNĐ|đ|₫|d\b)/i;
+function billDoc(t) {
+  t = String(t || '');
+  var m = t.match(BILL_TIEN_RE) || t.match(/[+]\s*(\d{1,3}(?:[.,]\d{3})+)/) || t.match(/(?:s[ốo]\s*ti[ềe]n|amount)\D{0,12}(\d{1,3}(?:[.,]\d{3})+)/i);
+  var so = m ? +String(m[1]).replace(/\D/g, '') : 0; if (so < 10000) so = 0;
+  var d = t.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/), p2 = function (x) { return ('0' + x).slice(-2); };
+  var ngay = d ? p2(+d[1]) + '/' + p2(+d[2]) + '/' + d[3] : '';
+  var bo = /^(MB|BIDV|VCB|VIETCOMBANK|TECHCOMBANK|ACB|TPBANK|VPBANK|SACOMBANK|AGRIBANK|VIETINBANK|MOMO|ZALOPAY)$|CHUY[ỂE]N\s*TI[ỀE]N|TH[ÀA]NH\s*C[ÔO]NG|GIAO\s*D[ỊI]CH|^\W*$|^\d[\d\s:\/\-]*$|^[\d.,]+\s*(VND|VNĐ)?$/i;
+  var nd = t.split(/\n/).map(function (x) { return x.trim(); }).filter(function (x) { return x && !bo.test(x) && (!m || x.indexOf(m[1]) < 0); }).join(' ').replace(/\s+/g, ' ').slice(0, 300);
+  return { so: so, ngay: ngay, nd: nd };
+}
+function billSo(i) { var n = 0; for (var j = 0; j <= i; j++) if (ANH[j] && ANH[j].loai === 'bill') n++; return n; }
+function billCK() { return ANH.filter(function (a) { return a.loai === 'bill' && a.bk && +a.bk.so > 0; }).map(function (a) { return { so: +a.bk.so, ngay: a.bk.ngay || '', nd: a.bk.nd || '' }; }); }
+function docBills() {
+  if (!window.luxApi) return;
+  var ds = ANH.filter(function (a) { return a.loai === 'bill' && a.src && !a.bk && !a.bkDang; });
+  ds.reduce(function (p, a) {
+    a.bkDang = true; veBill();
+    return p.then(function () { return luxApi('ocranh', auth({ data: a.src, mime: 'image/jpeg' }), true); }).then(function (r) {
+      if (!r || !r.ok) throw new Error((r && (r.msg || r.err)) || 'lỗi');
+      a.bk = billDoc(r.text); a.bk.doc = 1;
+    }).catch(function (e) { a.bk = { so: '', ngay: '', nd: '', loi: String(e && e.message || e) }; }).then(function () { delete a.bkDang; veBill(); save(); });
+  }, Promise.resolve());
+}
+function veBill() {
+  var el = $('billKQ'); if (!el) return;
+  var h = '';
+  ANH.forEach(function (a, i) {
+    if (a.loai !== 'bill' || !a.src) return;
+    var b = a.bk || {}, n = billSo(i);
+    if (a.bkDang) { h += '<div class="hint">🔎 Bill ' + n + ': đang đọc số tiền, ngày…</div>'; return; }
+    h += '<div class="row" style="align-items:flex-end;margin-top:4px"><div><label>Bill ' + n + ' · số tiền' + (b.doc && b.so ? ' <span class="hint">(máy đọc — kiểm tra)</span>' : '') + '</label><input data-bk="' + i + '|so" inputmode="numeric" value="' + (b.so ? fmt(b.so) : '') + '" placeholder="Số tiền khách chuyển"' + (b.so ? '' : ' style="border-color:#dc2626"') + '></div>'
+      + '<div><label>Ngày chuyển</label><input data-bk="' + i + '|ngay" inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy" value="' + esc(b.ngay || '') + '"></div></div>'
+      + (b.loi ? '<div class="hint" style="color:#b45309">⚠️ Không đọc được ảnh bill ' + n + ' — nhập tay số tiền và ngày.</div>' : '');
+  });
+  if (h) h += '<div class="hint">Số tiền + ngày trên từng bill được gửi kèm đề xuất check-in; cuối tháng <b>Tra soát thanh toán</b> đối chiếu với sao kê.</div>';
+  el.innerHTML = h;
+  el.querySelectorAll('[data-bk]').forEach(function (inp) {
+    inp.oninput = function () {
+      var p = inp.dataset.bk.split('|'), a = ANH[+p[0]]; if (!a) return; a.bk = a.bk || { so: '', ngay: '', nd: '' };
+      if (p[1] === 'so') { var v = inp.value.replace(/\D/g, ''); a.bk.so = v ? +v : ''; inp.value = v ? fmt(+v) : ''; inp.style.borderColor = v ? '' : '#dc2626'; }
+      else { var t = inp.value.replace(/[^\d]/g, '').slice(0, 8); inp.value = t.length > 4 ? t.slice(0, 2) + '/' + t.slice(2, 4) + '/' + t.slice(4) : t.length > 2 ? t.slice(0, 2) + '/' + t.slice(2) : t; a.bk.ngay = inp.value; }
+      a.bk.doc = 0; save();
+    };
+  });
 }
 // ===== Ảnh công tơ điện: máy chủ đọc chỉ số (Google OCR) → tự điền nếu ô trống, cảnh báo nếu số nhập tay khác ảnh =====
 function chiSoTuChu(t) {
@@ -810,7 +858,7 @@ function formMG(m) {
     + '<div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm" id="mgLuu">💾 Lưu</button><button class="btn sm ghost" id="mgHuy">Huỷ</button>' + (m.id ? '<button class="btn sm ghost" id="mgXoa" style="margin-left:auto;color:var(--red);border-color:var(--red)">Xoá</button>' : '') + '</div></div>';
 }
 // ===== Gửi link cho khách ký từ xa =====
-function dOut() { return Object.assign({}, D, { KY: undefined, B_TEN: (D.B_TEN || '').toUpperCase(), B_LIENHE: D.LH_SO ? D.LH_APP + ': ' + D.LH_SO : '' }); }
+function dOut() { var d1 = {}; try { d1 = window.LUX_HD_TINH(D) || {}; } catch (e) {} return Object.assign({}, D, { CK: billCK(), _D1: { z: d1.z, X: d1.X, Y: d1.Y, tong: d1.tong }, KY: undefined, B_TEN: (D.B_TEN || '').toUpperCase(), B_LIENHE: D.LH_SO ? D.LH_APP + ': ' + D.LH_SO : '' }); }
 function linkKy(x) { return location.origin + location.pathname.replace(/[^\/]*$/, '') + 'ky.html?s=' + encodeURIComponent(x.id) + '&k=' + encodeURIComponent(x.k); }
 var KY_DS = [];
 // Thanh tiến trình 1 hợp đồng: Đã gửi → Khách xem → Đã ký → Lưu kho → Duyệt check-in → KT thanh toán

@@ -2251,11 +2251,25 @@ function tsVe(){
     +(TS.boQua.length?'<div class="hint">Bỏ qua '+TS.boQua.length+' hợp đồng chưa đọc được khách: '+TS.boQua.slice(0,10).map(function(r){ return esc(r.room); }).join(', ')+(TS.boQua.length>10?'…':'')+'</div>':'')
     +'<div class="row2" style="margin-top:8px;flex-wrap:wrap"><button class="btn o" style="flex:1 1 200px" onclick="tsXuat()">📤 Xuất Excel báo cáo chi tiết</button><button class="btn o" style="flex:1 1 200px" onclick="tsLuu()">💾 Cập nhật trạng thái thanh toán lên danh sách</button></div>'
     +'<div id="tsDS"></div>';
+  var TT0=tsTheoToa(K), td='padding:4px 6px;border-top:1px solid var(--line)';
+  H+='<details class="hdC" style="margin-top:10px"'+(TT0.length>1?' open':'')+'><summary style="cursor:pointer;font-weight:800">🏢 Tổng hợp theo tòa ('+TT0.length+' tòa)</summary><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.8rem;margin-top:6px">'
+    +'<tr style="background:var(--bg2,#f1f5f9)">'+['Tòa','HĐ','Phải thu đợt 1','Bill','Đã về','Lệch','✅ Đạt','⛔ Thiếu / sai','⏳ Chưa SK'].map(function(x,i){ return '<th style="padding:4px 6px;text-align:'+(i?'right':'left')+'">'+x+'</th>'; }).join('')+'</tr>'
+    +TT0.map(function(o){ var l=o.ve-o.can; return '<tr><td style="'+td+'"><b>'+esc(o.toa)+'</b></td><td style="'+td+';text-align:right">'+o.n+'</td><td style="'+td+';text-align:right">'+fm0(o.can)+'</td><td style="'+td+';text-align:right">'+fm0(o.bill)+'</td><td style="'+td+';text-align:right">'+(TT.sk.length?fm0(o.ve):'—')+'</td>'
+      +'<td style="'+td+';text-align:right;color:'+(l<0?'#b91c1c':'#15803d')+'">'+(TT.sk.length?(l>0?'+':'')+fm0(l):'—')+'</td><td style="'+td+';text-align:right">'+(o.dat+o.thua)+'</td><td style="'+td+';text-align:right;color:'+(o.thieu+o.sai?'#b91c1c':'inherit')+'">'+(o.thieu+o.sai)+'</td><td style="'+td+';text-align:right">'+o.chuask+'</td></tr>'; }).join('')
+    +'</table></div></details>';
   // tiền vào trong sao kê (trong khoảng) chưa gắn được hợp đồng nào
   var kr=K.khongRo||[];
   if(kr.length) H+='<details class="hdC" style="margin-top:10px"><summary style="cursor:pointer;font-weight:800">❓ '+kr.length+' khoản tiền vào trong sao kê chưa gắn được hợp đồng nào ('+fm0(kr.reduce(function(a,x){ return a+x.so; },0))+')</summary>'
     +kr.slice(0,200).map(function(x){ return '<div style="font-size:.82rem;border-top:1px solid var(--line);padding:4px 0">'+esc(x.ngay)+' · <b>'+fm0(x.so)+'</b> · '+esc(x.nd||'')+'</div>'; }).join('')+'</details>';
   el.innerHTML=H; tsLoc(TS.loc||'');
+}
+// báo cáo theo tòa: số HĐ, phải thu, bill, đã về, lệch, số HĐ theo kết quả
+function tsTheoToa(K){
+  var M={};
+  K.forEach(function(k){ var t=String(k.room||'').split('-')[1]||'?', o=M[t]||(M[t]={ toa:t, n:0, can:0, bill:0, ve:0, dat:0, thua:0, chuask:0, thieu:0, sai:0 });
+    o.n++; o.can+=k.expAB||0; o.bill+=(k.bills||[]).reduce(function(a,x){ return a+x.b.so; },0);
+    o.ve+=(k.nhan||[]).filter(function(n){ return !n.chiBill; }).reduce(function(a,n){ return a+n.sk.so; },0); o[tsLoai(k)]++; });
+  return Object.keys(M).sort(function(a,b){ return a.localeCompare(b,'vi',{numeric:true}); }).map(function(t){ return M[t]; });
 }
 function tsLoc(l){
   TS.loc=l; var el=document.getElementById('tsDS'); if(!el) return;
@@ -2306,6 +2320,8 @@ function tsXuat(){
       r2.push([k.room,k.ten,k.ngay||'',b.i,b.ngay,b.so||'',String(b.nd||''),{ khop:'Có trong sao kê', khong:'KHÔNG có trong sao kê', chuask:'Chưa có sao kê ngày này', them:'Tiền ghi mã căn (không có bill)' }[b.tt]+(b.bo?' · không tính vào đợt 1 (có thể trùng)':''),(b.yeu?'CHỈ ':'')+(b.theo||''),s&&b.tt!=='chuask'?s.ngay:'',s&&b.tt!=='chuask'?s.so:'',s&&b.tt!=='chuask'?String(s.nd||''):'',s&&b.tt!=='chuask'?String(s.ten||''):'',b.lech==null?'':b.lech]); }); });
     sheet('Chi tiet bill',['Phòng','Khách chính','Ngày vào','Bill','Ngày bill','Số tiền bill','Nội dung trên bill','Đối chiếu sao kê','Khớp theo','Ngày sao kê','Số tiền sao kê','Nội dung sao kê','Người gửi (sao kê)','Lệch'],[11,26,12,6,12,14,40,30,26,12,14,50,24,12], r2,
       function(r){ return [8, /^Có/.test(r[7])&&!/^CHỈ/.test(r[8])?'FF15803D':/^KHÔNG/.test(r[7])?'FFB91C1C':'FFB45309']; });
+    sheet('Theo toa',['Tòa','Số HĐ','Phải thu đợt 1','Tổng bill','Đã về (sao kê)','Lệch (về − phải thu)','Đạt','Đạt - thừa','Thiếu / không có trong sao kê','Sai số liệu HĐ','Chưa có sao kê'],[10,8,16,16,16,18,8,10,14,12,12],
+      tsTheoToa(K).map(function(o){ return [o.toa,o.n,o.can,o.bill,o.ve,o.ve-o.can,o.dat,o.thua,o.thieu,o.sai,o.chuask]; }), function(r){ return r[8]+r[9]?[9,'FFB91C1C']:null; });
     var kr=K.khongRo||[];
     sheet('Tien chua gan HD',['Ngày','Số tiền','Nội dung','Người chuyển'],[12,15,70,26], kr.map(function(x){ return [x.ngay,x.so,String(x.nd||''),String(x.ten||'')]; }));
     return wb.xlsx.writeBuffer().then(function(buf){
