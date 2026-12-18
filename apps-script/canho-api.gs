@@ -83,7 +83,8 @@ function handle_(a, p) {
   if (a === 'khaddst')   return khAddStatus_(p);
   if (a === 'khdemsn')   return khDemSN_(p);
   if (a === 'loaican')   return loaiCanRoute_(p);
-  if (a === 'toads' || a === 'toaluu') return toaRoute_(a, p);   // danh sách mã tòa (hopdong-api.gs)
+  if (a === 'toads' || a === 'toaluu') return toaRoute_(a, p);
+  if (a === 'ocranh') return ocrAnh_(p);                              // đọc chữ trong ảnh (công tơ điện) — hopdong-api.gs   // danh sách mã tòa (hopdong-api.gs)
   if (/^mg(ds|luu|xoa|duyet|hhds|hhluu|hhduyet)$/.test(a)) return mgRoute_(a, p);   // nhân viên môi giới (moigioi-api.gs)
   if (/^ky(tao|xem|ky|luu|ds|lay|huy|khobu)$/.test(a)) return kyRoute_(a, p);   // ký hợp đồng từ xa qua link (kyhd-api.gs)      // mã căn → Studio / 1 phòng ngủ / 2 phòng ngủ (catalog)
   if (a === 'khaddrun')  return khAddRun_(p);

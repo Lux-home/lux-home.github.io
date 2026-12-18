@@ -480,3 +480,30 @@ function toaRoute_(a, p) {
   P.setProperty('lux_toa', JSON.stringify(out));
   return { ok: true, list: out };
 }
+
+
+/* ===== ĐỌC CHỮ TRONG ẢNH (Google Drive OCR) — dùng cho ảnh công tơ điện ở Tạo HĐ =====
+   Ảnh → tạo tạm 1 Google Doc có OCR → lấy chữ → xoá file tạm. Chỉ dùng quyền Drive sẵn có của dự án. */
+function ocrAnh_(p) {
+  const who = roleOf_(p.pw) === 'admin' ? { owner: true } : hdAuth_(p, ['hopdong', 'checkin', 'checkinout']);
+  if (!who) return { ok: false, err: 'noperm', msg: 'Không có quyền' };
+  const b64 = String(p.data || '').replace(/^data:[^,]*,/, '');
+  if (!b64 || b64.length > 8e6) return { ok: false, err: 'anh', msg: 'Ảnh trống hoặc quá lớn' };
+  const mime = /^image\/(jpeg|png|webp)$/.test(String(p.mime || '')) ? p.mime : 'image/jpeg';
+  const tok = ScriptApp.getOAuthToken(), bd = 'luxocr' + Date.now();
+  const meta = JSON.stringify({ name: 'LUX_OCR_TAM_' + Date.now(), mimeType: 'application/vnd.google-apps.document' });
+  const body = Utilities.newBlob('--' + bd + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta + '\r\n--' + bd + '\r\nContent-Type: ' + mime + '\r\n\r\n').getBytes()
+    .concat(Utilities.base64Decode(b64)).concat(Utilities.newBlob('\r\n--' + bd + '--').getBytes());
+  const r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&ocrLanguage=' + encodeURIComponent(p.lang || 'en'), {
+    method: 'post', contentType: 'multipart/related; boundary=' + bd, payload: body, headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return { ok: false, err: 'ocr', msg: r.getContentText().slice(0, 200) };
+  const id = JSON.parse(r.getContentText()).id;
+  let text = '';
+  try {
+    const e = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id + '/export?mimeType=text/plain', { headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true });
+    text = e.getResponseCode() === 200 ? e.getContentText('UTF-8') : '';
+  } finally {
+    try { UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id, { method: 'delete', headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true }); } catch (e2) {}
+  }
+  return { ok: true, text: text.replace(/^\uFEFF/, '').slice(0, 5000) };
+}

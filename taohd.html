@@ -251,7 +251,7 @@ function render() {
     + '<div class="row3"><div><label>Giá thuê / tháng (GT)</label><input class="y" id="GT" inputmode="numeric" placeholder="đồng"></div>'
     + '<div><label>Tiền đặt cọc</label><input class="y" id="COC" inputmode="numeric" placeholder="đồng"></div>'
     + '<div><label>Số người ở</label><input class="y" id="SO_NGUOI" inputmode="numeric"></div></div>'
-    + '<div class="row"><div><label>Chỉ số điện lúc nhận phòng (kWh)</label><input class="y" id="CHI_SO_DIEN" inputmode="decimal"></div><div><label>Nhân viên ký bên A (tên in dưới chữ ký)</label><input id="NV_TEN" autocomplete="off" placeholder="để trống = ghi tay"></div></div>'
+    + '<div class="row"><div><label>Chỉ số điện lúc nhận phòng (kWh)</label><input class="y" id="CHI_SO_DIEN" inputmode="decimal"><div id="ctoMsg" style="font-size:.8rem;margin-top:4px"></div></div><div><label>Nhân viên ký bên A (tên in dưới chữ ký)</label><input id="NV_TEN" autocomplete="off" placeholder="để trống = ghi tay"></div></div>'
     + '<label>Nhân viên môi giới (ghi cuối hợp đồng)</label><div id="mgBox" class="mgl"><div class="hint">Đang tải danh sách…</div></div></div>';
   // 5. Đợt 1
   H += '<div class="card"><h3><span class="n">5</span>Thanh toán đợt 1 (Phụ lục 06)</h3>'
@@ -323,6 +323,7 @@ function gtHint() {
   $('lbSo').textContent = hc ? 'Số hộ chiếu' : 'Số CCCD / Căn cước';
 }
 function onChange(k) {
+  if (k === 'CHI_SO_DIEN') { D.CTO_TU = false; setTimeout(veCto, 0); }
   if (k === 'NGAY_KY' && D.NGAY_KY) { // ngày check-in mặc định = ngày ký
     if (!D.X_NGAY || D._xAuto) { D.X_NGAY = D.NGAY_KY; D._xAuto = true; $('X_NGAY').value = D.X_NGAY; }
   }
@@ -417,6 +418,8 @@ function veAnh() {
   document.querySelectorAll('#thumbs,[id^="th_"]').forEach(function (el) { el.innerHTML = (box[el.id] || []).join(''); });
   document.querySelectorAll('#thumbs button,[id^="th_"] button').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); ANH.splice(+b.dataset.i, 1); veAnh(); save(); }; });
   document.querySelectorAll('#thumbs [data-v],[id^="th_"] [data-v]').forEach(function (t) { t.onclick = function () { xemAnh(+t.dataset.v); }; });
+  if (!ANH.some(function (a) { return a.loai === 'cto'; })) { delete D.CTO_DOC; delete D.CTO_KHAC; }
+  setTimeout(veCto, 0);
   var tb = $('bXemTatCa'); if (tb) { tb.style.display = ANH.length ? '' : 'none'; tb.textContent = '🖼️ Xem tất cả ảnh giấy tờ & đính kèm (' + ANH.length + ')'; }
   $('bRead').style.display = ANH.some(laGiayTo) ? '' : 'none';
 }
@@ -429,7 +432,48 @@ function themDinhKem(files, loai, kh) {
       if (/pdf/i.test(f.type) || /\.pdf$/i.test(f.name)) { o.pdf = src; ANH.push(o); return; }
       return LUX_GT.nen(src, 1800, 0.85).then(function (small) { o.src = small; ANH.push(o); });
     });
-  }, Promise.resolve()).then(function () { busy(); veAnh(); save(); }).catch(function (e) { busy(); alert('Không nạp được file: ' + (e && e.message || e)); });
+  }, Promise.resolve()).then(function () { busy(); veAnh(); save(); if (loai === 'cto') docCongTo(); }).catch(function (e) { busy(); alert('Không nạp được file: ' + (e && e.message || e)); });
+}
+// ===== Ảnh công tơ điện: máy chủ đọc chỉ số (Google OCR) → tự điền nếu ô trống, cảnh báo nếu số nhập tay khác ảnh =====
+function chiSoTuChu(t) {
+  var L = String(t || '').replace(/\r/g, '').split('\n'), out = [];
+  L.forEach(function (ln) {
+    var x = ln.replace(/[Oo]/g, '0').replace(/(\d)\s+(?=\d)/g, '$1');                 // "0 1 2 3 4" → "01234"
+    x = x.replace(/\d+(?:[.,]\d+)?\s*(?:V\b|Hz|A\b|imp|r\/k|vòng|%)/gi, ' ')          // 220V, 50Hz, 10(40)A, 1600imp/kWh
+         .replace(/\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}/g, ' ').replace(/\(\s*\d+\s*\)/g, ' ');
+    var re = /\d+(?:[.,]\d{1,2})?/g, m;
+    while ((m = re.exec(x))) {
+      var v = m[0].replace(',', '.'), nguyen = v.split('.')[0];
+      if (nguyen.length < 3 || nguyen.length > 7) continue;               // số sê-ri công tơ (dài) / số lẻ ngắn: bỏ
+      var diem = (/kwh/i.test(ln) ? 3 : 0) + (nguyen.length >= 4 && nguyen.length <= 6 ? 2 : 0) + (/\./.test(v) ? 1 : 0) - (/^(19|20)\d\d$/.test(nguyen) ? 3 : 0) - (/[A-Z]{2,}\d/.test(ln) ? 2 : 0);
+      out.push({ v: String(+v), d: diem });
+    }
+  });
+  var seen = {}; return out.sort(function (a, b) { return b.d - a.d; }).filter(function (o) { if (seen[o.v]) return false; seen[o.v] = 1; return true; }).slice(0, 4);
+}
+function veCto() {
+  var el = $('ctoMsg'); if (!el) return;
+  var coAnh = ANH.some(function (a) { return a.loai === 'cto' && a.src; });
+  if (!coAnh || !D.CTO_DOC) { el.innerHTML = coAnh && D.CTO_DOC === '' ? '<span style="color:#b45309">⚠️ Chưa đọc được số trên ảnh công tơ — nhập tay và đối chiếu ảnh.</span>' : ''; return; }
+  var nhap = String(D.CHI_SO_DIEN || '').replace(',', '.').trim(), doc = D.CTO_DOC, khac = (D.CTO_KHAC || []).filter(function (x) { return x !== doc; });
+  var giong = nhap && (+nhap === +doc || Math.floor(+nhap) === Math.floor(+doc));
+  el.innerHTML = (!nhap ? '' : giong ? '<span style="color:#15803d;font-weight:700">✅ Khớp ảnh công tơ (' + esc(doc) + ')</span>'
+      : '<span style="color:#b91c1c;font-weight:800">⚠️ Khác ảnh công tơ: máy đọc được ' + esc(doc) + ' kWh</span> <button type="button" class="btn sm ghost" data-cto="' + esc(doc) + '" style="padding:2px 8px">Dùng ' + esc(doc) + '</button>')
+    + (khac.length ? '<div class="hint">Số khác trên ảnh: ' + khac.map(function (x) { return '<a href="javascript:void 0" data-cto="' + esc(x) + '">' + esc(x) + '</a>'; }).join(' · ') + '</div>' : '')
+    + (D.CTO_TU ? '<div class="hint">🤖 Máy đã tự điền từ ảnh — hãy kiểm tra lại với ảnh.</div>' : '');
+  el.querySelectorAll('[data-cto]').forEach(function (b) { b.onclick = function () { D.CHI_SO_DIEN = b.dataset.cto; D.CTO_TU = true; $('CHI_SO_DIEN').value = D.CHI_SO_DIEN; save(); veCto(); }; });
+}
+function docCongTo() {
+  var a = ANH.filter(function (x) { return x.loai === 'cto' && x.src; }).slice(-1)[0], el = $('ctoMsg');
+  if (!a || !window.luxApi) return;
+  if (el) el.innerHTML = '<span class="hint">🔎 Đang đọc chỉ số trên ảnh công tơ…</span>';
+  luxApi('ocranh', auth({ data: a.src, mime: 'image/jpeg' }), true).then(function (r) {
+    if (!r || !r.ok) throw new Error((r && (r.msg || r.err)) || 'lỗi');
+    var ds = chiSoTuChu(r.text);
+    D.CTO_DOC = ds.length ? ds[0].v : ''; D.CTO_KHAC = ds.map(function (x) { return x.v; });
+    if (D.CTO_DOC && !String(D.CHI_SO_DIEN || '').trim()) { D.CHI_SO_DIEN = D.CTO_DOC; D.CTO_TU = true; if ($('CHI_SO_DIEN')) $('CHI_SO_DIEN').value = D.CHI_SO_DIEN; }
+    save(); veCto();
+  }).catch(function (e) { if (el) el.innerHTML = '<span style="color:#b45309">⚠️ Không đọc được ảnh công tơ (' + esc(e && e.message || e) + ') — nhập tay.</span>'; });
 }
 function readFile(f) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = no; r.readAsDataURL(f); }); }
 function themAnh(files) {
