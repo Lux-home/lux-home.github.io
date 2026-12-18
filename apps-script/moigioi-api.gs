@@ -24,7 +24,7 @@ function mgUpsert_(o) {
 function mgPend_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('mg_pend') || '[]'); } catch (e) { return []; } }
 function mgPendSave_(L) { PropertiesService.getScriptProperties().setProperty('mg_pend', JSON.stringify(L.slice(-100))); }
 function mgRoute_(a, p) {
-  const who = roleOf_(p.pw) === 'admin' ? { owner: true } : hdAuth_(p, ['hopdong', 'checkin', 'checkinout']);
+  const who = roleOf_(p.pw) === 'admin' ? { owner: true } : hdAuth_(p, ['hopdong', 'checkin', 'checkinout', 'thanhtoandauvao']);
   if (!who) return { ok: false, err: 'noperm', msg: 'Không có quyền' };
   const nv = who.owner ? null : { ma: who.ma || '', ten: who.ten || '' };
   const cho = () => mgPend_().filter(x => who.owner || (x.who && x.who.ma === nv.ma));

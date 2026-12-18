@@ -67,7 +67,7 @@
 </head>
 <body>
 <div class="top">
-  <a class="back" id="backLink" href="hopdong.html">← Tạo mới + lưu trữ HĐ</a>
+  <a class="back" id="backLink" href="moigioicanho.html">← Môi giới căn hộ</a>
   <div class="brand">LUXHOME<small>HOA HỒNG MÔI GIỚI · COMMISSION</small></div>
 </div>
 <div class="wrap" id="main"><p class="hint">Đang tải…</p></div>
@@ -78,7 +78,7 @@
 <script>
 var PWKEY="luxAdminPw", TOK=(new URLSearchParams(location.search)).get('tok')||'';
 if(!TOK){ try{ if(!localStorage.getItem(PWKEY)) TOK=localStorage.getItem('nv_tok')||''; }catch(e){} }
-if(/[?&]tok=/.test(location.search)) document.getElementById('backLink').href='hopdong.html'+location.search;
+if(/[?&]tok=/.test(location.search)) document.getElementById('backLink').href='moigioicanho.html'+location.search;
 function devId(){ try{ var k=localStorage.getItem('nv_devid'); if(!k){ k=String(Date.now())+Math.random().toString(36).slice(2); localStorage.setItem('nv_devid',k); } return k; }catch(e){ return 'nodev'; } }
 function auth(o){ o=o||{}; if(TOK){ o.tok=TOK; o.dev=devId(); } else o.pw=pw(); return o; }
 var OWNER=false, PEND=[];

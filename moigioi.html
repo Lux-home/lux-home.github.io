@@ -99,7 +99,7 @@
 </head>
 <body>
 <div class="top">
-  <a class="back" id="backLink" href="hopdong.html">← Tạo mới + lưu trữ HĐ</a>
+  <a class="back" id="backLink" href="moigioicanho.html">← Môi giới căn hộ</a>
   <div class="brand">LUXHOME<small>NHÂN VIÊN MÔI GIỚI · BROKERS</small></div>
 </div>
 <div class="wrap" id="main"><p class="hint">Đang tải…</p></div>
@@ -112,7 +112,7 @@
 var PWKEY = "luxAdminPw", TOK = (new URLSearchParams(location.search)).get('tok') || '';
 if (!TOK) { try { if (!localStorage.getItem(PWKEY)) TOK = localStorage.getItem('nv_tok') || ''; } catch (e) {} }
 function $(id) { return document.getElementById(id); }
-if (/[?&]tok=/.test(location.search)) $('backLink').href = 'hopdong.html' + location.search;
+if (/[?&]tok=/.test(location.search)) $('backLink').href = 'moigioicanho.html' + location.search;
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function pw() { try { return localStorage.getItem(PWKEY) || ''; } catch (e) { return ''; } }
 function devId() { try { var k = localStorage.getItem('nv_devid'); if (!k) { k = ((window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random())).replace(/-/g, ''); localStorage.setItem('nv_devid', k); } return k; } catch (e) { return 'nodev'; } }
