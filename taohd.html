@@ -231,7 +231,7 @@ function render() {
     + '<div class="row"><div><label>Ngày ký hợp đồng</label><input class="y" id="NGAY_KY" type="date"></div><div><label>Ngày kết thúc hợp đồng</label><input class="y" id="NGAY_KT" type="date"></div></div>'
     + '<div class="thang" id="segKT"><span class="hint">Thuê:</span><button data-v="1">1 tháng</button><button data-v="2">2 tháng</button><button data-v="3">3 tháng</button><button data-v="6">6 tháng</button><button data-v="12">12 tháng</button></div>'
     + '<div class="hint" id="kyHan" style="margin-top:4px"></div>'
-    + '<div class="row"><div><label>Mã tòa</label><select class="y" id="MA_TOA">' + toaOpts() + '</select></div><div><label>Số căn hộ</label><input class="y" id="CAN_HO" placeholder="vd 301" autocomplete="off"></div></div>'
+    + '<div class="row"><div><label>Mã tòa' + (TOK ? '' : ' <button type="button" id="toaSua" style="margin-left:6px;border:0;background:#e0f2fe;color:#0e7ba8;font-weight:700;border-radius:8px;padding:3px 10px;cursor:pointer;font-size:.8rem">✏️ Sửa / thêm / xoá</button>') + '</label><select class="y" id="MA_TOA">' + toaOpts() + '</select></div><div><label>Số căn hộ</label><input class="y" id="CAN_HO" placeholder="vd 301" autocomplete="off"></div></div>'
     + '<div class="addr" id="addr"></div>'
     + '<label>Loại căn hộ <span class="hint" id="loaiTu" style="font-weight:600"></span></label><div class="seg y" id="segLoai"><button data-v="studio">Studio</button><button data-v="1pn">1 phòng ngủ</button><button data-v="2pn">2 phòng ngủ</button></div>'
     + '<div class="row3"><div><label>Giá thuê / tháng (GT)</label><input class="y" id="GT" inputmode="numeric" placeholder="đồng"></div>'
@@ -714,7 +714,11 @@ $('shShare').onclick = function () {
   navigator.share({ files: [f], title: LAST.name, text: 'Hợp đồng thuê căn hộ LUXHOME' }).catch(function () {});
 };
 
-function start() { loadDraft(); loadIdb().then(function () { render(); }); }
+// ---- Mã tòa: tải bản mới nhất từ máy chủ, Admin sửa / thêm / xoá ----
+function veToa() { var s = $('MA_TOA'); if (!s) return; var v = s.value; s.innerHTML = toaOpts(); s.value = v; if (typeof toa === 'function' && D && D.MA_TOA) { try { toa(); } catch (e) {} } }
+document.addEventListener('click', function (e) { if (e.target && e.target.id === 'toaSua') { e.preventDefault(); luxToaQuanLy(auth, veToa); } });
+
+function start() { luxToaTai(auth, veToa); loadDraft(); loadIdb().then(function () { render(); }); }
 if (!TOK && !pw()) showLogin(); else start();
 if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
 </script>

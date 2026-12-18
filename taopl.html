@@ -156,7 +156,7 @@ function render() {
     + '<div class="row">' + f('NGAY_HD', 'Ngày ký hợp đồng gốc', { type: 'date' }) + f('NGAY_PL', 'Ngày ký phụ lục', { type: 'date' }) + '</div></div>';
   H += '<div class="card"><h3><span class="n">3</span>Bên B (khách thuê)</h3>' + f('B_TEN', 'Họ và tên') + '<div class="row">' + f('B_SOGT', 'Hộ chiếu / CCCD số') + f('B_QUOCTICH', 'Quốc tịch') + '</div>'
     + '<div class="row"><div><label for="LH_APP">Kênh liên lạc</label><select id="LH_APP"><option>Zalo</option><option>WhatsApp</option><option>WeChat</option><option>Telegram</option><option>Điện thoại</option></select></div>' + f('LH_SO', 'Số / tài khoản') + '</div></div>';
-  H += '<div class="card"><h3><span class="n">4</span>Căn hộ</h3><div class="row"><div><label for="MA_TOA">Mã tòa</label><select id="MA_TOA" class="y">' + toaOpts() + '</select></div>' + f('CAN_HO', 'Số căn hộ', { y: true, ph: 'VD: 301' }) + '</div><div class="addr" id="addr"></div></div>';
+  H += '<div class="card"><h3><span class="n">4</span>Căn hộ</h3><div class="row"><div><label for="MA_TOA">Mã tòa' + (TOK ? '' : ' <button type="button" id="toaSua" style="margin-left:6px;border:0;background:#e0f2fe;color:#0e7ba8;font-weight:700;border-radius:8px;padding:3px 10px;cursor:pointer;font-size:.8rem">✏️ Sửa / thêm / xoá</button>') + '</label><select id="MA_TOA" class="y">' + toaOpts() + '</select></div>' + f('CAN_HO', 'Số căn hộ', { y: true, ph: 'VD: 301' }) + '</div><div class="addr" id="addr"></div></div>';
   H += '<div class="card"><h3><span class="n">5</span>Gia hạn & đơn giá <span class="legend">bảng Điều 2</span></h3>'
     + '<label>Gia hạn thêm</label><div class="seg y" id="segThang"><button data-v="1">1 tháng</button><button data-v="2">2 tháng</button><button data-v="3">3 tháng</button><button data-v="6">6 tháng</button><button data-v="12">12 tháng</button></div>'
     + '<div class="row3">' + f('THANG', 'Số tháng', { num: true, y: true }) + f('TU', 'Từ ngày (bắt đầu)', { type: 'date', y: true }) + f('DEN', 'Đến ngày (kết thúc mới)', { type: 'date', y: true }) + '</div>'
@@ -350,7 +350,11 @@ $('sheet').onclick = function (e) { if (e.target === $('sheet')) $('sheet').clas
 $('shOpen').onclick = function () { if (LAST) window.open(LAST.url, '_blank'); };
 $('shDown').onclick = function () { if (!LAST) return; var a = document.createElement('a'); a.href = LAST.url; a.download = LAST.name; document.body.appendChild(a); a.click(); a.remove(); };
 $('shShare').onclick = function () { if (!LAST) return; var fl = new File([LAST.blob], LAST.name, { type: 'application/pdf' }); navigator.share({ files: [fl], title: LAST.name, text: 'Phụ lục gia hạn hợp đồng LUXHOME' }).catch(function () {}); };
-function start() { load(); render(); }
+// ---- Mã tòa: tải bản mới nhất từ máy chủ, Admin sửa / thêm / xoá ----
+function veToa() { var s = $('MA_TOA'); if (!s) return; var v = s.value; s.innerHTML = toaOpts(); s.value = v; if (typeof toa === 'function' && D && D.MA_TOA) { try { toa(); } catch (e) {} } }
+document.addEventListener('click', function (e) { if (e.target && e.target.id === 'toaSua') { e.preventDefault(); luxToaQuanLy(auth, veToa); } });
+
+function start() { luxToaTai(auth, veToa); load(); render(); }
 if (!TOK && !pw()) showLogin(); else start();
 if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
 </script>

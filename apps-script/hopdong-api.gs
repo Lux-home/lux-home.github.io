@@ -454,3 +454,29 @@ function ltLienHe_(p) {
   try { C.put(k, JSON.stringify(map), 21600); } catch (e) {}
   return { ok: true, map: map };
 }
+
+
+/* ===== Danh sách MÃ TÒA (Tạo HĐ / PLHĐ): [mã, địa chỉ]. Lưu ở Script Property 'lux_toa'.
+   Trống = app dùng danh sách mặc định trong taohd-toa.js. Chỉ Admin được sửa. ===== */
+function toaRoute_(a, p) {
+  const isAdmin = roleOf_(p.pw) === 'admin';
+  const who = isAdmin ? { owner: true } : hdAuth_(p, ['hopdong', 'checkin', 'checkinout']);
+  if (!who) return { ok: false, err: 'noperm', msg: 'Không có quyền' };
+  const P = PropertiesService.getScriptProperties();
+  const doc = () => { try { return JSON.parse(P.getProperty('lux_toa') || '[]'); } catch (e) { return []; } };
+  if (a === 'toads') return { ok: true, list: doc() };
+  if (!isAdmin) return { ok: false, err: 'noperm', msg: 'Chỉ Admin được sửa danh sách tòa' };
+  let L = p.list;
+  if (typeof L === 'string') { try { L = JSON.parse(L); } catch (e) { L = null; } }
+  if (!Array.isArray(L) || !L.length) return { ok: false, err: 'bad', msg: 'Danh sách trống' };
+  const seen = {}, out = [];
+  for (const t of L) {
+    const ma = String((t && t[0]) || '').trim().slice(0, 20), dc = String((t && t[1]) || '').trim().slice(0, 300);
+    if (!ma || !dc) return { ok: false, err: 'bad', msg: 'Thiếu mã hoặc địa chỉ' };
+    if (seen[ma.toUpperCase()]) return { ok: false, err: 'bad', msg: 'Trùng mã tòa ' + ma };
+    seen[ma.toUpperCase()] = 1; out.push([ma, dc]);
+  }
+  if (out.length > 300) return { ok: false, err: 'bad', msg: 'Quá nhiều tòa' };
+  P.setProperty('lux_toa', JSON.stringify(out));
+  return { ok: true, list: out };
+}
