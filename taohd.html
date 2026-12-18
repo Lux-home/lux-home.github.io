@@ -303,7 +303,7 @@ function seg(id, val, cb) {
 }
 function gtHint() {
   var hc = D.B_LOAIGT !== 'cccd';
-  $('gtHint').textContent = hc ? 'Chụp rõ TRANG THÔNG TIN hộ chiếu (có 2 dòng chữ <<< ở cuối trang). Máy sẽ đọc họ tên, số hộ chiếu, quốc tịch, ngày sinh.'
+  $('gtHint').textContent = hc ? 'Ảnh số 1: chụp rõ TRANG THÔNG TIN hộ chiếu (có 2 dòng chữ <<< ở cuối trang) — máy chỉ đọc ảnh này (họ tên, số hộ chiếu, quốc tịch, ngày sinh). Ảnh 2, 3… (visa, dấu nhập cảnh…) là ảnh phụ, vẫn đính kèm đầu hợp đồng.'
                                : 'Chụp rõ MẶT CÓ MÃ QR của CCCD/Căn cước. Máy sẽ đọc số CCCD, họ tên, ngày sinh, địa chỉ.';
   $('lbSo').textContent = hc ? 'Số hộ chiếu' : 'Số CCCD / Căn cước';
 }
@@ -363,7 +363,7 @@ function veKhPhu() {
 }
 function veAnh() {
   var tile = function (a, i) { return a.pdf ? '<div class="th pdf"><b>📄</b>' + esc((a.name || 'PDF').slice(0, 28)) + '<span class="tag">' + TEN_LOAI[a.loai] + '</span><button data-i="' + i + '">×</button></div>'
-                                         : '<div class="th"><img src="' + a.src + '"><span class="tag">' + (a.loai === 'gt' ? 'Khách ' + a.kh : TEN_LOAI[a.loai]) + '</span><button data-i="' + i + '">×</button></div>'; };
+                                         : '<div class="th"><img src="' + a.src + '"><span class="tag">' + (a.loai === 'gt' ? 'Khách ' + a.kh : (a.loai === 'hc' || a.loai === 'cccd') ? (ANH.filter(function (x) { return x.loai === a.loai && x.src; })[0] === a ? '① ' + TEN_LOAI[a.loai] + ' · đọc' : 'Ảnh phụ') : TEN_LOAI[a.loai]) + '</span><button data-i="' + i + '">×</button></div>'; };
   var box = {};
   ANH.forEach(function (a, i) { var id = laGiayTo(a) ? 'thumbs' : 'th_' + a.loai + (a.loai === 'gt' ? a.kh : ''); (box[id] = box[id] || []).push(tile(a, i)); });
   document.querySelectorAll('#thumbs,[id^="th_"]').forEach(function (el) { el.innerHTML = (box[el.id] || []).join(''); });
