@@ -120,7 +120,7 @@ function kyVaoKho_(o, f, im) {
   if (!pl && !im) { try { tdRecord_(name, room, toa, lv2, ngay[3] + '/' + ngay[2] + '/' + ngay[1], 'Ký điện tử · ' + (by.ten || '')); } catch (e) {} }
   o.khoPath = path; o.khoAt = kyNow_(); kyWrite_(o);
   let deXuat = '';
-  if (!pl && !im) { try { deXuat = kyDeXuatCheckin_(o, name); } catch (e) { deXuat = ''; } }
+  if (!pl && !im) { try { deXuat = kyDeXuatCheckin_(o, name); if (o.dxId) kyWrite_(o); } catch (e) { deXuat = ''; } }
   const txt = (pl ? 'Phụ lục' : 'Hợp đồng') + ' ký điện tử ' + String(o.ma).replace(/^PL /, '') + ' · ' + o.ten + ' đã lưu vào Kho HĐ (' + path + ')' + (pl ? '' : deXuat ? ' — đã tạo đề xuất check-in, chờ duyệt' : ' — cần kiểm tra để check-in');
   if (im) return path;
   try { feedAdd_('kyluu', txt, by.ten || ''); } catch (e) {}
@@ -158,7 +158,61 @@ function kyDeXuatCheckin_(o, fileName) {
     note: 'Tự tạo khi khách ký link ' + (o.signedAt || ''), tgN: 1 };
   p.id = KP_PREFIX + now + '_' + Math.random().toString(36).slice(2, 7);
   kpSave_(p);
+  o.dxId = p.id;
   return ' (thiếu: ' + thieu.join(', ') + ')';
+}
+/* ---------- TIẾN TRÌNH 1 HỢP ĐỒNG: Đã gửi → Khách xem → Đã ký → Lưu kho → Duyệt check-in → KT thanh toán ---------- */
+function kyCtx_() {
+  let reg = {}; try { reg = JSON.parse(PropertiesService.getScriptProperties().getProperty('khadd_reg') || '{}'); } catch (e) {}
+  const td = {}; try { const sh = tdSheet_(), n = sh.getLastRow(); if (n > 1) sh.getRange(2, 1, n - 1, 8).getDisplayValues().forEach(r => { td[r[0]] = r[7]; }); } catch (e) {}
+  const kp = {}; try { kpAll_().forEach(x => { kp[x.id] = x.status; }); } catch (e) {}
+  return { reg: reg, td: td, kp: kp };
+}
+function kyTienTrinh_(o, ctx) {
+  const f = o.pdfName || '', r = ctx.reg[f], tdSt = ctx.td[f] || '';
+  const ci = !!r;                                                           // khách đã vào file QUAN LY KHACH HANG (bước ①)
+  const tt = !!(ctx.reg[f + '#pay'] || (r && !r.step) || tdSt === 'Đạt');   // đã KT thanh toán đợt 1 (bước ② / sao kê đạt)
+  const dx = o.dxId ? (ctx.kp[o.dxId] || (ci ? 'duyet' : '')) : '';         // đề xuất check-in: cho / duyet / tuchoi / loi
+  return { ci: ci, tt: tt, dx: dx, tdSt: tdSt };
+}
+/** HĐ ký TRÊN MÁY (Xuất PDF có chữ ký điện tử / ký tay rồi xuất): lưu PDF lên máy chủ → cùng chuỗi tự động như ký qua link
+ *  (Kho HĐ, danh sách kiểm tra check-in, đề xuất Bổ sung khách check-in, chuông + tin báo). */
+function kyLuuMay_(p) {
+  const who = hdAuth_(p, ['hopdong']);
+  if (!who) return { ok: false, err: 'noperm', msg: 'Không có quyền' };
+  const d = typeof p.d === 'string' ? JSON.parse(p.d) : (p.d || {});
+  if (!d.B_TEN || !d.CAN_HO || !d.MA_TOA) return { ok: false, err: 'need', msg: 'Thiếu tên khách / căn hộ / mã tòa' };
+  const b64 = String(p.pdf || '').replace(/^data:[^,]*,/, ''); if (!b64 || b64.length > 30e6) return { ok: false, err: 'pdf', msg: 'File PDF trống hoặc quá lớn' };
+  const bo = s => String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const name = bo(p.name) || 'HD.pdf';
+  const P = PropertiesService.getScriptProperties(), key = 'kym_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, name)).slice(0, 22);
+  const cu = P.getProperty(key);
+  if (cu && !p.force) { const oc = kyRead_(cu); if (oc && oc.khoPath) return { ok: true, exists: true, path: oc.khoPath, msg: 'Hợp đồng này đã được lưu trước đó' }; }
+  const pl = d.LOAI_VB === 'pl';
+  const o = { id: Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyMMdd') + kyRand_(8), k: kyRand_(24), t: Date.now(), at: kyNow_(),
+    het: '', by: { ma: who.ma, ten: who.ten }, ma: (pl ? 'PL ' : '') + d.CAN_HO + '-' + d.MA_TOA, ten: String(d.B_TEN || ''), d: d, song: !!d.SONG, kyA: {},
+    status: 'daky', signedAt: kyNow_(), tKy: Date.now(), may: true, xem: '' };
+  const f = kyFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(b64), 'application/pdf', name));
+  o.pdfId = f.getId(); o.pdfName = name; kyWrite_(o); P.setProperty(key, o.id);
+  try { nkAppend_(who.ma, who.ten, 'Lưu HĐ ký trên máy vào Kho HĐ', o.ma + ' · ' + o.ten, 'taohd.html', p.devname || ''); } catch (e) {}
+  kyVaoKho_(o, f);
+  return { ok: true, path: o.khoPath || '', dx: !!o.dxId };
+}
+/** Email báo cáo hằng ngày: HĐ ký điện tử đã lưu kho quá 24 giờ mà khách chưa vào file QUAN LY KHACH HANG */
+function kyChoCheckin_() {
+  const out = [], ctx = kyCtx_(), it = kyFolder_().getFilesByType('application/json'), now = Date.now();
+  while (it.hasNext()) {
+    const fj = it.next();
+    if (now - fj.getLastUpdated().getTime() > 60 * 864e5) continue;
+    try {
+      const o = JSON.parse(fj.getBlob().getDataAsString('UTF-8'));
+      if (o.status !== 'daky' || !o.khoPath || /^PL /.test(o.ma || '')) continue;
+      const t = kyTienTrinh_(o, ctx), tKy = o.tKy || o.t || 0;
+      if (t.ci || now - tKy < 864e5) continue;
+      out.push({ ma: o.ma, ten: o.ten, ky: o.signedAt || '', by: (o.by || {}).ten || '', may: !!o.may, dx: t.dx, gio: Math.floor((now - tKy) / 36e5) });
+    } catch (e) {}
+  }
+  return out.sort((a, b) => b.gio - a.gio);
 }
 /** Admin: chép các HĐ / PL đã ký trước đây (đã có PDF, chưa vào kho) vào Kho HĐ — không gửi thông báo. */
 function kyKhoBu_(p) {
@@ -179,14 +233,16 @@ function kyKhoBu_(p) {
 function kyDs_(p) {
   const who = hdAuth_(p, ['hopdong']);
   if (!who) return { ok: false, err: 'noperm' };
-  const out = [], it = kyFolder_().getFilesByType('application/json');
+  const out = [], it = kyFolder_().getFilesByType('application/json'), ctx = kyCtx_();
   const fs = []; while (it.hasNext()) { const f = it.next(); fs.push(f); }
   fs.sort((a, b) => b.getLastUpdated() - a.getLastUpdated());
   fs.slice(0, 40).forEach(f => {
     try {
       const o = JSON.parse(f.getBlob().getDataAsString('UTF-8'));
       if (!who.owner && o.by && o.by.ma !== who.ma) return;      // nhân viên chỉ thấy phiên mình tạo
+      const tt = kyTienTrinh_(o, ctx);
       out.push({ id: o.id, k: o.k, ma: o.ma, ten: o.ten, at: o.at, het: o.het, status: o.status, signedAt: o.signedAt || '', xem: o.xem || '', by: (o.by || {}).ten || '',
+        may: !!o.may, dx: tt.dx, ci: tt.ci, tt: tt.tt,
         pdf: o.pdfId ? 'https://drive.google.com/file/d/' + o.pdfId + '/view' : '', kho: o.khoPath || '' });
     } catch (e) {}
   });
@@ -212,6 +268,7 @@ function kyRoute_(a, p) {
   if (a === 'kyxem') return kyXem_(p);
   if (a === 'kyky')  return withLock_(() => kyKy_(p));
   if (a === 'kykhobu') return kyKhoBu_(p);
+  if (a === 'kyluumay') return withLock_(() => kyLuuMay_(p));
   if (a === 'kyluu') return kyLuu_(p);
   if (a === 'kyds')  return kyDs_(p);
   if (a === 'kylay') return kyLay_(p);

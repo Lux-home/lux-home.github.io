@@ -175,6 +175,19 @@ function bcGuiBaoCao_() {
       + td(o.qlkh ? '✅ Đã nhập' : '❌ CHƯA NHẬP', 'font-weight:bold;color:' + (o.qlkh ? '#15803d' : '#b91c1c')) + '</tr>'));
   }
 
+  // ---- 0b. HĐ ký điện tử đã lưu kho > 24 giờ mà chưa duyệt check-in ----
+  try {
+    const cho = kyChoCheckin_();
+    if (cho.length) {
+      h += '<h3 style="margin:14px 0 6px;color:#b45309">✍️ HỢP ĐỒNG ĐÃ KÝ CHỜ CHECK-IN QUÁ 24 GIỜ (' + cho.length + ')</h3>'
+        + '<p style="margin:0 0 6px;color:#b45309">Đề xuất "Bổ sung khách check-in" đã tạo sẵn — Admin mở app → Check-out và Check-in → duyệt.</p>';
+      const DX = { cho: '⏳ Chờ duyệt', tuchoi: '✕ Đã từ chối', loi: '⚠️ Lỗi ghi file', duyet: '✅ Đã duyệt' };
+      h += bang(['Mã căn', 'Khách', 'Ký lúc', 'Nhân viên', 'Cách ký', 'Đề xuất check-in', 'Đã chờ'], cho.map(o =>
+        '<tr>' + td(o.ma, 'font-weight:bold') + td(o.ten) + td(o.ky) + td(o.by) + td(o.may ? 'Ký trên máy' : 'Link ký') + td(DX[o.dx] || 'Chưa có', 'font-weight:bold')
+        + td(o.gio + ' giờ', 'color:#b91c1c;font-weight:bold') + '</tr>'));
+    }
+  } catch (err) {}
+
   h += '<h3 style="margin:14px 0 6px;color:#0e7ba8">🛎️ CHECK-IN / CHECK-OUT ' + (kyChu ? kyChu.toUpperCase() : '') + '</h3>';
   if (!truoc) {
     h += '<p style="color:#555">Hệ thống vừa bắt đầu theo dõi — số liệu check-in/check-out sẽ có từ báo cáo ngày mai.</p>';

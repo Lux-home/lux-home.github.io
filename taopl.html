@@ -101,6 +101,7 @@
   <div class="hint" id="shInfo"></div>
   <button class="btn gold" id="shShare">📤 Gửi cho khách (Zalo / WhatsApp / WeChat…)</button>
   <button class="btn" id="shOpen">👁 Xem phụ lục</button>
+  <button class="btn" id="shLuu" style="background:#15803d">📁 Lưu vào Kho HĐ</button>
   <button class="btn ghost" id="shDown">⬇️ Tải file PDF về máy</button>
   <button class="btn ghost" id="shClose">Đóng</button>
 </div></div>
@@ -250,6 +251,8 @@ function xuat() {
     $('shInfo').textContent = (!D.SONG ? 'Bản tiếng Việt' : D.LANG2 === 'ru' ? 'Bản song ngữ Việt – Nga' : 'Bản song ngữ Việt – Anh') + ' · ' + Math.round(blob.size / 1024) + ' KB';
     var fl = null; try { fl = new File([blob], LAST.name, { type: 'application/pdf' }); } catch (e) {}
     $('shShare').style.display = (fl && navigator.canShare && navigator.canShare({ files: [fl] })) ? '' : 'none';
+    if ($('shLuu')) { $('shLuu').disabled = false; $('shLuu').textContent = '📁 Lưu vào Kho HĐ'; }
+    if ($('shLuu')) { $('shLuu').disabled = false; $('shLuu').textContent = '📁 Lưu vào Kho HĐ'; }
     $('sheet').classList.add('show');
     if (window.luxNvLog) luxNvLog('taopl', 'Tạo PLHĐ ' + LAST.name);
   }).catch(function (e) { busy(); alert('Không tạo được PDF: ' + (e && e.message || e)); });
@@ -348,6 +351,20 @@ $('bReset').onclick = function () { if (!confirm('Xóa dữ liệu đang nhập 
 $('shClose').onclick = function () { $('sheet').classList.remove('show'); };
 $('sheet').onclick = function (e) { if (e.target === $('sheet')) $('sheet').classList.remove('show'); };
 $('shOpen').onclick = function () { if (LAST) window.open(LAST.url, '_blank'); };
+// ---- Lưu hợp đồng ký TRÊN MÁY vào Kho HĐ + gửi check-in (cùng chuỗi tự động như ký qua link) ----
+$('shLuu').onclick = function () {
+  if (!LAST || !LAST.blob) return;
+  var b = $('shLuu'); b.disabled = true; b.textContent = '⏳ Đang lưu vào Kho HĐ…';
+  var r = new FileReader();
+  r.onload = function () {
+    luxApi('kyluumay', auth({ pdf: String(r.result).split(',')[1], d: JSON.stringify(dOut()), name: LAST.name }), true).then(function (x) {
+      if (!x || !x.ok) throw new Error((x && (x.msg || x.err)) || 'lỗi máy chủ');
+      b.textContent = x.exists ? '📁 Đã lưu trước đó: ' + x.path : '✅ Đã lưu: ' + x.path + (x.dx ? ' · đã gửi check-in' : '');
+      if (typeof taiDsKy === 'function') taiDsKy();
+    }).catch(function (e) { b.disabled = false; b.textContent = '📁 Lưu vào Kho HĐ'; alert('Chưa lưu được: ' + (e && e.message || e)); });
+  };
+  r.readAsDataURL(LAST.blob);
+};
 $('shDown').onclick = function () { if (!LAST) return; var a = document.createElement('a'); a.href = LAST.url; a.download = LAST.name; document.body.appendChild(a); a.click(); a.remove(); };
 $('shShare').onclick = function () { if (!LAST) return; var fl = new File([LAST.blob], LAST.name, { type: 'application/pdf' }); navigator.share({ files: [fl], title: LAST.name, text: 'Phụ lục gia hạn hợp đồng LUXHOME' }).catch(function () {}); };
 // ---- Mã tòa: tải bản mới nhất từ máy chủ, Admin sửa / thêm / xoá ----

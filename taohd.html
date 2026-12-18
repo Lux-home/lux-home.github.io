@@ -125,6 +125,7 @@
   <div class="hint" id="shInfo"></div>
   <button class="btn gold" id="shShare">📤 Gửi cho khách (Zalo / WhatsApp / WeChat…)</button>
   <button class="btn" id="shOpen">👁 Xem hợp đồng</button>
+  <button class="btn" id="shLuu" style="background:#15803d">📁 Lưu vào Kho HĐ + gửi check-in</button>
   <button class="btn ghost" id="shDown">⬇️ Tải file PDF về máy</button>
   <button class="btn ghost" id="shClose">Đóng</button>
 </div></div>
@@ -582,6 +583,7 @@ function xuat() {
     $('shInfo').textContent = (!D.SONG ? 'Bản tiếng Việt' : D.LANG2 === 'ru' ? 'Bản song ngữ Việt – Nga' : 'Bản song ngữ Việt – Anh') + ' · ' + Math.round(blob.size / 1024) + ' KB · ' + (D.KY && (D.KY.b || D.KY.chu || D.KY.nv) ? 'đã có chữ ký điện tử.' : 'in ra, khách chỉ cần ký tay.');
     var f = null; try { f = new File([blob], LAST.name, { type: 'application/pdf' }); } catch (e) {}
     $('shShare').style.display = (f && navigator.canShare && navigator.canShare({ files: [f] })) ? '' : 'none';
+    if ($('shLuu')) { $('shLuu').style.display = ''; $('shLuu').disabled = false; $('shLuu').textContent = '📁 Lưu vào Kho HĐ + gửi check-in'; }
     $('sheet').classList.add('show');
     if (window.luxNvLog) luxNvLog('taohd', 'Tạo HĐ ' + LAST.name);
   }).catch(function (e) { busy(); alert('Không tạo được PDF: ' + (e && e.message || e)); });
@@ -673,6 +675,7 @@ function ganLich() {
       $('shName').textContent = '✅ ' + LAST.name; $('shInfo').textContent = (!D.SONG ? 'Tiếng Việt' : D.LANG2 === 'ru' ? 'Song ngữ Việt – Nga' : 'Song ngữ Việt – Anh') + ' · ' + Math.round(blob.size / 1024) + ' KB';
       var fl = null; try { fl = new File([blob], LAST.name, { type: 'application/pdf' }); } catch (e) {}
       $('shShare').style.display = (fl && navigator.canShare && navigator.canShare({ files: [fl] })) ? '' : 'none';
+      if ($('shLuu')) $('shLuu').style.display = 'none';      // lịch thanh toán: không phải hợp đồng → không lưu kho
       $('sheet').classList.add('show');
     }).catch(function (e) { busy(); alert('Không tạo được PDF: ' + (e && e.message || e)); });
   };
@@ -740,6 +743,24 @@ function formMG(m) {
 function dOut() { return Object.assign({}, D, { KY: undefined, B_TEN: (D.B_TEN || '').toUpperCase(), B_LIENHE: D.LH_SO ? D.LH_APP + ': ' + D.LH_SO : '' }); }
 function linkKy(x) { return location.origin + location.pathname.replace(/[^\/]*$/, '') + 'ky.html?s=' + encodeURIComponent(x.id) + '&k=' + encodeURIComponent(x.k); }
 var KY_DS = [];
+// Thanh tiến trình 1 hợp đồng: Đã gửi → Khách xem → Đã ký → Lưu kho → Duyệt check-in → KT thanh toán
+function tienTrinh(x) {
+  if (x.status === 'huy') return '';
+  var dk = x.status === 'daky', B = [
+    [x.may ? 'Ký trên máy' : 'Đã gửi link', true],
+    x.may ? null : ['Khách xem', !!x.xem || dk],
+    ['Đã ký', dk],
+    ['Lưu kho', !!x.kho],
+    [x.dx === 'cho' ? 'Chờ duyệt check-in' : x.dx === 'tuchoi' ? 'Check-in bị từ chối' : x.dx === 'loi' ? 'Lỗi ghi file' : 'Đã check-in', !!x.ci, x.dx === 'tuchoi' || x.dx === 'loi'],
+    ['KT thanh toán', !!x.tt]
+  ].filter(Boolean), dang = -1;
+  for (var i = 0; i < B.length; i++) if (!B[i][1]) { dang = i; break; }
+  return '<div style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px">' + B.map(function (b, i) {
+    var mau = b[2] ? 'background:#fee2e2;color:#b91c1c;border-color:#fca5a5' : b[1] ? 'background:#dcfce7;color:#15803d;border-color:#86efac'
+      : i === dang ? 'background:#fef3c7;color:#b45309;border-color:#fcd34d' : 'background:transparent;color:#94a3b8;border-color:#e2e8f0';
+    return '<span style="font-size:.72rem;font-weight:800;border:1px solid;border-radius:999px;padding:2px 8px;' + mau + '">' + (b[1] ? '✓ ' : i === dang ? '● ' : '') + b[0] + '</span>';
+  }).join('<span style="color:#cbd5e1;font-size:.7rem;align-self:center">›</span>') + '</div>';
+}
 function veLink() {
   var el = $('kyLink'); if (!el) return;
   var TT = { cho: ['⏳ Chờ khách ký', '#b45309'], daky: ['✅ Đã ký', '#15803d'], huy: ['✖ Đã huỷ', '#777'] };
@@ -747,6 +768,7 @@ function veLink() {
   el.innerHTML = DS.length ? DS.map(function (x) { var i = KY_DS.indexOf(x);
     var t = TT[x.status] || ['', '#333'];
     return '<div style="border-top:1px solid var(--line);padding:8px 0;font-size:.88rem"><b>' + esc(x.ma || '') + '</b> · ' + esc(x.ten || '') + ' <span style="color:' + t[1] + ';font-weight:800">' + t[0] + (x.signedAt ? ' ' + esc(x.signedAt) : '') + '</span>'
+      + tienTrinh(x)
       + '<div class="hint">Tạo ' + esc(x.at) + (x.by ? ' · ' + esc(x.by) : '') + (x.xem ? ' · khách mở link ' + esc(x.xem) : ' · khách chưa mở') + (x.kho ? ' · <b style="color:#15803d">📁 Đã lưu Kho HĐ: ' + esc(x.kho) + '</b>' : '') + (x.status === 'cho' ? ' · hết hạn ' + esc(x.het) : '') + '</div>'
       + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'
       + (x.status === 'cho' ? '<button class="btn sm ghost" data-kl="' + i + '">🔗 Gửi lại link</button><button class="btn sm ghost" data-kh="' + i + '">Huỷ link</button>' : '')
@@ -806,6 +828,20 @@ $('bReset').onclick = function () { if (!confirm('Xóa toàn bộ dữ liệu đ
 $('shClose').onclick = function () { $('sheet').classList.remove('show'); };
 $('sheet').onclick = function (e) { if (e.target === $('sheet')) $('sheet').classList.remove('show'); };
 $('shOpen').onclick = function () { if (LAST) window.open(LAST.url, '_blank'); };
+// ---- Lưu hợp đồng ký TRÊN MÁY vào Kho HĐ + gửi check-in (cùng chuỗi tự động như ký qua link) ----
+$('shLuu').onclick = function () {
+  if (!LAST || !LAST.blob) return;
+  var b = $('shLuu'); b.disabled = true; b.textContent = '⏳ Đang lưu vào Kho HĐ…';
+  var r = new FileReader();
+  r.onload = function () {
+    luxApi('kyluumay', auth({ pdf: String(r.result).split(',')[1], d: JSON.stringify(dOut()), name: LAST.name }), true).then(function (x) {
+      if (!x || !x.ok) throw new Error((x && (x.msg || x.err)) || 'lỗi máy chủ');
+      b.textContent = x.exists ? '📁 Đã lưu trước đó: ' + x.path : '✅ Đã lưu: ' + x.path + (x.dx ? ' · đã gửi check-in' : '');
+      if (typeof taiDsKy === 'function') taiDsKy();
+    }).catch(function (e) { b.disabled = false; b.textContent = '📁 Lưu vào Kho HĐ + gửi check-in'; alert('Chưa lưu được: ' + (e && e.message || e)); });
+  };
+  r.readAsDataURL(LAST.blob);
+};
 $('shDown').onclick = function () { if (!LAST) return; var a = document.createElement('a'); a.href = LAST.url; a.download = LAST.name; document.body.appendChild(a); a.click(); a.remove(); };
 $('shShare').onclick = function () {
   if (!LAST) return; var f = new File([LAST.blob], LAST.name, { type: 'application/pdf' });
