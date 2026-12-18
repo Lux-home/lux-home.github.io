@@ -385,12 +385,14 @@ function readFile(f) { return new Promise(function (ok, no) { var r = new FileRe
 function themAnh(files) {
   files = Array.prototype.slice.call(files || []); if (!files.length) return;
   var loai = D.B_LOAIGT === 'cccd' ? 'cccd' : 'hc', goc = [];
+  // Chỉ ẢNH SỐ 1 (trang thông tin có 2 dòng <<<) được đọc; ảnh 2, 3… là ảnh phụ, vẫn đính kèm đầu hợp đồng
+  var daCoAnh1 = ANH.some(function (a) { return a.loai === loai && a.src; });
   busy('⏳ Đang nạp ảnh…');
   files.reduce(function (p, f) {
     return p.then(function () { return readFile(f); }).then(function (src) { goc.push(src); return LUX_GT.nen(src, 1600, 0.85); }).then(function (small) { ANH.push({ src: small, loai: loai }); });
-  }, Promise.resolve()).then(function () { busy(); veAnh(); save(); return docAnh(goc, loai); }).catch(function (e) { busy(); msg('Không nạp được ảnh: ' + esc(e && e.message || e), 'err'); });
+  }, Promise.resolve()).then(function () { busy(); veAnh(); save(); if (daCoAnh1) { msg('📎 Đã thêm ảnh phụ (đính kèm đầu hợp đồng). Máy chỉ đọc thông tin từ <b>ảnh số 1</b>.', 'info'); return; } return docAnh(goc.slice(0, 1), loai); }).catch(function (e) { busy(); msg('Không nạp được ảnh: ' + esc(e && e.message || e), 'err'); });
 }
-function docLai() { var loai = D.B_LOAIGT === 'cccd' ? 'cccd' : 'hc'; docAnh(ANH.filter(function (a) { return a.loai === loai && a.src; }).map(function (a) { return a.src; }), loai); }
+function docLai() { var loai = D.B_LOAIGT === 'cccd' ? 'cccd' : 'hc'; docAnh(ANH.filter(function (a) { return a.loai === loai && a.src; }).map(function (a) { return a.src; }).slice(0, 1), loai); }   // chỉ đọc ảnh số 1
 var DOC_HUY = false;
 function docAnh(srcs, loai) {
   if (!srcs.length) return;
