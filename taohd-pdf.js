@@ -122,7 +122,7 @@
       var KYD = opt.ky || {};
       function nguoi(vi, en, name, img, at) {      // 1 người ký: chức danh, chỗ ký (ảnh chữ ký điện tử nếu có), họ tên
         // ô ký luôn cao như nhau (có hay không có chữ ký điện tử) để 3 tên thẳng hàng
-        var cho = img ? { image: img, fit: [120, 52], alignment: "center", margin: [0, 3, 0, 1] } : { text: " ", fontSize: 1, margin: [0, 0, 0, 55] };
+        var cho = img ? { image: img, fit: [120, 52], alignment: "center", margin: [0, 3, 0, 1] } : { text: " ", fontSize: 1, margin: [0, 0, 0, 44] };
         var st = [{ text: SONG ? vi + " / " + T(en) : vi, bold: true, fontSize: Z.td + 0.5 }, cho];
         st.push({ text: img && at ? (SONG ? "Ký điện tử / " + T("e-signed") + " " : "Ký điện tử ") + at : " ", italics: true, fontSize: 7.5, color: "#555" });
         st.push({ text: name || "………………………………", bold: true });
@@ -140,12 +140,12 @@
       ] };
       var cols = { columns: [benA, benB], columnGap: 14 };
       var mg = d.MG && d.MG.ten ? d.MG : null;
-      if (!mg) return Object.assign(cols, { margin: [0, 14, 0, 0], unbreakable: true });
+      if (!mg) return Object.assign(cols, { margin: [0, 6, 0, 0], unbreakable: true });
       // Nhân viên môi giới (chọn trong app) — ghi cuối hợp đồng
       var ct = [mg.hkd ? mg.hkd : "", mg.ms ? (SONG ? "Mã số HKD / " + T("Business code") + ": " : "Mã số HKD: ") + mg.ms : "", mg.dt ? (SONG ? "ĐT / " + T("Tel") + ": " : "ĐT: ") + mg.dt : ""].filter(Boolean).join(" · ");
       return { stack: [cols, { margin: [0, 8, 0, 0], fontSize: Z.td + 0.5, text: [
         { text: (SONG ? "Nhân viên môi giới / " + T("Broker") + ": " : "Nhân viên môi giới: ") }, { text: mg.ten, bold: true }, ct ? { text: "  (" + ct + ")", fontSize: Z.td } : "" ] }],
-        margin: [0, 14, 0, 0], unbreakable: true };
+        margin: [0, 6, 0, 0], unbreakable: true };
     }
     // ---- Phụ lục ----
     var TH = { bold: true, alignment: "center", fontSize: Z.td };
