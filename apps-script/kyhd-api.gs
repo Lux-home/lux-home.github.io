@@ -164,14 +164,18 @@ function kyDeXuatCheckin_(o, fileName) {
 /* ---------- TIẾN TRÌNH 1 HỢP ĐỒNG: Đã gửi → Khách xem → Đã ký → Lưu kho → Duyệt check-in → KT thanh toán ---------- */
 function kyCtx_() {
   let reg = {}; try { reg = JSON.parse(PropertiesService.getScriptProperties().getProperty('khadd_reg') || '{}'); } catch (e) {}
-  const td = {}; try { const sh = tdSheet_(), n = sh.getLastRow(); if (n > 1) sh.getRange(2, 1, n - 1, 8).getDisplayValues().forEach(r => { td[r[0]] = r[7]; }); } catch (e) {}
+  const td = {}, tdP = {};   // theo tên file; và theo căn + ngày vào (HĐ đã nạp bản quét ở Check-in cũng tính)
+  try { const sh = tdSheet_(), n = sh.getLastRow(); if (n > 1) sh.getRange(2, 1, n - 1, 11).getDisplayValues().forEach(r => {
+    td[r[0]] = r[7]; const k = String(r[1]).toUpperCase() + '|' + r[4]; const c = tdP[k] || {}; tdP[k] = { st: c.st === 'Đạt' ? c.st : r[7], qlkh: c.qlkh || r[10] }; }); } catch (e) {}
   const kp = {}; try { kpAll_().forEach(x => { kp[x.id] = x.status; }); } catch (e) {}
-  return { reg: reg, td: td, kp: kp };
+  return { reg: reg, td: td, tdP: tdP, kp: kp };
 }
 function kyTienTrinh_(o, ctx) {
-  const f = o.pdfName || '', r = ctx.reg[f], tdSt = ctx.td[f] || '';
-  const ci = !!r;                                                           // khách đã vào file QUAN LY KHACH HANG (bước ①)
-  const tt = !!(ctx.reg[f + '#pay'] || (r && !r.step) || tdSt === 'Đạt');   // đã KT thanh toán đợt 1 (bước ② / sao kê đạt)
+  const f = o.pdfName || '', r = ctx.reg[f], tdSt = ctx.td[f] || '', d = o.d || {};
+  const m = String(d.X_NGAY || d.NGAY_KY || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const qp = m ? ctx.tdP[(String(d.CAN_HO || '') + '-' + String(d.MA_TOA || '')).toUpperCase() + '|' + m[3] + '/' + m[2] + '/' + m[1]] : null;   // cùng căn + ngày vào (bản quét)
+  const ci = !!r || !!(qp && qp.qlkh);                                      // khách đã vào file QUAN LY KHACH HANG (bước ①)
+  const tt = !!(ctx.reg[f + '#pay'] || (r && !r.step) || tdSt === 'Đạt' || (qp && qp.st === 'Đạt'));   // đã KT thanh toán đợt 1
   const dx = o.dxId ? (ctx.kp[o.dxId] || (ci ? 'duyet' : '')) : '';         // đề xuất check-in: cho / duyet / tuchoi / loi
   return { ci: ci, tt: tt, dx: dx, tdSt: tdSt };
 }
