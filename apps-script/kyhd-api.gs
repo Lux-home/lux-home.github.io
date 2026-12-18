@@ -119,15 +119,46 @@ function kyVaoKho_(o, f, im) {
   const path = toa + ' / ' + lv2 + ' / ' + lv3, room = phong + '-' + toa, by = (o.by || {});
   if (!pl && !im) { try { tdRecord_(name, room, toa, lv2, ngay[3] + '/' + ngay[2] + '/' + ngay[1], 'Ký điện tử · ' + (by.ten || '')); } catch (e) {} }
   o.khoPath = path; o.khoAt = kyNow_(); kyWrite_(o);
-  const txt = (pl ? 'Phụ lục' : 'Hợp đồng') + ' ký điện tử ' + String(o.ma).replace(/^PL /, '') + ' · ' + o.ten + ' đã lưu vào Kho HĐ (' + path + ')' + (pl ? '' : ' — cần kiểm tra để check-in');
+  let deXuat = '';
+  if (!pl && !im) { try { deXuat = kyDeXuatCheckin_(o, name); } catch (e) { deXuat = ''; } }
+  const txt = (pl ? 'Phụ lục' : 'Hợp đồng') + ' ký điện tử ' + String(o.ma).replace(/^PL /, '') + ' · ' + o.ten + ' đã lưu vào Kho HĐ (' + path + ')' + (pl ? '' : deXuat ? ' — đã tạo đề xuất check-in, chờ duyệt' : ' — cần kiểm tra để check-in');
   if (im) return path;
   try { feedAdd_('kyluu', txt, by.ten || ''); } catch (e) {}
   const html = '📁 <b>' + (pl ? 'Phụ lục' : 'Hợp đồng') + ' đã hoàn thành</b>: khách <b>' + tgEsc_(o.ten) + '</b> đã ký <b>' + tgEsc_(String(o.ma).replace(/^PL /, '')) + '</b>'
-    + '\n💾 Đã lưu vào Kho HĐ: ' + tgEsc_(path) + (pl ? '' : '\n🛎️ Cần kiểm tra để check-in (ngày vào ' + ngay[3] + '/' + ngay[2] + '/' + ngay[1] + ').');
-  const link = pl ? ['Mở Lưu HĐ + PL', TG_APP + 'hdkho.html'] : ['Mở kiểm tra check-in', TG_APP + 'checkin.html'];
+    + '\n💾 Đã lưu vào Kho HĐ: ' + tgEsc_(path) + (pl ? '' : '\n🛎️ Cần kiểm tra để check-in (ngày vào ' + ngay[3] + '/' + ngay[2] + '/' + ngay[1] + ').')
+    + (deXuat ? '\n📝 Đã tạo sẵn đề xuất "Bổ sung khách check-in" từ dữ liệu hợp đồng' + deXuat + ' — xem lại và bấm Duyệt để ghi vào file QUAN LY KHACH HANG.' : '');
+  const link = pl ? ['Mở Lưu HĐ + PL', TG_APP + 'hdkho.html'] : deXuat ? ['Mở trang duyệt', TG_APP + 'khach.html?view=props'] : ['Mở kiểm tra check-in', TG_APP + 'checkin.html'];
   try { lxNotify_('ADMIN', html, link); } catch (e) {}
   if (by.ma && by.ma !== 'ADMIN') { try { lxNotify_(by.ma, html, link); } catch (e) {} }
   return path;
+}
+/** HĐ ký điện tử → tạo sẵn đề xuất "Bổ sung khách check-in" (bước ①: cho check-in, chưa KT thanh toán) từ dữ liệu hợp đồng.
+ *  Admin duyệt ở trang duyệt như đề xuất của nhân viên → ghi khách chính vào file QUAN LY KHACH HANG. Trả về ghi chú phần còn thiếu. */
+function kyDeXuatCheckin_(o, fileName) {
+  const d = o.d || {}, by = o.by || {};
+  const ten = String(d.B_TEN || '').trim(); if (!ten || !d.CAN_HO || !d.MA_TOA) return '';
+  const ma = (hdClean_(d.CAN_HO) + '-' + hdClean_(d.MA_TOA)).toUpperCase();
+  const dmy = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
+  const so = s => String(s == null ? '' : s).replace(/[^\d]/g, '');
+  const qtTxt = String(d.B_QUOCTICH || '').trim();
+  const vn = !qtTxt || /viet\s*nam|^vn$/i.test(qtTxt.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd'));
+  const g = { ten: vn ? ten : ten.toUpperCase(), ns: dmy(d.B_NGAYSINH), qt: vn ? 'VN' : 'NN', dc: vn ? String(d.B_DIACHI || '') : qtTxt,
+    bd: dmy(d.NGAY_KY), kt: dmy(d.NGAY_KT), coc: so(d.COC), tp: so(d.GT), sn: so(d.SO_NGUOI), dck: so(d.CHI_SO_DIEN),
+    ttnp: dmy(d.Y_NGAY), sale: String((d.MG && d.MG.ten) || ''), lh: String(d.LH_APP || ''), sdt: String(d.LH_SO || '') };
+  if (d.B_LOAIGT === 'cccd') g.cccd = so(d.B_SOGT); else g.hc = String(d.B_SOGT || '').toUpperCase().replace(/\s/g, '');
+  Object.keys(g).forEach(k => { if (g[k] === '' || g[k] == null) delete g[k]; });
+  const thieu = [];
+  if (!vn) thieu.push('hạn lưu trú');
+  if ((+d.SO_KH || 1) > 1) thieu.push((+d.SO_KH - 1) + ' khách ở cùng (chỉ có ảnh giấy tờ)');
+  thieu.push('giới tính', 'đơn giá nước / dịch vụ');
+  const now = Date.now();
+  const p = { t: now, status: 'cho', who: { ma: by.ma || 'ADMIN', ten: (by.ten || 'Admin') + ' (ký điện tử)' }, type: 'add',
+    add: { type: 'add', ma: ma, guests: [g], force: false, file: fileName, mode: 'ghide', step: 'giayto', chuaKT: false },
+    kq: 'HĐ ký điện tử — dữ liệu lấy từ hợp đồng · thanh toán: CHƯA KIỂM TRA · cần bổ sung sau: ' + thieu.join(', '),
+    note: 'Tự tạo khi khách ký link ' + (o.signedAt || ''), tgN: 1 };
+  p.id = KP_PREFIX + now + '_' + Math.random().toString(36).slice(2, 7);
+  kpSave_(p);
+  return ' (thiếu: ' + thieu.join(', ') + ')';
 }
 /** Admin: chép các HĐ / PL đã ký trước đây (đã có PDF, chưa vào kho) vào Kho HĐ — không gửi thông báo. */
 function kyKhoBu_(p) {
