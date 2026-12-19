@@ -228,7 +228,9 @@
       <div id="v_phu" class="napP" style="display:none">
         <div class="card">
           <div class="lb">1 · Phòng của khách chính</div>
-          <div class="row2" style="margin-top:0"><input type="text" id="kpPhong" placeholder="VD: 402-T08" autocomplete="off" style="flex:1 1 160px" onkeydown="if(event.key==='Enter')kpTraPhong()"><button class="btn" style="flex:0 0 auto" onclick="kpTraPhong()">🔎 Kiểm tra</button></div>
+          <style>.kpSel{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--card);color:var(--fg);box-sizing:border-box}</style>
+          <div class="row2" style="margin-top:0"><select id="kpToa" class="kpSel" style="flex:1 1 120px" onfocus="kpTaiMa()" onchange="kpVeCan()"><option value="">⏳ Đang tải danh sách tòa…</option></select><select id="kpCanSel" class="kpSel" style="flex:2 1 180px" onchange="kpChonCan()"><option value="">— Chọn căn hộ —</option></select></div>
+          <div class="row2"><input type="text" id="kpPhong" placeholder="hoặc gõ mã căn: 402-T08" autocomplete="off" style="flex:1 1 160px" onkeydown="if(event.key==='Enter')kpTraPhong()"><button class="btn" style="flex:0 0 auto" onclick="kpTraPhong()">🔎 Kiểm tra</button></div>
           <div id="kpPhongKQ" class="hint"></div>
           <div class="lb" style="margin-top:14px">2 · Giấy tờ khách phụ</div>
           <div class="row2" style="margin-top:0"><button class="btn kpLoai" data-v="NN" onclick="kpChonLoai('NN')">🌍 Người nước ngoài</button><button class="btn kpLoai o" data-v="VN" onclick="kpChonLoai('VN')">🇻🇳 Người Việt Nam</button></div>
@@ -1168,10 +1170,35 @@ function kpChonLoai(v, giu){
   if(!giu){ KP.sua={}; }
   kpTinh();
 }
+/* Chọn tòa → căn hộ từ danh sách mã căn trong file QUAN LY KHACH HANG; gõ tay mã không có trong file → cảnh báo */
+var KP_MA=null, KP_MA_DANG=null;
+function kpTaiMa(){
+  if(KP_MA||KP_MA_DANG||!window.luxApi) return KP_MA_DANG;
+  KP_MA_DANG=luxApi('khmads', tdAuth({}), true).then(function(d){
+    KP_MA_DANG=null;
+    var st=document.getElementById('kpToa');
+    if(!d||!d.ok){ if(st) st.innerHTML='<option value="">⚠️ Không tải được danh sách — gõ mã bên dưới</option>'; return; }
+    KP_MA={}; (d.rooms||[]).forEach(function(r){ KP_MA[r.ma]=r; });
+    var toa={}; (d.rooms||[]).forEach(function(r){ toa[r.toa]=(toa[r.toa]||0)+1; });
+    var ks=Object.keys(toa).filter(Boolean).sort(function(a,b){ return a.localeCompare(b,'vi',{numeric:true}); });
+    if(st) st.innerHTML='<option value="">— Chọn tòa ('+ks.length+') —</option>'+ks.map(function(t){ return '<option value="'+esc(t)+'">'+esc(t)+' · '+toa[t]+' căn</option>'; }).join('');
+    kpVeCan();
+  }).catch(function(){ KP_MA_DANG=null; var st=document.getElementById('kpToa'); if(st) st.innerHTML='<option value="">⚠️ Mất kết nối — gõ mã bên dưới</option>'; });
+  return KP_MA_DANG;
+}
+function kpVeCan(){
+  var t=(document.getElementById('kpToa')||{}).value||'', sc=document.getElementById('kpCanSel'); if(!sc) return;
+  if(!KP_MA||!t){ sc.innerHTML='<option value="">— Chọn căn hộ —</option>'; return; }
+  var ds=Object.keys(KP_MA).map(function(k){ return KP_MA[k]; }).filter(function(r){ return r.toa===t; }).sort(function(a,b){ return a.ma.localeCompare(b.ma,'vi',{numeric:true}); });
+  sc.innerHTML='<option value="">— Chọn căn hộ ('+ds.length+') —</option>'+ds.map(function(r){ return '<option value="'+esc(r.ma)+'">'+esc(r.ma)+' · '+(r.ng.length?r.ng.length+' khách: '+esc(r.ng.slice(0,2).join(', '))+(r.ng.length>2?'…':''):'(trống)')+'</option>'; }).join('');
+}
+function kpChonCan(){ var v=(document.getElementById('kpCanSel')||{}).value||''; if(!v) return; document.getElementById('kpPhong').value=v; kpTraPhong(); }
 function kpTraPhong(){
   var el=document.getElementById('kpPhong'), v=el.value.trim().toUpperCase().replace(/\s+/g,''), kq=document.getElementById('kpPhongKQ');
   el.value=v; KP.phong=null;
   if(!/^[A-Z0-9]{1,6}-T?[A-Z0-9]{1,6}$/.test(v)){ kq.innerHTML='<span class="err">Mã phòng dạng 402-T08</span>'; kpTinh(); return; }
+  if(KP_MA && !KP_MA[v]){ kq.innerHTML='<span class="err">⛔ Mã căn hộ <b>'+esc(v)+'</b> không có trong file QUAN LY KHACH HANG. Kiểm tra lại mã, hoặc chọn tòa và căn ở trên.</span>'; KP.phong={ hoi:v, room:'' }; kpTinh(); return; }
+  if(KP_MA){ var _t=KP_MA[v].toa, st=document.getElementById('kpToa'); if(st && st.value!==_t){ st.value=_t; kpVeCan(); } var sc=document.getElementById('kpCanSel'); if(sc) sc.value=v; }
   kq.innerHTML='⏳ Đang tìm phòng trong file QUAN LY KHACH HANG… (10–30 giây)';
   apiGet('phong='+encodeURIComponent(v)).then(function(d){
     if(!d||!d.ok){ kq.innerHTML='<span class="err">'+esc((d&&d.err)||'Lỗi')+'</span>'; kpTinh(); return; }
@@ -2934,6 +2961,7 @@ function napChon(n){
   document.getElementById('napExcel').style.display = 'none';
   document.getElementById('napPdf').style.display = n==='pdf'?'block':'none';
   document.getElementById('v_phu').style.display = n==='le'?'block':'none';
+  if(n==='le') setTimeout(kpTaiMa,0);
   document.getElementById('napDuyet').style.display = n==='duyet'?'block':'none';
   document.getElementById('napDot').style.display = n==='xuat'?'block':'none';
   if(n==='duyet'){ if(!napChon._td){ napChon._td=1; tdTai(); hdTaiCho(); } bkNapVe(); }

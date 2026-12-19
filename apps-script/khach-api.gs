@@ -66,6 +66,16 @@ function khList_() {
   }
   return r;
 }
+/** Danh sách mã căn có trong file QUAN LY KHACH HANG (tòa, căn, khách đang ở) — để chọn phòng ở Thêm khách ở cùng */
+function khMaDs_(p) {
+  if (!hdAuth_(p, ['checkin', 'checkinout', 'hopdong'])) return { ok: false, err: 'noperm', msg: 'Không có quyền' };
+  const r = khList_(); if (!r || !r.ok) return { ok: false, err: 'file', msg: (r && (r.msg || r.err)) || 'Không đọc được file khách' };
+  const M = {};
+  (r.rows || []).forEach(x => { const ma = String(x.ma || '').toUpperCase().replace(/\s+/g, ''); if (!ma) return;
+    const o = M[ma] || (M[ma] = { ma: ma, toa: String(x.toa || ma.split('-').slice(1).join('-') || '').toUpperCase(), ng: [] });
+    const t = String(x.ten || '').trim(); if (t) o.ng.push(t); });
+  return { ok: true, at: r.at || '', rooms: Object.keys(M).map(k => M[k]) };
+}
 function khListDoc_() {
   const X = xlsmOpen_(), s = X.s;
   // định dạng ngày theo style
