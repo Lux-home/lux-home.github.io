@@ -89,10 +89,11 @@ function mgAnh_(dataUrl, o) {
 /* ===================== HOA HỒNG MÔI GIỚI (chỉ Admin) =====================
    Nguồn hợp đồng: danh sách HĐ check-in (tdReport_). Sheet "HOA HỒNG MG" lưu phần Admin chỉnh tay:
    tên môi giới sửa lại, số tiền hoa hồng thoả thuận (ghi đè cách tính tự động), đã trả, ghi chú. */
-const HH_HDR = ['Tên file', 'Phòng', 'Môi giới', 'Hoa hồng (đ)', 'Đã trả', 'Ghi chú', 'Sửa lúc', 'Ngày trả'];
+const HH_HDR = ['Tên file', 'Phòng', 'Môi giới', 'Hoa hồng (đ)', 'Đã trả', 'Ghi chú', 'Sửa lúc', 'Ngày trả', 'Xoá hoa hồng (lý do)'];
 function hhSheet_() {
   const ss = tdSheet_().getParent(); let sh = ss.getSheetByName('HOA HỒNG MG');
   if (!sh) { sh = ss.insertSheet('HOA HỒNG MG'); sh.appendRow(HH_HDR); sh.setFrozenRows(1); }
+  else if (sh.getLastColumn() < HH_HDR.length) sh.getRange(1, 1, 1, HH_HDR.length).setValues([HH_HDR]);   // thêm cột Xoá hoa hồng
   return sh;
 }
 function hhPend_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('hh_pend') || '[]'); } catch (e) { return []; } }
@@ -104,15 +105,22 @@ function hhGhi_(o) {
   const now = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
   const i = v.findIndex(r => r[0] === file), cu = i >= 0 ? v[i] : null;
   const tra = o.tra ? '1' : '', ngayTra = tra ? ((cu && cu[4] === '1' && cu[7]) ? cu[7] : now.slice(0, 10)) : '';
-  const row = ["'" + file, "'" + String(o.room || '').slice(0, 40), "'" + mgClean_(o.mg, 120), tien ? "'" + tien : '', tra ? "'1" : '', "'" + mgClean_(o.ghi, 300), now, ngayTra ? "'" + ngayTra : ''];
+  const huy = o.huy === undefined ? (cu ? cu[8] : '') : mgClean_(o.huy, 300);
+  const row = ["'" + file, "'" + String(o.room || '').slice(0, 40), "'" + mgClean_(o.mg, 120), tien ? "'" + tien : '', tra ? "'1" : '', "'" + mgClean_(o.ghi, 300), now, ngayTra ? "'" + ngayTra : '', huy ? "'" + huy : ''];
   if (i >= 0) sh.getRange(i + 2, 1, 1, HH_HDR.length).setValues([row]); else sh.appendRow(row);
   return { at: now, ngayTra: ngayTra };
+}
+/* giá trị đang lưu của 1 hợp đồng (để xoá / khôi phục mà không mất tiền, môi giới, đã trả, ghi chú) */
+function hhCu_(file) {
+  const sh = hhSheet_(), n = sh.getLastRow(), v = n > 1 ? sh.getRange(2, 1, n - 1, HH_HDR.length).getDisplayValues() : [];
+  const r = v.filter(x => x[0] === file)[0];
+  return r ? { room: r[1], mg: r[2], tien: r[3], tra: r[4] === '1', ghi: r[5] } : { room: '', mg: '', tien: '', tra: false, ghi: '' };
 }
 function hhRoute_(a, p, who) {
   const nv = who.owner ? null : { ma: who.ma || '', ten: who.ten || '' };
   if (a === 'mghhds') {
     const sh = hhSheet_(), n = sh.getLastRow(), v = n > 1 ? sh.getRange(2, 1, n - 1, HH_HDR.length).getDisplayValues() : [];
-    const m = {}; v.forEach(r => { if (r[0]) m[r[0]] = { mg: r[2], tien: r[3], tra: r[4] === '1' ? 1 : 0, ghi: r[5], at: r[6], ngayTra: r[7] }; });
+    const m = {}; v.forEach(r => { if (r[0]) m[r[0]] = { mg: r[2], tien: r[3], tra: r[4] === '1' ? 1 : 0, ghi: r[5], at: r[6], ngayTra: r[7], huy: r[8] || '' }; });
     const rep = tdReport_(Object.assign({}, p, { full: false, tu: '', den: '' }));
     if (!rep.ok) return rep;
     const rows = (rep.rows || []).map(x => ({ file: x.file, room: x.room, toa: x.toa, start: x.start, end: x.end, at: x.at, by: x.by, gia: x.gia, mg: x.mg, khach: ((x.khach || [])[0] || {}).ten || '' }));
@@ -120,6 +128,16 @@ function hhRoute_(a, p, who) {
   }
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
+    if (a === 'mghhluu' && (p.xoa || p.khoi)) {     // XOÁ hoa hồng (vd HĐ đã ký bị huỷ) / khôi phục — Admin làm thẳng · nhân viên đề xuất
+      const file = String(p.file || '').trim(); if (!file) return { ok: false, err: 'need' };
+      const ly = mgClean_(p.ly, 300); if (p.xoa && !ly) return { ok: false, err: 'need', msg: 'Nhập lý do xoá hoa hồng' };
+      if (who.owner) { const cu = hhCu_(file); hhGhi_(Object.assign(cu, { file: file, room: p.room || cu.room, huy: p.xoa ? ly : '' })); hhPendSave_(hhPend_().filter(x => x.file !== file)); return { ok: true }; }
+      const L = hhPend_().filter(x => !(x.file === file && x.who && x.who.ma === nv.ma));
+      const rq = { pid: 'HH' + Date.now() + Math.random().toString(36).slice(2, 5), kind: p.xoa ? 'xoa' : 'khoi', file: file, room: String(p.room || '').slice(0, 40), ly: ly, who: nv, at: Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm') };
+      L.push(rq); hhPendSave_(L);
+      try { lxNotify_('ADMIN', (p.xoa ? '🗑 <b>' : '↩️ <b>') + tgEsc_(nv.ten) + '</b> đề nghị ' + (p.xoa ? 'XOÁ' : 'khôi phục') + ' hoa hồng căn <b>' + tgEsc_(rq.room) + '</b>' + (ly ? '\n📝 ' + tgEsc_(ly) : '') + ' — chờ bạn duyệt', ['Mở Hoa hồng môi giới', TG_APP + 'hoahong.html']); } catch (e) {}
+      return { ok: true, pending: true, pend: hhPend_() };
+    }
     if (a === 'mghhluu') {              // Admin ghi thẳng · nhân viên → đề xuất chờ duyệt
       const file = String(p.file || '').trim(); if (!file) return { ok: false, err: 'need' };
       const o = { file: file, room: p.room, mg: p.mg, tien: p.tien, tra: p.tra, ghi: p.ghi };
@@ -136,7 +154,8 @@ function hhRoute_(a, p, who) {
       const L = hhPend_(), rq = L.filter(x => x.pid === String(p.pid || ''))[0];
       if (!rq) return { ok: false, err: 'gone', msg: 'Đề xuất không còn' };
       const dongY = String(p.ok) === '1';
-      if (dongY) {
+      if (dongY && (rq.kind === 'xoa' || rq.kind === 'khoi')) { const cu = hhCu_(rq.file); hhGhi_(Object.assign(cu, { file: rq.file, room: rq.room || cu.room, huy: rq.kind === 'xoa' ? (rq.ly || 'Đã xoá') : '' })); }
+      else if (dongY) {
         const sh = hhSheet_(), n = sh.getLastRow(), v = n > 1 ? sh.getRange(2, 1, n - 1, HH_HDR.length).getDisplayValues() : [];
         const cu = v.filter(r => r[0] === rq.file)[0];
         hhGhi_({ file: rq.file, room: rq.room, mg: rq.mg, tien: rq.tien, tra: cu && cu[4] === '1', ghi: rq.ghi });
