@@ -180,7 +180,7 @@ function kyDeXuatCheckin_(o, fileName, opt) {
   const p = { t: now, status: 'cho', who: { ma: by.ma || 'ADMIN', ten: (by.ten || 'Admin') + (opt.nhanVien ? '' : ' (ký điện tử)') }, type: 'add',
     add: { type: 'add', ma: ma, guests: guests, force: false, file: fileName, mode: 'ghide', step: 'giayto', chuaKT: false },
     kq: (opt.nhanVien ? 'Nhân viên đã kiểm tra giấy tờ ' + guests.length + ' khách lúc ký HĐ' : 'HĐ ký điện tử — dữ liệu lấy từ hợp đồng') + ' · thanh toán: CHƯA KIỂM TRA (Tra soát thanh toán)' + (thieu.length ? ' · còn thiếu: ' + thieu.join(', ') : ''),
-    note: opt.nhanVien ? 'Đề xuất từ Tạo HĐ' : 'Tự tạo khi khách ký ' + (o.signedAt || '') };
+    note: opt.nhanVien ? 'Đề xuất từ ' + (opt.nguon || 'Tạo HĐ') : 'Tự tạo khi khách ký ' + (o.signedAt || '') };
   if (!opt.nhanVien) p.tgN = 1;           // tự tạo khi ký: tin báo gửi chung trong tin "hợp đồng đã hoàn thành"
   p.id = KP_PREFIX + now + '_' + Math.random().toString(36).slice(2, 7);
   kpSave_(p);
@@ -195,11 +195,12 @@ function kyDxCi_(p) {
   if (!d.B_TEN || !d.CAN_HO || !d.MA_TOA) return { ok: false, err: 'need', msg: 'Thiếu tên khách / căn hộ / mã tòa' };
   const o = { d: d, by: { ma: who.ma || 'ADMIN', ten: who.owner ? 'Admin' : who.ten } };
   const name = String(p.name || '').replace(/[\\/:*?"<>|]+/g, ' ').trim() || (d.CAN_HO + '-' + d.MA_TOA + '.pdf');
-  try { kyTdHD_(name, d, (who.owner ? 'Admin' : who.ten) + ' · Tạo HĐ'); } catch (e) {}
-  const r = kyDeXuatCheckin_(o, name, { nhanVien: true });
+  const nguon = p.nguon === 'pdf' ? 'Nhập HĐ PDF ký tay' : 'Tạo HĐ';
+  try { kyTdHD_(name, d, (who.owner ? 'Admin' : who.ten) + ' · ' + nguon); } catch (e) {}
+  const r = kyDeXuatCheckin_(o, name, { nhanVien: true, nguon: nguon });
   if (o.dxDup) return { ok: true, dup: true, st: o.dxDup, id: o.dxId };
   if (!o.dxId) return { ok: false, err: 'need', msg: 'Không tạo được đề xuất' };
-  try { nkAppend_(who.ma || 'ADMIN', who.ten || 'Admin', 'Đề xuất duyệt check-in (Tạo HĐ)', d.CAN_HO + '-' + d.MA_TOA + ' · ' + d.B_TEN + r, 'taohd.html', p.devname || ''); } catch (e) {}
+  try { nkAppend_(who.ma || 'ADMIN', who.ten || 'Admin', 'Đề xuất duyệt check-in (' + nguon + ')', d.CAN_HO + '-' + d.MA_TOA + ' · ' + d.B_TEN + r, 'taohd.html', p.devname || ''); } catch (e) {}
   return { ok: true, id: o.dxId };
 }
 /** Dữ liệu hợp đồng từ Tạo HĐ (giá, cọc, đợt 1, khách, bill chuyển khoản) → cột "Dữ liệu hợp đồng" sheet theo dõi check-in,

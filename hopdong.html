@@ -35,19 +35,20 @@
 </div>
 <div class="wrap">
   <div class="grid" id="grid"></div>
-  <div class="foot">Hợp đồng nạp ở Check in → mục Hợp đồng checkin PDF tự lưu vào Lưu HĐ + PL</div>
+  <div class="foot">Hợp đồng nhập ở "Nhập HĐ PDF ký tay" tự lưu vào Lưu HĐ + PL</div>
 </div>
 <script>
 var MUC=[
   {ic:"📝", nm:"Tạo HĐ mới", en:"New contract", url:"taohd.html"},
   {ic:"➕", nm:"Tạo PLHĐ mới", en:"Gia hạn + điều chỉnh giá", url:"taopl.html"},
+  {ic:"📑", nm:"Nhập HĐ PDF ký tay", en:"Đọc HĐ bản quét → đề xuất duyệt check-in", url:"checkin.html?mode=pdf"},
   {ic:"💾", nm:"Lưu HĐ + PL", en:"Kho HĐ: T121 / Tháng 11-2026 / P301", url:"hdkho.html"}
 ];
 if(/[?&]tok=/.test(location.search)){ var _b=document.querySelector('a.back'); if(_b){ _b.href='nv.html'; _b.textContent='← App nhân viên'; } }
 var g=document.getElementById('grid');
 MUC.forEach(function(m){
   var a=document.createElement(m.url?'a':'div'); a.className='tile';
-  if(m.url){ a.href=m.url+location.search; }
+  if(m.url){ a.href=m.url+(location.search?(m.url.indexOf('?')<0?location.search:'&'+location.search.slice(1)):''); }
   a.innerHTML='<span class="pill"'+(m.url?' style="background:#e7f6ec;color:#15803d"':'')+'>'+(m.url?'Mở':'Sắp có')+'</span><div class="ic">'+m.ic+'</div><div><div class="nm">'+m.nm+'</div><div class="en">'+m.en+'</div></div>';
   if(!m.url){ a.onclick=function(){ alert('Chức năng "'+m.nm+'" đang được xây dựng.'); }; }
   g.appendChild(a);

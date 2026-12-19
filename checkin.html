@@ -339,6 +339,13 @@ if(MODE==='ts'){
   document.querySelector('.brand small').textContent='TRA SOÁT THANH TOÁN CHECK-IN';
   var _bl2=document.getElementById('backLink'); _bl2.href='quanlythanhtoan.html'+location.search.replace(/([?&])mode=ts&?/,'$1').replace(/[?&]$/,''); _bl2.textContent='← Theo dõi thanh toán của khách hàng';
 }
+if(MODE==='pdf'){
+  document.title='LUXHOME · Nhập HĐ PDF ký tay';
+  document.querySelector('.brand small').textContent='NHẬP HĐ PDF KÝ TAY';
+  var _bl4=document.getElementById('backLink'); _bl4.href='hopdong.html'+location.search.replace(/([?&])mode=pdf&?/,'$1').replace(/[?&]$/,''); _bl4.textContent='← Hợp đồng';
+  // chỉ giữ bước nạp + kiểm tra hợp đồng; đối chiếu sao kê làm ở Tra soát thanh toán check-in
+  var _st4=document.createElement('style'); _st4.textContent='#napPdf .bkB,#bkSK,#bkNut,#bkKQ,#bkThang,#tdWrap,#napPdf>.lb,#napPdf>button.btn.o{display:none!important}'; document.head.appendChild(_st4);
+}
 if(MODE==='phu'){
   document.title='LUXHOME · Thêm khách';
   document.querySelector('.brand small').textContent='THÊM KHÁCH Ở CÙNG';
@@ -414,6 +421,14 @@ function start(){
       document.getElementById('v_gui').style.display='block';
       var _nt=document.querySelector('.napTab'); if(_nt) _nt.style.display='none';
       napChon('le'); return;
+    }
+    if(MODE==='pdf'){
+      document.getElementById('who').textContent = d.owner ? '👑 Admin' : ('👤 '+d.ten);
+      document.getElementById('tabs').style.display='none'; show('app');
+      ['v_list','v_dot','v_pw','v_tk','v_tt','v_ts'].forEach(function(x){ var e=document.getElementById(x); if(e) e.style.display='none'; });
+      document.getElementById('v_gui').style.display='block';
+      var _nt2=document.querySelector('.napTab'); if(_nt2) _nt2.style.display='none';
+      napChon('pdf'); return;
     }
     if(MODE==='ts'){
       document.getElementById('who').textContent = d.owner ? '👑 Admin' : ('👤 '+d.ten);
@@ -1913,7 +1928,10 @@ function hdForm(h,i){
     +'<button class="btn o" style="flex:1 1 200px" onclick="hdThemK('+i+',0)">➕ Thêm khách Việt Nam (CCCD)</button></div>';
   var giay=(h.giay||[]).length?'<div class="hint">📎 Đã lưu '+h.giay.length+' trang giấy tờ (hộ chiếu/dấu nhập cảnh) để Admin xem khi duyệt.</div>':'';
   return g+k+themK+giay+'<div id="hdW'+i+'">'+hdVeCB(h)+'</div>'+
-    '<button class="btn big ok" style="margin-top:10px" onclick="hdThem('+i+')">'+(h.daThem?'🔄 Cập nhật lại trong danh sách gửi':'➕ Đưa vào danh sách gửi')+'</button>';
+    (MODE==='pdf'
+      ? (h.dx?'<div class="kpW '+(h.dx.ok?'g':'r')+'" style="margin-top:8px">'+esc(h.dx.msg)+'</div>':'')
+        +'<button class="btn big ok" style="margin-top:10px" onclick="hdDeXuat('+i+')"'+(h.dx&&h.dx.dang?' disabled':'')+'>'+(h.dx&&h.dx.dang?'⏳ Đang gửi…':h.dx&&h.dx.ok?'🔄 Gửi lại đề xuất (cập nhật bill / dữ liệu)':'✅ Đề xuất duyệt check-in (ghi lên QUAN LY KHACH HANG)')+'</button>'
+      : '<button class="btn big ok" style="margin-top:10px" onclick="hdThem('+i+')">'+(h.daThem?'🔄 Cập nhật lại trong danh sách gửi':'➕ Đưa vào danh sách gửi')+'</button>');
 }
 function hdXem(id){
   var h=HD.filter(function(x){ return x.id===id; })[0]; if(!h) return;
@@ -1989,8 +2007,42 @@ function hdLuu(h, room, start){
     }).then(function(){ h.luu={st:'ok',path:r.path}; hdVe(); });
   }).catch(function(e){ h.luu={st:'loi',err:String(e&&e.message||e)}; hdVe(); });
 }
+/* ===== NHẬP HĐ PDF KÝ TAY (checkin.html?mode=pdf): đọc HĐ bản quét → nhân viên kiểm tra → lưu Kho HĐ + đề xuất duyệt check-in
+ *  giống Tạo HĐ (cùng máy chủ kydxci: ghi khách + giá + đơn giá lên QUAN LY KHACH HANG khi Admin duyệt; dữ liệu đợt 1 + bill vào Tra soát) */
+function hdIso(v){ var m=String(v||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m?m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2):''; }
+function hdSangD(h){
+  var m=String(h.room||'').toUpperCase().match(/^(.+)-(T?\w+)$/), K=h.khach||[], k0=K[0]||{}, n=function(v){ return hdSo(v); };
+  var gt0=k0.nn?String(k0.hc||''):String(k0.cccd||k0.hc||'');
+  var d={ CAN_HO:m?m[1]:'', MA_TOA:m?m[2]:'', B_TEN:String(k0.ten||'').trim(), B_LOAIGT:(!k0.nn&&k0.cccd)?'cccd':'hc', B_SOGT:gt0,
+    B_QUOCTICH:k0.nn?String(k0.nuoc||''):'Việt Nam', B_DIACHI:k0.nn?'':String(k0.nuoc||''), B_NGAYSINH:hdIso(k0.ns), B_GIOI:k0.gt||'', B_HAN:hdIso(k0.han),
+    NGAY_KY:hdIso(h.start), X_NGAY:hdIso(h.start), Y_NGAY:hdIso(h.hetDot1), NGAY_KT:hdIso(h.end), GT:n(h.phong), T:n(h.phong), COC:n(h.coc),
+    SO_NGUOI:n(h.soNguoi)||String(K.length), CHI_SO_DIEN:String(h.dien||''), LH_APP:h.lh||'', LH_SO:String(h.sdt||''), MG:{ ten:String(h.mg||'') },
+    _NUOC:n(h.nuoc), _DV:n(h.dv), _DIEN:'', SO_KH:K.length||1, KHP:{}, _D1:{ X:n(h.tpd1) },
+    CK:(h.ck||[]).filter(function(c){ return +hdSo(c.so)>0; }).map(function(c){ return { so:+hdSo(c.so), ngay:String(c.ngay||''), nd:String(c.nd||'').slice(0,300) }; }) };
+  K.slice(1).forEach(function(x,j){ d.KHP[j+2]={ ten:String(x.ten||'').trim(), sogt:x.nn?String(x.hc||''):String(x.cccd||x.hc||''), ns:hdIso(x.ns), qt:x.nn?String(x.nuoc||''):'Việt Nam', gioi:x.gt||'', han:hdIso(x.han) }; });
+  return d;
+}
+function hdDeXuat(i){
+  var h=HD[i]; if(!h) return;
+  if(!h.room || !ROOM_RE.test(h.room)){ toast('Mã phòng dạng 301-T121'); return; }
+  if(!(h.khach||[]).length){ toast('Chưa có khách nào'); return; }
+  if(h.khach.some(function(k){ return !String(k.ten||'').trim() || !String(k.hc||k.cccd||'').trim(); })){ toast('⛔ Nhập đủ Họ tên + Hộ chiếu/CCCD cho từng khách (ô đỏ)'); return; }
+  var thieu=[]; h.khach.forEach(function(k,j){ var t=j?'Khách '+(j+1):'Khách chính'; if(!k.ns) thieu.push(t+': ngày sinh'); if(!k.gt) thieu.push(t+': giới tính'); if(k.nn&&!k.han) thieu.push(t+': hạn lưu trú'); });
+  if(!h.start) thieu.push('ngày bắt đầu HĐ'); if(!h.end) thieu.push('ngày kết thúc HĐ'); if(!hdSo(h.phong)) thieu.push('tiền phòng'); if(!hdSo(h.coc)) thieu.push('tiền cọc'); if(!String(h.dien||'').trim()) thieu.push('chỉ số điện');
+  var red=hdCanhBao(h).filter(function(x){ return x.charAt(0)==='⛔'; });
+  if((thieu.length||red.length) && !confirm((thieu.length?'Còn thiếu: '+thieu.join(', ')+'\n\n':'')+(red.length?'Lỗi:\n'+red.join('\n')+'\n\n':'')+'Vẫn gửi đề xuất duyệt check-in?')) return;
+  if(!h.fromSv && (!h.luu || h.luu.st==='loi')) hdLuu(h, h.room, h.start);       // lưu PDF ký tay vào Kho HĐ
+  h.dx={ dang:true, msg:'⏳ Đang gửi đề xuất…' }; hdVe();
+  luxApi('kydxci', tdAuth({ d:JSON.stringify(hdSangD(h)), name:h.file, nguon:'pdf' }), true).then(function(r){
+    if(r&&r.ok&&r.dup) h.dx={ ok:true, msg:'ℹ️ Căn '+h.room+' đã có đề xuất check-in cho khách này ('+(r.st==='duyet'?'đã duyệt':'chờ duyệt')+') — đã cập nhật dữ liệu thanh toán + bill cho Tra soát.' };
+    else if(r&&r.ok) h.dx={ ok:true, msg:'✅ Đã gửi đề xuất duyệt check-in '+h.room+' ('+h.khach.length+' khách) — Admin duyệt là ghi lên QUAN LY KHACH HANG.' };
+    else h.dx={ ok:false, msg:'⛔ '+((r&&(r.msg||r.err))||'Không gửi được') };
+    hdVe(); toast(h.dx.msg.slice(0,120),5000);
+  }).catch(function(){ h.dx={ ok:false, msg:'⛔ Mất kết nối — chưa gửi, bấm lại.' }; hdVe(); });
+}
 // Đọc xong → tự đưa vào danh sách gửi check-in (hợp đồng có lỗi đỏ thì để Admin/nhân viên xem rồi bấm tay)
 function hdTuDua(h){
+  if(MODE==='pdf') return;          // Nhập HĐ PDF ký tay: nhân viên kiểm tra rồi bấm Đề xuất duyệt check-in
   if(h.st!=='xong'||h.daThem) return;
   var i=HD.indexOf(h); if(i<0) return;
   if(!h.room||!ROOM_RE.test(h.room)||!h.khach||!h.khach.length) return;
@@ -2955,7 +3007,7 @@ function hdGiay(){ var a=[]; HD.forEach(function(h){ if(h.daThem) a=a.concat((h.
 // ===== Nạp danh sách khách: 3 cách =====
 var NAP='pdf'; try{ NAP=localStorage.getItem('ck_nap')||'pdf'; }catch(e){} if(['le','duyet','xuat'].indexOf(NAP)<0) NAP='pdf';   // đã bỏ mục File Excel
 function napChon(n){
-  if(['le','duyet','xuat'].indexOf(n)<0) n='le';      // mục "Bổ sung khách check-in" (nạp HĐ PDF) đã bỏ → check-in đề xuất ở Tạo HĐ
+  if(['le','duyet','xuat'].indexOf(n)<0 && !(n==='pdf' && MODE==='pdf')) n='le';      // mục "Bổ sung khách check-in" (nạp HĐ PDF) đã bỏ → check-in đề xuất ở Tạo HĐ
   NAP=n; try{ localStorage.setItem('ck_nap',n); }catch(e){}
   [].forEach.call(document.querySelectorAll('.napB'),function(b){ b.classList.toggle('on', b.getAttribute('data-n')===n); });
   document.getElementById('napExcel').style.display = 'none';
