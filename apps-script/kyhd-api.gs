@@ -134,6 +134,12 @@ function kyVaoKho_(o, f, im) {
 }
 /** HĐ ký điện tử → tạo sẵn đề xuất "Bổ sung khách check-in" (bước ①: cho check-in, chưa KT thanh toán) từ dữ liệu hợp đồng.
  *  Admin duyệt ở trang duyệt như đề xuất của nhân viên → ghi khách chính vào file QUAN LY KHACH HANG. Trả về ghi chú phần còn thiếu. */
+/** Đơn giá theo tòa (giống Phụ lục 05 trong taohd-noidung.js) — dùng khi hợp đồng không mang sẵn đơn giá (HĐ ký điện tử tạo trước bản sửa) */
+const KY_GIA = { dien: 4500, nuoc: 150000, dv: 100000 };
+const KY_GIA_TOA = { T61: { nuoc: 200000, dv: 250000 }, T02: { nuoc: 200000, dv: 250000 }, T26: { nuoc: 200000, dv: 250000 }, T16: { nuoc: 200000, dv: 250000 },
+  T17: { nuoc: 200000, dv: 250000 }, T1717: { nuoc: 200000, dv: 250000 }, T103: { nuoc: 200000 } };
+function kyGia_(d) { const g = Object.assign({}, KY_GIA, KY_GIA_TOA[String(d.MA_TOA || '').toUpperCase().trim()] || {}), so = v => String(v == null ? '' : v).replace(/[^\d]/g, '');
+  return { dien: so(d._DIEN) || String(g.dien), nuoc: so(d._NUOC) || String(g.nuoc), dv: so(d._DV) || String(g.dv) }; }
 function kyDeXuatCheckin_(o, fileName, opt) {
   opt = opt || {};
   const d = o.d || {}, by = o.by || {};
@@ -152,7 +158,7 @@ function kyDeXuatCheckin_(o, fileName, opt) {
   const vn = laVN(d.B_QUOCTICH);
   const g = { ten: vn ? ten : ten.toUpperCase(), ns: dmy(d.B_NGAYSINH), qt: vn ? 'VN' : 'NN', gt: String(d.B_GIOI || ''), dc: vn ? String(d.B_DIACHI || '') : String(d.B_QUOCTICH || ''),
     bd: dmy(d.NGAY_KY), kt: dmy(d.NGAY_KT), lt: vn ? '' : dmy(d.B_HAN), coc: so(d.COC), tp: so(d.GT), sn: so(d.SO_NGUOI), dck: so(d.CHI_SO_DIEN),
-    nuoc: so(d._NUOC), bt: so(d._DV), ttnp: dmy(d.Y_NGAY), sale: String((d.MG && d.MG.ten) || ''), lh: String(d.LH_APP || ''), sdt: String(d.LH_SO || '') };
+    nuoc: kyGia_(d).nuoc, bt: kyGia_(d).dv, gdien: kyGia_(d).dien, ttnp: dmy(d.Y_NGAY), sale: String((d.MG && d.MG.ten) || ''), lh: String(d.LH_APP || ''), sdt: String(d.LH_SO || '') };
   if (d.B_LOAIGT === 'cccd') g.cccd = so(d.B_SOGT); else g.hc = String(d.B_SOGT || '').toUpperCase().replace(/\s/g, '');
   const guests = [g], thieu = [];
   if (!g.gt) thieu.push('giới tính khách 1');
@@ -217,7 +223,7 @@ function kyTdHD_(name, d, who) {
   if (!X && T && d.X_NGAY && d.Y_NGAY) { const z = Math.round((new Date(d.Y_NGAY) - new Date(d.X_NGAY)) / 864e5) + 1; if (z > 0) X = Math.round(T * z / 30 / 1000) * 1000; }
   const ck = [].concat(d.CK || []).filter(c => +c.so > 0).map(c => ({ so: +c.so, ngay: String(c.ngay || ''), nd: String(c.nd || '').slice(0, 300) }));
   const h = { nguon: 'taohd', room: room, start: start, end: dmy(d.NGAY_KT), hetDot1: dmy(d.Y_NGAY), phong: T ? String(T) : '', donGia: so(d.GT), coc: so(d.COC),
-    soNguoi: so(d.SO_NGUOI), dien: so(d.CHI_SO_DIEN), nuoc: so(d._NUOC), dv: so(d._DV), lh: String(d.LH_APP || ''), sdt: String(d.LH_SO || ''),
+    soNguoi: so(d.SO_NGUOI), dien: so(d.CHI_SO_DIEN), nuoc: kyGia_(d).nuoc, dv: kyGia_(d).dv, gdien: kyGia_(d).dien, lh: String(d.LH_APP || ''), sdt: String(d.LH_SO || ''),
     mg: String((d.MG && d.MG.ten) || ''), tpd1: X ? String(X) : '', tong: (X || O) ? String(X + O) : '', khach: khach, ck: ck };
   const sh = tdSheet_(), n = sh.getLastRow(), v = n > 1 ? sh.getRange(2, 1, n - 1, 12).getDisplayValues() : [];
   let r = -1;

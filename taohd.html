@@ -858,7 +858,8 @@ function formMG(m) {
     + '<div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm" id="mgLuu">💾 Lưu</button><button class="btn sm ghost" id="mgHuy">Huỷ</button>' + (m.id ? '<button class="btn sm ghost" id="mgXoa" style="margin-left:auto;color:var(--red);border-color:var(--red)">Xoá</button>' : '') + '</div></div>';
 }
 // ===== Gửi link cho khách ký từ xa =====
-function dOut() { var d1 = {}; try { d1 = window.LUX_HD_TINH(D) || {}; } catch (e) {} return Object.assign({}, D, { CK: billCK(), _D1: { z: d1.z, X: d1.X, Y: d1.Y, tong: d1.tong }, KY: undefined, B_TEN: (D.B_TEN || '').toUpperCase(), B_LIENHE: D.LH_SO ? D.LH_APP + ': ' + D.LH_SO : '' }); }
+function giaTheoToa() { var G = Object.assign({}, (window.LUX_HD || {}).gia || {}, ((window.LUX_HD || {}).giaToa || {})[String(D.MA_TOA || '').toUpperCase()] || {}), so = function (v) { return String(v || '').replace(/[^\d]/g, ''); }; return { _DIEN: so(G.dien), _NUOC: so(G.nuoc), _DV: so(G.dichVu) }; }
+function dOut() { var d1 = {}; try { d1 = window.LUX_HD_TINH(D) || {}; } catch (e) {} return Object.assign({}, D, { CK: billCK(), _DIEN: giaTheoToa()._DIEN, _NUOC: giaTheoToa()._NUOC, _DV: giaTheoToa()._DV, _D1: { z: d1.z, X: d1.X, Y: d1.Y, tong: d1.tong }, KY: undefined, B_TEN: (D.B_TEN || '').toUpperCase(), B_LIENHE: D.LH_SO ? D.LH_APP + ': ' + D.LH_SO : '' }); }
 function linkKy(x) { return location.origin + location.pathname.replace(/[^\/]*$/, '') + 'ky.html?s=' + encodeURIComponent(x.id) + '&k=' + encodeURIComponent(x.k); }
 var KY_DS = [];
 // Thanh tiến trình 1 hợp đồng: Đã gửi → Khách xem → Đã ký → Lưu kho → Duyệt check-in → KT thanh toán
