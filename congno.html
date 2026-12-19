@@ -64,7 +64,7 @@
 </head>
 <body>
 <div class="top">
-  <a class="back" href="quanlythanhtoan.html" onclick="this.href='quanlythanhtoan.html'+location.search">← Quản lý thanh toán</a>
+  <a class="back" href="quanlythanhtoan.html" onclick="this.href='quanlythanhtoan.html'+location.search">← Theo dõi thanh toán của khách hàng</a>
   <h1 class="brand">THEO DÕI CÔNG NỢ<small>DEBT TRACKING</small></h1>
 </div>
 <div class="wrap">
@@ -183,7 +183,7 @@ function batDau(){
   window.luxApi('cnlist',auth({}),true).then(function(d){
     if(d && !d.ok && d.err==='unknown' && PW && !URLQ.get('tok')){ LOCAL=true; d=cnLocal('cnlist',{}); }
     else if(d && d.ok && lcMonths().length && PW){ setTimeout(function(){ var b=$('btnSync'); if(b) b.style.display=''; },0); }
-    if(!d || !d.ok){ if(d && (d.err==='noperm'||d.err==='badpw')){ $('login').style.display='block'; $('app').style.display='none'; toast('⚠️ Không có quyền xem công nợ — đăng nhập Admin hoặc nhờ Admin cấp quyền "Quản lý thanh toán"',6000); } else toast('⚠️ Không kết nối được máy chủ',5000); return; }
+    if(!d || !d.ok){ if(d && (d.err==='noperm'||d.err==='badpw')){ $('login').style.display='block'; $('app').style.display='none'; toast('⚠️ Không có quyền xem công nợ — đăng nhập Admin hoặc nhờ Admin cấp quyền "Theo dõi thanh toán của khách hàng"',6000); } else toast('⚠️ Không kết nối được máy chủ',5000); return; }
     $('login').style.display='none'; $('app').style.display='block';
     var sel=$('thang'), cur=sel.value||LS('cn_thang'); sel.innerHTML='';
     if(!d.months.length){ sel.innerHTML='<option value="">(chưa có tháng nào)</option>'; }
