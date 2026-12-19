@@ -49,6 +49,12 @@
       <div class="ds">Kiểm tra thanh toán đợt 1 · Công nợ</div></div>
     <div class="go">›</div>
   </a>
+  <a class="item" id="lnkTS" href="checkin.html?mode=ts">
+    <div class="ic">💳</div>
+    <div><div class="nm">Tra soát thanh toán check-in</div><div class="en">Check-in payment reconciliation</div>
+      <div class="ds">Sao kê ↔ bill đợt 1 + cọc của khách check-in trong tháng · báo cáo</div></div>
+    <div class="go">›</div>
+  </a>
 </div>
 <script>
 // Mở từ app nhân viên (nv.html gắn ?tok=...) -> nút quay lại về app nhân viên, giữ tok khi sang trang con
@@ -60,6 +66,7 @@
   }
   document.getElementById('lnkBill').href = 'bill.html' + qs;
   document.getElementById('lnkCongno').href = 'congno.html' + qs;
+  document.getElementById('lnkTS').href = 'checkin.html?mode=ts' + (qs ? '&' + qs.slice(1) : '');
 })();
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(function(){}); }
 </script>

@@ -333,9 +333,9 @@ if(TOK) document.getElementById('backLink').href='checkinout.html?tok='+encodeUR
 if(TOK){ var _b3=document.getElementById('napXuat'); if(_b3) _b3.style.display='none'; }
 var MODE=QS.get('mode')||'';
 if(MODE==='ts'){
-  document.title='LUXHOME · Tra soát thanh toán';
-  document.querySelector('.brand small').textContent='TRA SOÁT THANH TOÁN ĐỢT 1';
-  var _bl2=document.getElementById('backLink'); _bl2.href='checkinout.html'+location.search.replace(/([?&])mode=ts&?/,'$1').replace(/[?&]$/,''); _bl2.textContent='← Check-out và Check-in';
+  document.title='LUXHOME · Tra soát thanh toán check-in';
+  document.querySelector('.brand small').textContent='TRA SOÁT THANH TOÁN CHECK-IN';
+  var _bl2=document.getElementById('backLink'); _bl2.href='quanlythanhtoan.html'+location.search.replace(/([?&])mode=ts&?/,'$1').replace(/[?&]$/,''); _bl2.textContent='← Quản lý thanh toán';
 }
 if(MODE==='phu'){
   document.title='LUXHOME · Thêm khách';

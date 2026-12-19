@@ -56,12 +56,6 @@
   <div class="brand">LUXHOME<small>CHECK-OUT VÀ CHECK-IN</small></div>
 </div>
 <div class="wrap"><div class="grid">
-  <a class="item ts" id="lnkTS" href="checkin.html?mode=ts">
-    <div class="hd"><div class="ic">💳</div>
-      <div><span class="pill">TRA SOÁT</span><div class="nm">Tra soát thanh toán</div><div class="en">Payment reconciliation</div></div></div>
-    <div class="chips"><span>🏦 Tải sao kê</span><span>📅 Chọn thời điểm kiểm tra</span><span>🧾 Bill ↔ sao kê, lệch bao nhiêu</span><span>📊 Báo cáo chi tiết tiền đợt 1</span></div>
-    <div class="ft"><span>Sao kê do Admin tải</span><b class="go">Mở tra soát ›</b></div>
-  </a>
   <a class="item out" id="lnkKhach" href="khach.html?m=out">
     <div class="hd"><div class="ic">🏁</div>
       <div><span class="pill">THÊM · XOÁ KHÁCH</span><div class="nm">Thêm khách và xoá khách</div><div class="en">Add &amp; remove guests</div></div></div>
@@ -85,7 +79,6 @@
     document.getElementById('backLink').href = 'nv.html';
     document.getElementById('backLink').textContent = '← App nhân viên';
   }
-  document.getElementById('lnkTS').href = 'checkin.html?mode=ts' + (qs ? '&' + qs.slice(1) : '');
   document.getElementById('lnkKhach').href = 'khach.html?m=out' + (qs ? '&' + qs.slice(1) : '');
   document.getElementById('lnkSua').href = 'khach.html?m=sua' + (qs ? '&' + qs.slice(1) : '');
 })();
