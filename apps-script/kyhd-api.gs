@@ -178,7 +178,7 @@ function kyDeXuatCheckin_(o, fileName, opt) {
   guests.forEach(x => Object.keys(x).forEach(k => { if (x[k] === '' || x[k] == null) delete x[k]; }));
   const now = Date.now();
   const p = { t: now, status: 'cho', who: { ma: by.ma || 'ADMIN', ten: (by.ten || 'Admin') + (opt.nhanVien ? '' : ' (ký điện tử)') }, type: 'add',
-    add: { type: 'add', ma: ma, guests: guests, force: false, file: fileName, mode: 'ghide', step: 'giayto', chuaKT: false },
+    add: { type: 'add', ma: ma, guests: guests, force: false, file: fileName, mode: 'ghide', step: 'giayto', chuaKT: false, pdfId: opt.pdfId || '', khoNgay: String(d.X_NGAY || d.NGAY_KY || '').slice(0, 10) },
     kq: (opt.nhanVien ? 'Nhân viên đã kiểm tra giấy tờ ' + guests.length + ' khách lúc ký HĐ' : 'HĐ ký điện tử — dữ liệu lấy từ hợp đồng') + ' · thanh toán: CHƯA KIỂM TRA (Tra soát thanh toán)' + (thieu.length ? ' · còn thiếu: ' + thieu.join(', ') : ''),
     note: opt.nhanVien ? 'Đề xuất từ ' + (opt.nguon || 'Tạo HĐ') : 'Tự tạo khi khách ký ' + (o.signedAt || '') };
   if (!opt.nhanVien) p.tgN = 1;           // tự tạo khi ký: tin báo gửi chung trong tin "hợp đồng đã hoàn thành"
@@ -197,8 +197,20 @@ function kyDxCi_(p) {
   const name = String(p.name || '').replace(/[\\/:*?"<>|]+/g, ' ').trim() || (d.CAN_HO + '-' + d.MA_TOA + '.pdf');
   const nguon = p.nguon === 'pdf' ? 'Nhập HĐ PDF ký tay' : 'Tạo HĐ';
   try { kyTdHD_(name, d, (who.owner ? 'Admin' : who.ten) + ' · ' + nguon); } catch (e) {}
-  const r = kyDeXuatCheckin_(o, name, { nhanVien: true, nguon: nguon });
-  if (o.dxDup) return { ok: true, dup: true, st: o.dxDup, id: o.dxId };
+  // PDF hợp đồng gửi kèm: để tạm trong thư mục ký HĐ; Admin duyệt vào QUAN LY KHACH HANG thì tự chép vào Kho HĐ
+  let pdfId = '';
+  const b64 = String(p.pdf || '').replace(/^data:[^,]*,/, '');
+  if (b64 && b64.length < 45e6) { try { pdfId = kyFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(b64), 'application/pdf', 'CHỜ DUYỆT CHECK-IN - ' + name)).getId(); } catch (e) {} }
+  const r = kyDeXuatCheckin_(o, name, { nhanVien: true, nguon: nguon, pdfId: pdfId });
+  if (o.dxDup) {
+    let kho = '';
+    if (pdfId) { try {
+      const P = PropertiesService.getScriptProperties(), raw = P.getProperty(o.dxId), x = raw ? JSON.parse(raw) : null;
+      if (o.dxDup === 'cho' && x && x.add) { x.add.pdfId = pdfId; x.add.khoNgay = String(d.X_NGAY || d.NGAY_KY || '').slice(0, 10); P.setProperty(o.dxId, JSON.stringify(x)); }
+      else if (o.dxDup === 'duyet') kho = kyKhoKhiDuyet_({ pdfId: pdfId, ma: (hdClean_(d.CAN_HO) + '-' + hdClean_(d.MA_TOA)).toUpperCase(), file: name, khoNgay: String(d.X_NGAY || d.NGAY_KY || '') }) || '';
+    } catch (e) {} }
+    return { ok: true, dup: true, st: o.dxDup, id: o.dxId, kho: kho };
+  }
   if (!o.dxId) return { ok: false, err: 'need', msg: 'Không tạo được đề xuất' };
   try { nkAppend_(who.ma || 'ADMIN', who.ten || 'Admin', 'Đề xuất duyệt check-in (' + nguon + ')', d.CAN_HO + '-' + d.MA_TOA + ' · ' + d.B_TEN + r, 'taohd.html', p.devname || ''); } catch (e) {}
   return { ok: true, id: o.dxId };
@@ -237,6 +249,22 @@ function kyTdHD_(name, d, who) {
     if (v[r - 2][7] === 'Đã xoá') sh.getRange(r, 8).setValue('Chưa kiểm tra');
   }
   sh.getRange(r, 12).setValue(JSON.stringify(h).slice(0, 45000));
+}
+/** Admin duyệt check-in vào QUAN LY KHACH HANG → chép PDF hợp đồng (gửi kèm đề xuất) vào Kho HĐ: Tòa / Tháng m-yyyy / P<phòng>. Trả về đường dẫn. */
+function kyKhoKhiDuyet_(a) {
+  if (!a || !a.pdfId) return '';
+  const m = String(a.ma || '').toUpperCase().match(/^(.+)-(T?[A-Z0-9]+)$/); if (!m) return '';
+  const phong = m[1], toa = m[2];
+  const ng = String(a.khoNgay || '').match(/^(\d{4})-(\d{2})/) || Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM').match(/^(\d{4})-(\d{2})/);
+  const lv2 = 'Tháng ' + (+ng[2]) + '-' + ng[1], lv3 = /^P/.test(phong) ? phong : 'P' + phong;
+  const src = DriveApp.getFileById(a.pdfId);
+  const name = String(a.file || '').trim() || src.getName().replace(/^CHỜ DUYỆT CHECK-IN - /, '');
+  const dir = hdChild_(hdChild_(hdChild_(hdRoot_(), toa), lv2), lv3), path = toa + ' / ' + lv2 + ' / ' + lv3;
+  if (!dir.getFilesByName(name).hasNext()) src.makeCopy(name, dir);
+  try { src.setTrashed(true); } catch (e) {}
+  try { feedAdd_('kyluu', 'Duyệt check-in ' + a.ma + ' → đã lưu hợp đồng vào Kho HĐ (' + path + ')', ''); } catch (e) {}
+  a.kho = path;
+  return path;
 }
 /* ---------- TIẾN TRÌNH 1 HỢP ĐỒNG: Đã gửi → Khách xem → Đã ký → Lưu kho → Duyệt check-in → KT thanh toán ---------- */
 function kyCtx_() {

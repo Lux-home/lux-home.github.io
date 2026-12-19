@@ -342,7 +342,7 @@ if(MODE==='ts'){
 if(MODE==='pdf'){
   document.title='LUXHOME · Nhập HĐ PDF ký tay';
   document.querySelector('.brand small').textContent='NHẬP HĐ PDF KÝ TAY';
-  var _bl4=document.getElementById('backLink'); _bl4.href='hopdong.html'+location.search.replace(/([?&])mode=pdf&?/,'$1').replace(/[?&]$/,''); _bl4.textContent='← Hợp đồng';
+  var _bl4=document.getElementById('backLink'); _bl4.href='hopdong.html'+location.search.replace(/([?&])mode=pdf&?/,'$1').replace(/[?&]$/,''); _bl4.textContent='← Tạo mới, lưu trữ HĐ khách thuê';
   // chỉ giữ bước nạp + kiểm tra hợp đồng; đối chiếu sao kê làm ở Tra soát thanh toán check-in
   var _st4=document.createElement('style'); _st4.textContent='#napPdf .bkB,#bkSK,#bkNut,#bkKQ,#bkThang,#tdWrap,#napPdf>.lb,#napPdf>button.btn.o{display:none!important}'; document.head.appendChild(_st4);
 }

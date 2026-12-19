@@ -40,7 +40,7 @@
 </head>
 <body>
 <div class="top">
-  <a class="back" id="backLink" href="hopdong.html">← Tạo mới + lưu trữ HĐ</a>
+  <a class="back" id="backLink" href="hopdong.html">← Tạo mới, lưu trữ HĐ khách thuê</a>
   <div class="brand">LUXHOME<small>LƯU HĐ + PL · KHO HỢP ĐỒNG</small></div>
 </div>
 <div class="wrap" id="main"><p class="muted">Đang tải…</p></div>
@@ -76,7 +76,7 @@ function load(){
   if(!TOK && !pw()) return showLogin();
   $('main').innerHTML=head()+'<p class="muted">Đang tải…</p>'; bindQ();
   luxApi('hdlist',auth({path:PATH}),true).then(function(d){
-    if(!d||!d.ok){ if(TOKLS){ TOK=''; TOKLS=false; return showLogin('Tài khoản nhân viên trên máy này chưa được cấp quyền "Tạo mới + lưu trữ HĐ" (Admin cấp ở Phân quyền).'); }
+    if(!d||!d.ok){ if(TOKLS){ TOK=''; TOKLS=false; return showLogin('Tài khoản nhân viên trên máy này chưa được cấp quyền "Tạo mới, lưu trữ HĐ khách thuê" (Admin cấp ở Phân quyền).'); }
       if(d&&d.err==='noperm'&&!TOK){ try{localStorage.removeItem(PWKEY);}catch(e){} return showLogin('Đăng nhập lại'); }
       $('main').innerHTML=head()+'<div class="warn">'+esc((d&&d.msg)||'Không tải được kho')+'</div>'; bindQ(); return; }
     var lv=PATH.length, html=head();

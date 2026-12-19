@@ -110,7 +110,7 @@
 </head>
 <body>
 <div class="top">
-  <a class="back" id="backLink" href="hopdong.html">← Tạo mới + lưu trữ HĐ</a>
+  <a class="back" id="backLink" href="hopdong.html">← Tạo mới, lưu trữ HĐ khách thuê</a>
   <div class="brand">LUXHOME<small>TẠO HỢP ĐỒNG MỚI · NEW CONTRACT</small></div>
 </div>
 <div class="wrap" id="main"><p class="hint">Đang tải…</p></div>
@@ -420,8 +420,12 @@ function guiDuyetCi() {
   if (L.length && !confirm('Còn thiếu:\n- ' + L.join('\n- ') + '\n\nVẫn gửi đề xuất duyệt check-in?')) return;
   var G = Object.assign({}, (window.LUX_HD || {}).gia || {}, ((window.LUX_HD || {}).giaToa || {})[String(D.MA_TOA || '').toUpperCase()] || {});
   var d = Object.assign(dOut(), { _NUOC: String(G.nuoc || '').replace(/[^\d]/g, ''), _DV: String(G.dichVu || '').replace(/[^\d]/g, '') });
-  var b = $('bCi'); b.disabled = true; b.textContent = '⏳ Đang gửi…';
-  luxApi('kydxci', auth({ d: JSON.stringify(d), name: tenFile() }), true).then(function (r) {
+  var b = $('bCi'); b.disabled = true; b.textContent = '⏳ Đang tạo PDF hợp đồng…';
+  taoPdf().then(function (blob) { busy(); return blobB64(blob); }, function () { busy(); return confirm('Không tạo được PDF hợp đồng để gửi kèm.\n\nVẫn gửi đề xuất (khi duyệt sẽ KHÔNG tự lưu HĐ vào Kho)?') ? '' : Promise.reject(new Error('Đã huỷ')); })
+  .then(function (pdf) {
+    b.textContent = '⏳ Đang gửi…';
+    return luxApi('kydxci', auth({ d: JSON.stringify(d), name: tenFile(), pdf: pdf }), true);
+  }).then(function (r) {
     b.disabled = false; b.textContent = '✅ Đề xuất duyệt check-in';
     if (!r || !r.ok) { alert('Chưa gửi được: ' + ((r && (r.msg || r.err)) || 'lỗi mạng')); return; }
     D.CI_GUI = new Date().toLocaleString('vi-VN'); save(); veCi();
@@ -706,6 +710,20 @@ function xuat() {
     if (window.luxNvLog) luxNvLog('taohd', 'Tạo HĐ ' + LAST.name);
   }).catch(function (e) { busy(); alert('Không tạo được PDF: ' + (e && e.message || e)); });
 }
+// Tạo PDF hợp đồng (giống nút Xuất HĐ) — dùng để gửi kèm đề xuất duyệt check-in → Admin duyệt là tự lưu vào Kho HĐ
+function taoPdf() {
+  return initPdf().then(function () {
+    var d = Object.assign({}, D, { B_TEN: (D.B_TEN || '').toUpperCase(), B_LIENHE: D.LH_SO ? D.LH_APP + ': ' + D.LH_SO : '' });
+    var kem = D.KEM_ANH ? ANH : [];
+    var truoc = kem.filter(function (a) { return laGiayTo(a) && a.src; }).map(function (a) { return a.src; });
+    var sau = [];
+    for (var k = 2; k <= (D.SO_KH || 1); k++) kem.forEach(function (a) { if (a.loai === 'gt' && a.kh === k) sau.push(a); });
+    ['cto', 'bill', 'khac'].forEach(function (l) { kem.forEach(function (a) { if (a.loai === l) sau.push(a); }); });
+    var dd = window.LUX_HD_BUILD(window.LUX_HD, d, { song: D.SONG, lang: D.LANG2, truoc: truoc, sau: [], ky: D.KY || {} });
+    return new Promise(function (ok) { pdfMake.createPdf(dd).getBuffer(ok); }).then(function (buf) { return ghepPdf(buf, sau); });
+  });
+}
+function blobB64(b) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(String(r.result).split(',')[1]); }; r.onerror = no; r.readAsDataURL(b); }); }
 // Ghép phần sau hợp đồng theo đúng thứ tự: mỗi ảnh 1 trang A4 (căn giữa, vừa trang), file PDF chép nguyên các trang
 function ghepPdf(buf, items) {
   if (!items.length) return new Blob([buf], { type: 'application/pdf' });

@@ -550,7 +550,7 @@ function outSpec_() {
   return { setV: setV, kinds: kinds };
 }
 const K_PAY = ['coc', 'tp', 'sn', 'dck', 'nuoc', 'bt', 'ttnp'];   // cột O–U: chỉ điền khi kiểm tra thanh toán đạt (bước 2)
-const K_ADD = ['ten', 'ns', 'qt', 'gt', 'cccd', 'hc', 'dc', 'bd', 'kt', 'lt', 'coc', 'tp', 'sn', 'dck', 'nuoc', 'bt', 'ttnp', 'sale', 'lh', 'sdt', 'loai'];
+const K_ADD = ['ten', 'ns', 'qt', 'gt', 'cccd', 'hc', 'dc', 'bd', 'kt', 'lt', 'coc', 'tp', 'sn', 'dck', 'nuoc', 'bt', 'gdien', 'ttnp', 'sale', 'lh', 'sdt', 'loai'];
 const K_SNAP = ['ma'].concat(K_EDIT);          // lưu ĐỦ thông tin khách trước khi xoá → thu hồi được
 function khSnap_(g) { const o = {}; K_SNAP.forEach(k => { if (g && g[k] != null && String(g[k]) !== '') o[k] = String(g[k]).slice(0, 200); }); return o; }
 const K_PERSON = ['E', 'F', 'G', 'H', 'I', 'J', 'K', 'N'];      // cột thông tin riêng từng khách (tên, NS, QT, GT, CCCD, HC, địa chỉ, hạn lưu trú)
@@ -565,7 +565,7 @@ function khQueue_(p) {
   if (p.type === 'add') {
     const guests = (p.guests || []).map(g => { const f = {}; (p.full ? K_EDIT : K_ADD).forEach(k => { if (g[k] != null && String(g[k]).trim() !== '') f[k] = String(g[k]).trim(); }); return f; }).filter(f => f.ten);
     if (!p.ma || !guests.length) return { ok: false, err: 'nothing', msg: 'Chưa có mã phòng hoặc khách' };
-    const item = { t: +p._t || Date.now(), type: 'add', ma: String(p.ma).toUpperCase().trim(), guests: guests, force: !!p.force, file: String(p.file || '').slice(0, 200), by: p.by || 'Admin', mode: p.mode || '', step: p.step === 'giayto' || p.step === 'pay' ? p.step : '', chuaKT: !!p.chuaKT };
+    const item = { t: +p._t || Date.now(), type: 'add', ma: String(p.ma).toUpperCase().trim(), guests: guests, force: !!p.force, file: String(p.file || '').slice(0, 200), by: p.by || 'Admin', mode: p.mode || '', step: p.step === 'giayto' || p.step === 'pay' ? p.step : '', chuaKT: !!p.chuaKT, pdfId: String(p.pdfId || '').slice(0, 80), khoNgay: String(p.khoNgay || '').slice(0, 10) };
     const key = KQ_PREFIX + item.t + '_' + Math.random().toString(36).slice(2, 7);
     PropertiesService.getScriptProperties().setProperty(key, JSON.stringify(item));
     return { ok: true, id: key, t: item.t, pending: p._t ? 0 : khPending_().length };
@@ -731,7 +731,7 @@ function khApplyAdds_(adds) {
       const newRows = moi.length ? slots.slice(0, moi.length).concat(need > 0 ? S.insRows(blk[blk.length - 1].row, need, blk[blk.length - 1].row) : []) : [];
       newRows.forEach((r, i) => ghi(r, moi[i]));
       const rows = upd.concat(newRows).sort((a, b) => a - b);
-      done++; added.push({ t: it.t, ma: it.ma, rows: rows, upd: upd, file: it.file, step: it.step || '', by: it.by, ten: (it.guests[0] || {}).ten || '' });
+      done++; added.push({ t: it.t, ma: it.ma, rows: rows, upd: upd, file: it.file, step: it.step || '', by: it.by, ten: (it.guests[0] || {}).ten || '', pdfId: it.pdfId || '', khoNgay: it.khoNgay || '' });
     } catch (e) { fail(String(e.message || e)); }
   });
   // thêm khách → tự tính lại tổng số người của căn (cột Q)
@@ -751,6 +751,8 @@ function khApplyAdds_(adds) {
     added.forEach(a => { try { feedAdd_(a.step === 'pay' ? 'pay' : 'in', (a.step === 'pay' ? (a.chuaKT ? 'Điền cột O–U (bỏ tô đen, chưa KT thanh toán) ' : 'Điền thanh toán đợt 1 (cột O–U) ') : a.step === 'giayto' ? 'Cho check-in (chưa KT thanh toán) ' : 'Check-in ') + a.ma + (a.ten ? ' · ' + a.ten : ''), a.by || 'Admin'); } catch (e) {} });
     const ks = Object.keys(reg); if (ks.length > 600) ks.slice(0, ks.length - 600).forEach(k => delete reg[k]);
     P.setProperty('khadd_reg', JSON.stringify(reg));
+    // Duyệt vào file QUAN LY KHACH HANG → tự lưu PDF hợp đồng (gửi kèm đề xuất) vào Kho HĐ
+    added.forEach(a => { if (a.pdfId && a.step !== 'pay') { try { kyKhoKhiDuyet_(a); } catch (e) {} } });
     // Khách đã vào file QUAN LY KHACH HANG → tự KHÓA căn trên catalog (bước điền thanh toán không khoá lại)
     try { catLockAfterAdd_(added.filter(a => a.step !== 'pay')); } catch (e) {}
   }
