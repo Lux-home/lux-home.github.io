@@ -15,6 +15,19 @@ function hdRoot_() {
   return f;
 }
 /** Ai đang gọi: Admin (mật khẩu Admin hoặc mật khẩu duyệt check-in) / nhân viên (token app phụ). */
+/** Admin đã đăng nhập app chính (mật khẩu Admin) → không phải gõ thêm mật khẩu duyệt check-in:
+ *  máy chủ giữ mật khẩu duyệt (Script Property, không nằm trong repo) và trả cho Admin. ckpw kèm theo = ghi nhớ/cập nhật. */
+function ckPwRoute_(p) {
+  if (roleOf_(p.pw) !== 'admin') return { ok: false, err: 'noperm' };
+  const P = PropertiesService.getScriptProperties();
+  if (p.ckpw) {
+    const w = hdAuth_({ ckpw: p.ckpw }, []);
+    if (!w || !w.owner) return { ok: false, err: 'badck', msg: 'Mật khẩu duyệt không đúng' };
+    P.setProperty('CK_ADMIN_PW', String(p.ckpw));
+  }
+  const v = P.getProperty('CK_ADMIN_PW') || '';
+  return v ? { ok: true, ckpw: v } : { ok: false, err: 'none' };
+}
 function hdAuth_(p, need) {
   if (roleOf_(p.pw) === 'admin') return { ok: true, owner: true, ma: 'ADMIN', ten: 'Admin' };
   if (p.ckpw) {

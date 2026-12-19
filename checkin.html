@@ -397,7 +397,14 @@ function showMsg(html){ document.getElementById('msg').innerHTML=html; show('msg
 // ===== Khởi động =====
 function start(){
   if(!CK_EXEC){ showMsg('⚙️ Module đang chờ cài đặt máy chủ. Vui lòng quay lại sau.'); return; }
-  if(!TOK && !PW){ show('gate'); setTimeout(function(){document.getElementById('gpw').focus();},50); return; }
+  if(!TOK && !PW){
+    // Admin đã đăng nhập app chính → tự lấy mật khẩu duyệt, không bắt gõ lại
+    var _ap=''; try{ _ap=localStorage.getItem('luxAdminPw')||''; }catch(e){}
+    if(_ap && window.luxApi && !start._thu){ start._thu=true; showMsg('Đang kết nối…');
+      luxApi('ckpw',{pw:_ap},true).then(function(d){ if(d&&d.ok&&d.ckpw){ PW=d.ckpw; try{ localStorage.setItem('ck_pw',PW); }catch(e){} } start(); }).catch(function(){ start(); });
+      return; }
+    show('gate'); setTimeout(function(){document.getElementById('gpw').focus();},50); return;
+  }
   showMsg('Đang kết nối…');
   apiGet('me=1').then(function(d){
     if(!d||!d.ok){
@@ -406,6 +413,7 @@ function start(){
       return;
     }
     ME=d; try{ hdPermTai(); }catch(e){}
+    if(!TOK && d.owner && !start._nho){ start._nho=true; try{ var _ap2=localStorage.getItem('luxAdminPw')||''; if(_ap2 && window.luxApi) luxApi('ckpw',{pw:_ap2, ckpw:PW},true).catch(function(){}); }catch(e){} }
     if(MODE==='tt'){
       document.getElementById('who').textContent = d.owner ? '👑 Admin' : ('👤 '+d.ten);
       if(!d.owner){ showMsg('🔒 Chỉ Admin dùng được chức năng kiểm tra thanh toán.'); return; }
