@@ -136,7 +136,7 @@
 </head>
 <body>
 <div class="top">
-  <a class="back" id="backLink" href="checkinout.html">← Check-out và Check-in</a>
+  <a class="back" id="backLink" href="checkinout.html">← Thêm, xoá, chỉnh sửa thông tin khách thuê</a>
   <div class="brand">LUXHOME<small>CẬP NHẬT KHÁCH CHECK-IN</small></div>
   <div class="who" id="who"></div>
 </div>
@@ -349,7 +349,7 @@ if(MODE==='pdf'){
 if(MODE==='phu'){
   document.title='LUXHOME · Thêm khách';
   document.querySelector('.brand small').textContent='THÊM KHÁCH Ở CÙNG';
-  var _bl3=document.getElementById('backLink'); _bl3.href='checkinout.html'+location.search.replace(/([?&])mode=phu&?/,'$1').replace(/[?&]$/,''); _bl3.textContent='← Check-out và Check-in';
+  var _bl3=document.getElementById('backLink'); _bl3.href='checkinout.html'+location.search.replace(/([?&])mode=phu&?/,'$1').replace(/[?&]$/,''); _bl3.textContent='← Thêm, xoá, chỉnh sửa thông tin khách thuê';
 }
 if(MODE==='tt'){
   document.title='LUXHOME · Kiểm tra thanh toán đợt 1';

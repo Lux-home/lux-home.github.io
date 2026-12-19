@@ -92,7 +92,7 @@ function tile(m, live){
 }
 const gLive=document.getElementById("gLive");
 LIVE.forEach(m=>gLive.appendChild(tile(m,true)));
-// số đỏ: đề xuất của nhân viên đang chờ Admin duyệt (ô Check-out và Check-in)
+// số đỏ: đề xuất của nhân viên đang chờ Admin duyệt (ô Thêm, xoá, chỉnh sửa thông tin khách thuê)
 (function(){ var pw=''; try{ pw=localStorage.getItem('luxAdminPw')||''; }catch(e){}
   if(!pw||!window.luxApi) return;
   luxApi('khpropcount',{pw:pw}).then(function(d){ if(!(d&&d.ok&&d.n)) return;
