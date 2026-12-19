@@ -205,6 +205,7 @@
     // PL05
     KEEP.push(title(5, HD.pl05));
     var G = Object.assign({}, HD.gia, (HD.giaToa || {})[String(d.MA_TOA || '').toUpperCase()] || {});   // giá riêng theo tòa
+    [['GIA_DIEN', 'dien'], ['GIA_NUOC', 'nuoc'], ['GIA_DV', 'dichVu']].forEach(function (x) { if (d[x[0]] !== '' && d[x[0]] != null) G[x[1]] = fmt(d[x[0]]); });   // giá ghi trong hợp đồng (nhân viên sửa theo thoả thuận)
     function v(x, bold) { return x === "" || x == null ? cell("…………", C_) : cell(String(x), Object.assign({ bold: !!bold }, C_)); }
     var r5 = [
       [{ vi: "Mã căn hộ", en: "Apartment code" }, null, v(maCH, true), null],

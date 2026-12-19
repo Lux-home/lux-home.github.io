@@ -253,6 +253,10 @@ function render() {
     + '<div class="row3"><div><label>Giá thuê / tháng (GT)</label><input class="y" id="GT" inputmode="numeric" placeholder="đồng"></div>'
     + '<div><label>Tiền đặt cọc</label><input class="y" id="COC" inputmode="numeric" placeholder="đồng"></div>'
     + '<div><label>Số người ở</label><input class="y" id="SO_NGUOI" inputmode="numeric"></div></div>'
+    + '<div class="row3"><div><label>Đơn giá điện (đ/kWh)</label><input class="y" id="GIA_DIEN" inputmode="numeric"></div>'
+    + '<div><label>Đơn giá nước (đ/người/tháng)</label><input class="y" id="GIA_NUOC" inputmode="numeric"></div>'
+    + '<div><label>Phí dịch vụ (đ/người/tháng)</label><input class="y" id="GIA_DV" inputmode="numeric"></div></div>'
+    + '<div class="hint" id="giaHint" style="margin-top:-4px">Tự điền theo bảng giá của tòa — <b>sửa theo giá đã thoả thuận với khách</b>. Giá này in vào Phụ lục 05 và ghi lên QUAN LY KHACH HANG (cột S, T, AH).</div>'
     + '<div class="row"><div><label>Chỉ số điện lúc nhận phòng (kWh)</label><input class="y" id="CHI_SO_DIEN" inputmode="decimal"><div id="ctoMsg" style="font-size:.8rem;margin-top:4px"></div></div><div><label>Nhân viên ký bên A (tên in dưới chữ ký)</label><input id="NV_TEN" autocomplete="off" placeholder="để trống = ghi tay"></div></div>'
     + '<label>Nhân viên môi giới (ghi cuối hợp đồng)</label><div id="mgBox" class="mgl"><div class="hint">Đang tải danh sách…</div></div></div>';
   // 5. Đợt 1
@@ -284,10 +288,11 @@ function render() {
   $('main').innerHTML = H;
   $('bar').style.display = 'flex';
   bind();
+  if (D.MA_TOA && [D.GIA_DIEN, D.GIA_NUOC, D.GIA_DV].every(function (x) { return x === '' || x == null; })) giaMacDinh(true);
 }
 
-var FIELDS = ['NV_TEN', 'B_TEN', 'B_NGAYSINH', 'B_SOGT', 'B_QUOCTICH', 'B_DIACHI', 'B_GIOI', 'B_HAN', 'LH_APP', 'LH_SO', 'NGAY_KY', 'NGAY_KT', 'MA_TOA', 'CAN_HO', 'GT', 'COC', 'SO_NGUOI', 'CHI_SO_DIEN', 'X_NGAY', 'Y_NGAY', 'T'];
-var MONEY = { GT: 1, COC: 1, T: 1 };
+var FIELDS = ['NV_TEN', 'B_TEN', 'B_NGAYSINH', 'B_SOGT', 'B_QUOCTICH', 'B_DIACHI', 'B_GIOI', 'B_HAN', 'LH_APP', 'LH_SO', 'NGAY_KY', 'NGAY_KT', 'MA_TOA', 'CAN_HO', 'GT', 'COC', 'SO_NGUOI', 'CHI_SO_DIEN', 'X_NGAY', 'Y_NGAY', 'T', 'GIA_DIEN', 'GIA_NUOC', 'GIA_DV'];
+var MONEY = { GT: 1, COC: 1, T: 1, GIA_DIEN: 1, GIA_NUOC: 1, GIA_DV: 1 };
 function bind() {
   FIELDS.forEach(function (k) {
     var el = $(k); if (!el) return;
@@ -342,6 +347,8 @@ function onChange(k) {
   }
   if (k === 'COC') D.COC_TAY = D.COC !== D.GT;
   if (k === 'T') D.T_TAY = D.T !== D.GT;
+  if (k === 'GIA_DIEN' || k === 'GIA_NUOC' || k === 'GIA_DV') D.GIA_TAY = true;
+  if (k === 'MA_TOA') giaMacDinh();
   if (k === 'MA_TOA' || k === 'CAN_HO') { clearTimeout(window._lt); window._lt = setTimeout(capNhatLoai, 500); }
   var toa = window.LUX_TOA.filter(function (t) { return t[0] === D.MA_TOA; })[0];
   D.TOA_DIACHI = toa ? toa[1] : '';
@@ -405,6 +412,7 @@ function ciThieu() {
     if (!ANH.some(function (a) { return a.loai === 'gt' && a.kh === k; })) L.push('Khách ' + k + ': ảnh giấy tờ'); }
   if (!D.MA_TOA || !D.CAN_HO) L.push('Căn hộ'); if (!D.NGAY_KY) L.push('Ngày ký'); if (!D.NGAY_KT) L.push('Ngày kết thúc HĐ');
   ANH.forEach(function (a, i) { if (a.loai === 'bill' && a.src && !(a.bk && +a.bk.so > 0)) L.push('Bill chuyển khoản ' + (billSo(i)) + ': số tiền'); });
+  if (D.GIA_DIEN === '' || D.GIA_DIEN == null) L.push('Đơn giá điện'); if (D.GIA_NUOC === '' || D.GIA_NUOC == null) L.push('Đơn giá nước'); if (D.GIA_DV === '' || D.GIA_DV == null) L.push('Phí dịch vụ');
   if (D.GT === '') L.push('Giá thuê'); if (D.COC === '') L.push('Tiền cọc'); if (!D.SO_NGUOI) L.push('Số người ở'); if (!D.CHI_SO_DIEN) L.push('Chỉ số điện');
   return L;
 }
@@ -419,7 +427,7 @@ function guiDuyetCi() {
   var L = ciThieu();
   if (L.length && !confirm('Còn thiếu:\n- ' + L.join('\n- ') + '\n\nVẫn gửi đề xuất duyệt check-in?')) return;
   var G = Object.assign({}, (window.LUX_HD || {}).gia || {}, ((window.LUX_HD || {}).giaToa || {})[String(D.MA_TOA || '').toUpperCase()] || {});
-  var d = Object.assign(dOut(), { _NUOC: String(G.nuoc || '').replace(/[^\d]/g, ''), _DV: String(G.dichVu || '').replace(/[^\d]/g, '') });
+  var d = dOut();
   var b = $('bCi'); b.disabled = true; b.textContent = '⏳ Đang gửi…';
   luxApi('kydxci', auth({ d: JSON.stringify(d), name: tenFile() }), true).then(function (r) {
     b.disabled = false; b.textContent = '✅ Đề xuất duyệt check-in';
@@ -673,7 +681,7 @@ function thieu() {
   var L = [];
   if (!D.B_TEN) L.push('Họ tên bên B'); if (!D.B_SOGT) L.push('Số giấy tờ'); if (!D.MA_TOA) L.push('Mã tòa'); if (!D.CAN_HO) L.push('Số căn hộ');
   if (!D.LOAI) L.push('Loại căn hộ'); if (D.GT === '') L.push('Giá thuê'); if (D.COC === '') L.push('Tiền cọc'); if (!D.SO_NGUOI) L.push('Số người ở');
-  if (!D.NGAY_KT) L.push('Ngày kết thúc HĐ'); if (!D.CHI_SO_DIEN) L.push('Chỉ số điện');
+  if (!D.NGAY_KT) L.push('Ngày kết thúc HĐ'); if (!D.CHI_SO_DIEN) L.push('Chỉ số điện'); if (D.GIA_DIEN === '' || D.GIA_DIEN == null || D.GIA_NUOC === '' || D.GIA_NUOC == null || D.GIA_DV === '' || D.GIA_DV == null) L.push('Đơn giá điện / nước / dịch vụ');
   return L;
 }
 function tenFile() { return window.LUX_HD_TENFILE(D); }   // 201-T08_15.12.2026_NGUYỄN THÙY LIÊN.pdf
@@ -858,8 +866,13 @@ function formMG(m) {
     + '<div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm" id="mgLuu">💾 Lưu</button><button class="btn sm ghost" id="mgHuy">Huỷ</button>' + (m.id ? '<button class="btn sm ghost" id="mgXoa" style="margin-left:auto;color:var(--red);border-color:var(--red)">Xoá</button>' : '') + '</div></div>';
 }
 // ===== Gửi link cho khách ký từ xa =====
+function giaMacDinh(ep) {
+  if (D.GIA_TAY && !ep) return; var g = giaTheoToa();
+  [['GIA_DIEN', '_DIEN'], ['GIA_NUOC', '_NUOC'], ['GIA_DV', '_DV']].forEach(function (x) { D[x[0]] = g[x[1]] === '' ? '' : +g[x[1]]; var el = $(x[0]); if (el) el.value = D[x[0]] === '' ? '' : fmt(D[x[0]]); });
+  save();
+}
 function giaTheoToa() { var G = Object.assign({}, (window.LUX_HD || {}).gia || {}, ((window.LUX_HD || {}).giaToa || {})[String(D.MA_TOA || '').toUpperCase()] || {}), so = function (v) { return String(v || '').replace(/[^\d]/g, ''); }; return { _DIEN: so(G.dien), _NUOC: so(G.nuoc), _DV: so(G.dichVu) }; }
-function dOut() { var d1 = {}; try { d1 = window.LUX_HD_TINH(D) || {}; } catch (e) {} return Object.assign({}, D, { CK: billCK(), _DIEN: giaTheoToa()._DIEN, _NUOC: giaTheoToa()._NUOC, _DV: giaTheoToa()._DV, _D1: { z: d1.z, X: d1.X, Y: d1.Y, tong: d1.tong }, KY: undefined, B_TEN: (D.B_TEN || '').toUpperCase(), B_LIENHE: D.LH_SO ? D.LH_APP + ': ' + D.LH_SO : '' }); }
+function dOut() { var d1 = {}; try { d1 = window.LUX_HD_TINH(D) || {}; } catch (e) {} return Object.assign({}, D, { CK: billCK(), _DIEN: String(D.GIA_DIEN == null ? '' : D.GIA_DIEN), _NUOC: String(D.GIA_NUOC == null ? '' : D.GIA_NUOC), _DV: String(D.GIA_DV == null ? '' : D.GIA_DV), _D1: { z: d1.z, X: d1.X, Y: d1.Y, tong: d1.tong }, KY: undefined, B_TEN: (D.B_TEN || '').toUpperCase(), B_LIENHE: D.LH_SO ? D.LH_APP + ': ' + D.LH_SO : '' }); }
 function linkKy(x) { return location.origin + location.pathname.replace(/[^\/]*$/, '') + 'ky.html?s=' + encodeURIComponent(x.id) + '&k=' + encodeURIComponent(x.k); }
 var KY_DS = [];
 // Thanh tiến trình 1 hợp đồng: Đã gửi → Khách xem → Đã ký → Lưu kho → Duyệt check-in → KT thanh toán

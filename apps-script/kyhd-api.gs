@@ -134,12 +134,8 @@ function kyVaoKho_(o, f, im) {
 }
 /** HĐ ký điện tử → tạo sẵn đề xuất "Bổ sung khách check-in" (bước ①: cho check-in, chưa KT thanh toán) từ dữ liệu hợp đồng.
  *  Admin duyệt ở trang duyệt như đề xuất của nhân viên → ghi khách chính vào file QUAN LY KHACH HANG. Trả về ghi chú phần còn thiếu. */
-/** Đơn giá theo tòa (giống Phụ lục 05 trong taohd-noidung.js) — dùng khi hợp đồng không mang sẵn đơn giá (HĐ ký điện tử tạo trước bản sửa) */
-const KY_GIA = { dien: 4500, nuoc: 150000, dv: 100000 };
-const KY_GIA_TOA = { T61: { nuoc: 200000, dv: 250000 }, T02: { nuoc: 200000, dv: 250000 }, T26: { nuoc: 200000, dv: 250000 }, T16: { nuoc: 200000, dv: 250000 },
-  T17: { nuoc: 200000, dv: 250000 }, T1717: { nuoc: 200000, dv: 250000 }, T103: { nuoc: 200000 } };
-function kyGia_(d) { const g = Object.assign({}, KY_GIA, KY_GIA_TOA[String(d.MA_TOA || '').toUpperCase().trim()] || {}), so = v => String(v == null ? '' : v).replace(/[^\d]/g, '');
-  return { dien: so(d._DIEN) || String(g.dien), nuoc: so(d._NUOC) || String(g.nuoc), dv: so(d._DV) || String(g.dv) }; }
+/** Đơn giá điện / nước / dịch vụ: lấy đúng giá ghi trong hợp đồng (ô đơn giá ở Tạo HĐ). Không có thì để trống để Admin điền theo HĐ — không đoán theo bảng giá. */
+function kyGia_(d) { const so = v => String(v == null ? '' : v).replace(/[^\d]/g, ''); return { dien: so(d._DIEN), nuoc: so(d._NUOC), dv: so(d._DV) }; }
 function kyDeXuatCheckin_(o, fileName, opt) {
   opt = opt || {};
   const d = o.d || {}, by = o.by || {};
@@ -162,6 +158,7 @@ function kyDeXuatCheckin_(o, fileName, opt) {
   if (d.B_LOAIGT === 'cccd') g.cccd = so(d.B_SOGT); else g.hc = String(d.B_SOGT || '').toUpperCase().replace(/\s/g, '');
   const guests = [g], thieu = [];
   if (!g.gt) thieu.push('giới tính khách 1');
+  if (!g.gdien || !g.nuoc || !g.bt) thieu.push('đơn giá ' + [!g.gdien && 'điện', !g.nuoc && 'nước', !g.bt && 'dịch vụ'].filter(Boolean).join(', ') + ' (điền theo HĐ)');
   if (!vn && !g.lt) thieu.push('hạn lưu trú khách 1');
   const n = +d.SO_KH || 1, P = d.KHP || {};
   for (let k = 2; k <= n; k++) {
