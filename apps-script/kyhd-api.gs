@@ -139,7 +139,8 @@ const KY_GIA = { dien: 4500, nuoc: 150000, dv: 100000 };
 const KY_GIA_TOA = { T61: { nuoc: 200000, dv: 250000 }, T02: { nuoc: 200000, dv: 250000 }, T26: { nuoc: 200000, dv: 250000 }, T16: { nuoc: 200000, dv: 250000 },
   T17: { nuoc: 200000, dv: 250000 }, T1717: { nuoc: 200000, dv: 250000 }, T103: { nuoc: 200000 } };
 function kyGia_(d) { const g = Object.assign({}, KY_GIA, KY_GIA_TOA[String(d.MA_TOA || '').toUpperCase().trim()] || {}), so = v => String(v == null ? '' : v).replace(/[^\d]/g, '');
-  return { dien: so(d._DIEN) || String(g.dien), nuoc: so(d._NUOC) || String(g.nuoc), dv: so(d._DV) || String(g.dv) }; }
+  const mb = /^MB/i.test(String(d.CAN_HO || '').trim());   // mặt bằng: không tính phí dịch vụ
+  return { dien: so(d._DIEN) || String(g.dien), nuoc: so(d._NUOC) || String(g.nuoc), dv: mb ? '' : (so(d._DV) || String(g.dv)) }; }
 function kyDeXuatCheckin_(o, fileName, opt) {
   opt = opt || {};
   const d = o.d || {}, by = o.by || {};
