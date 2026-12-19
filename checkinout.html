@@ -26,6 +26,7 @@
   .item.sua{--c1:#f59e0b;--c2:#b45309;--tint:#fffbeb}
   .item.out{--c1:#f87171;--c2:#b91c1c;--tint:#fef2f2}
   .item.ts{--c1:#38bdf8;--c2:#0369a1;--tint:#f0f9ff}
+  .item.add{--c1:#a78bfa;--c2:#6d28d9;--tint:#f5f3ff}
   .item:hover{box-shadow:0 8px 24px rgba(16,40,50,.14)} .item:active{transform:scale(.985)}
   .hd{display:flex;align-items:center;gap:14px}
   .ic{width:56px;height:56px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:1.8rem;flex:0 0 auto;
@@ -46,7 +47,7 @@
     .ft{padding-top:8px;font-size:.72rem} .ft b.go{padding:6px 12px;font-size:.8rem}
   }
   .ft b.go{font-size:.85rem;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--c1),var(--c2));border-radius:999px;padding:7px 14px;white-space:nowrap}
-  @media (prefers-color-scheme:dark){ .item{--tint:rgba(34,197,94,.14)} .item.out{--tint:rgba(248,113,113,.14)} .item.sua{--tint:rgba(245,158,11,.14)} .item.ts{--tint:rgba(56,189,248,.14)} }
+  @media (prefers-color-scheme:dark){ .item{--tint:rgba(34,197,94,.14)} .item.out{--tint:rgba(248,113,113,.14)} .item.sua{--tint:rgba(245,158,11,.14)} .item.ts{--tint:rgba(56,189,248,.14)} .item.add{--tint:rgba(167,139,250,.14)} }
 </style>
 <link rel="stylesheet" href="luxui.css">
 </head>
@@ -56,10 +57,16 @@
   <div class="brand">LUXHOME<small>CHECK-OUT VÀ CHECK-IN</small></div>
 </div>
 <div class="wrap"><div class="grid">
+  <a class="item add" id="lnkThem" href="checkin.html?mode=phu">
+    <div class="hd"><div class="ic">➕</div>
+      <div><span class="pill">THÊM KHÁCH</span><div class="nm">Thêm khách ở cùng</div><div class="en">Add guests</div></div></div>
+    <div class="chips"><span>👥 Khách đến ở thêm vào phòng đang thuê</span><span>📷 Chụp giấy tờ · máy tự đọc</span><span>📨 Gửi đề xuất · Admin duyệt</span></div>
+    <div class="ft"><span>Nhân viên đề xuất · Admin duyệt</span><b class="go">Thêm khách ›</b></div>
+  </a>
   <a class="item out" id="lnkKhach" href="khach.html?m=out">
     <div class="hd"><div class="ic">🏁</div>
-      <div><span class="pill">THÊM · XOÁ KHÁCH</span><div class="nm">Thêm khách và xoá khách</div><div class="en">Add &amp; remove guests</div></div></div>
-    <div class="chips"><span>➕ Thêm khách ở cùng</span><span>🚪 Xoá khách lẻ (check-out)</span><span>🏁 Check-out cả phòng</span></div>
+      <div><span class="pill">XOÁ KHÁCH</span><div class="nm">Xoá khách</div><div class="en">Remove guests · check-out</div></div></div>
+    <div class="chips"><span>🚪 Xoá khách lẻ (check-out)</span><span>🏁 Check-out cả phòng</span></div>
     <div class="ft"><span>Nhân viên đề xuất · Admin duyệt <b id="propBadge" style="display:none;background:#b91c1c;color:#fff;border-radius:999px;padding:1px 8px;margin-left:4px"></b></span><b class="go">Mở ›</b></div>
   </a>
   <a class="item sua" id="lnkSua" href="khach.html?m=sua">
@@ -79,6 +86,7 @@
     document.getElementById('backLink').href = 'nv.html';
     document.getElementById('backLink').textContent = '← App nhân viên';
   }
+  document.getElementById('lnkThem').href = 'checkin.html?mode=phu' + (qs ? '&' + qs.slice(1) : '');
   document.getElementById('lnkKhach').href = 'khach.html?m=out' + (qs ? '&' + qs.slice(1) : '');
   document.getElementById('lnkSua').href = 'khach.html?m=sua' + (qs ? '&' + qs.slice(1) : '');
 })();

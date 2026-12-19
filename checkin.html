@@ -340,7 +340,7 @@ if(MODE==='ts'){
 if(MODE==='phu'){
   document.title='LUXHOME · Thêm khách';
   document.querySelector('.brand small').textContent='THÊM KHÁCH Ở CÙNG';
-  var _bl3=document.getElementById('backLink'); _bl3.href='khach.html?m=out'+location.search.replace(/^\?/,'&').replace(/&?mode=phu/,''); _bl3.textContent='← Thêm khách và xoá khách';
+  var _bl3=document.getElementById('backLink'); _bl3.href='checkinout.html'+location.search.replace(/([?&])mode=phu&?/,'$1').replace(/[?&]$/,''); _bl3.textContent='← Check-out và Check-in';
 }
 if(MODE==='tt'){
   document.title='LUXHOME · Kiểm tra thanh toán đợt 1';
