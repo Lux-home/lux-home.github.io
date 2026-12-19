@@ -680,7 +680,9 @@ function khApplyAdds_(adds) {
     .replace(/\(.*?\)/g, ' ').replace(/[^A-Z0-9]+/g, ' ').trim().split(' ').filter(Boolean).sort().join(' ');
   let reg = {}; try { reg = JSON.parse(P.getProperty('khadd_reg') || '{}'); } catch (e) {}
   adds.forEach(it => {
-    const fail = (msg, dup) => { failed++; const e = { t: it.t, row: 0, ma: it.ma, ten: (it.guests[0] || {}).ten || '', type: 'add', msg: msg, dup: !!dup }; runErr.push(e); };
+    const fail = (msg, dup) => { failed++; const e = { t: it.t, row: 0, ma: it.ma, ten: (it.guests[0] || {}).ten || '', type: 'add', msg: msg, dup: !!dup }; runErr.push(e);
+      // báo chuông Admin: lệnh duyệt check-in đã bấm nhưng CHƯA ghi được vào file (trước đây lỗi này bị im lặng)
+      try { lxNotify_('ADMIN', '⛔ <b>Duyệt check-in ' + tgEsc_(it.ma) + '</b> (' + tgEsc_(e.ten) + ') CHƯA ghi được vào QUAN LY KHACH HANG: ' + tgEsc_(msg), ['Mở danh sách khách', TG_APP + 'khach.html']); } catch (e2) {} };
     const ghide = it.mode !== 'bao' || !!it.force;       // mặc định: khách trùng tên → tự ghi đè dòng cũ
     try {
       if (it.step === 'pay') {                              // BƯỚC 2: thanh toán đạt → điền O–U vào dòng khách chính, bỏ tô đen
@@ -705,7 +707,9 @@ function khApplyAdds_(adds) {
       if (nTrung && !ghide) return fail('TRÙNG KHÁCH: căn ' + it.ma + ' đã có ' + khop.filter(Boolean).map(o => o.ten + ' (dòng ' + o.row + ')').join(', ') + ' — bấm "Ghi đè" để cập nhật thông tin mới, hoặc bỏ qua', true);
       if (!nTrung && it.file && reg[it.file] && !ghide && it.step !== 'giayto') return fail('Hợp đồng này đã được bổ sung vào file lúc ' + reg[it.file].at + ' (dòng ' + reg[it.file].rows.join(', ') + ') — bấm "Ghi đè" nếu muốn ghi lại', true);
       const conLai = occ.filter(x => !dung[x.row]);
-      if (!nTrung && conLai.length && !it.force) return fail('Căn ' + it.ma + ' còn ' + conLai.length + ' khách chưa OUT: ' + conLai.map(x => x.ten).join(', ') + ' — OUT khách cũ trước, hoặc chọn "Vẫn bổ sung"');
+      // check-in theo hợp đồng: dòng khách chính của căn đang TRỐNG, chỉ còn khách phụ (vd khách ở cùng được thêm trước) → vẫn ghi khách chính vào dòng đầu, giữ khách phụ
+      const chinhTrong = it.step === 'giayto' && !blk[0].ten;
+      if (!nTrung && conLai.length && !it.force && !chinhTrong) return fail('Căn ' + it.ma + ' còn ' + conLai.length + ' khách chưa OUT: ' + conLai.map(x => x.ten).join(', ') + ' — OUT khách cũ trước, hoặc chọn "Vẫn bổ sung"');
       const toa = blk[0].toa || (it.ma.split('-')[1] || '');
       const moi = it.guests.filter((g, i) => !khop[i]);
       const slots = blk.filter(x => !x.ten).map(x => x.row), need = moi.length - slots.length;

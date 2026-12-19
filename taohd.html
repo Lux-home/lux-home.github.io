@@ -416,8 +416,8 @@ function veCi() {
     + (D.CI_GUI ? '<div class="hint" style="margin-top:4px">📨 Đã gửi đề xuất lúc ' + esc(D.CI_GUI) + '</div>' : '');
 }
 function guiDuyetCi() {
-  var L = ciThieu();
-  if (L.length && !confirm('Còn thiếu:\n- ' + L.join('\n- ') + '\n\nVẫn gửi đề xuất duyệt check-in?')) return;
+  var L = ciThieu().filter(function (x) { return !/^Bill chuyển khoản/.test(x); });   // bill / thanh toán: kiểm tra ở Tra soát, không chặn
+  if (L.length) { alert('⛔ Chưa gửi đề xuất duyệt check-in — hợp đồng còn thiếu:\n- ' + L.join('\n- ') + '\n\nBổ sung đủ rồi bấm lại.'); return; }
   var G = Object.assign({}, (window.LUX_HD || {}).gia || {}, ((window.LUX_HD || {}).giaToa || {})[String(D.MA_TOA || '').toUpperCase()] || {});
   var d = Object.assign(dOut(), { _NUOC: String(G.nuoc || '').replace(/[^\d]/g, ''), _DV: String(G.dichVu || '').replace(/[^\d]/g, '') });
   var b = $('bCi'); b.disabled = true; b.textContent = '⏳ Đang tạo PDF hợp đồng…';
@@ -427,7 +427,7 @@ function guiDuyetCi() {
     return luxApi('kydxci', auth({ d: JSON.stringify(d), name: tenFile(), pdf: pdf }), true);
   }).then(function (r) {
     b.disabled = false; b.textContent = '✅ Đề xuất duyệt check-in';
-    if (!r || !r.ok) { alert('Chưa gửi được: ' + ((r && (r.msg || r.err)) || 'lỗi mạng')); return; }
+    if (!r || !r.ok) { alert('⛔ ' + ((r && (r.msg || r.err)) || 'Chưa gửi được — lỗi mạng')); return; }
     D.CI_GUI = new Date().toLocaleString('vi-VN'); save(); veCi();
     alert(r.dup ? 'Căn này đã có đề xuất check-in cho khách ' + (D.B_TEN || '') + ' (' + (r.st === 'duyet' ? 'đã duyệt' : 'đang chờ duyệt') + ') — không gửi trùng.' : '📨 Đã gửi đề xuất duyệt check-in — Admin duyệt là ghi lên QUAN LY KHACH HANG.');
   }).catch(function (e) { b.disabled = false; b.textContent = '✅ Đề xuất duyệt check-in'; alert('Chưa gửi được: ' + (e && e.message || e)); });

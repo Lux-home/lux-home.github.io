@@ -175,6 +175,16 @@ function kyDeXuatCheckin_(o, fileName, opt) {
     if (!sg) thieu.push('số giấy tờ khách ' + k);
     guests.push(g2);
   }
+  // Nhân viên đề xuất: BẮT BUỘC đủ thông tin hợp đồng (trừ kiểm tra thanh toán) — thiếu thì báo lỗi, KHÔNG tạo đề xuất
+  if (opt.nhanVien) {
+    const L = [], mb = /^MB/i.test(String(d.CAN_HO || ''));
+    if (!g.ns) L.push('ngày sinh khách 1'); if (!String(d.B_QUOCTICH || '').trim()) L.push('quốc tịch khách 1'); if (!g.cccd && !g.hc) L.push('số hộ chiếu/CCCD khách 1');
+    if (!g.bd) L.push('ngày ký / bắt đầu HĐ'); if (!g.kt) L.push('ngày kết thúc HĐ'); if (!g.ttnp) L.push('ngày hết đợt 1');
+    if (!g.tp) L.push('giá thuê'); if (!g.coc) L.push('tiền cọc'); if (!g.sn) L.push('số người ở'); if (!g.dck) L.push('chỉ số điện');
+    if (!g.nuoc) L.push('đơn giá nước'); if (!g.bt && !mb) L.push('phí dịch vụ'); if (!g.gdien) L.push('đơn giá điện');
+    const all = L.concat(thieu);
+    if (all.length) { o.dxThieu = all; return ''; }
+  }
   guests.forEach(x => Object.keys(x).forEach(k => { if (x[k] === '' || x[k] == null) delete x[k]; }));
   const now = Date.now();
   const p = { t: now, status: 'cho', who: { ma: by.ma || 'ADMIN', ten: (by.ten || 'Admin') + (opt.nhanVien ? '' : ' (ký điện tử)') }, type: 'add',
@@ -202,6 +212,8 @@ function kyDxCi_(p) {
   const b64 = String(p.pdf || '').replace(/^data:[^,]*,/, '');
   if (b64 && b64.length < 45e6) { try { pdfId = kyFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(b64), 'application/pdf', 'CHỜ DUYỆT CHECK-IN - ' + name)).getId(); } catch (e) {} }
   const r = kyDeXuatCheckin_(o, name, { nhanVien: true, nguon: nguon, pdfId: pdfId });
+  if (o.dxThieu) { try { if (pdfId) DriveApp.getFileById(pdfId).setTrashed(true); } catch (e) {}
+    return { ok: false, err: 'thieu', thieu: o.dxThieu, msg: 'Chưa gửi đề xuất — hợp đồng còn thiếu: ' + o.dxThieu.join(', ') }; }
   if (o.dxDup) {
     let kho = '';
     if (pdfId) { try {

@@ -2038,7 +2038,10 @@ function hdDeXuat(i){
   var thieu=[]; h.khach.forEach(function(k,j){ var t=j?'Khách '+(j+1):'Khách chính'; if(!k.ns) thieu.push(t+': ngày sinh'); if(!k.gt) thieu.push(t+': giới tính'); if(k.nn&&!k.han) thieu.push(t+': hạn lưu trú'); });
   if(!h.start) thieu.push('ngày bắt đầu HĐ'); if(!h.end) thieu.push('ngày kết thúc HĐ'); if(!hdSo(h.phong)) thieu.push('tiền phòng'); if(!hdSo(h.coc)) thieu.push('tiền cọc'); if(!String(h.dien||'').trim()) thieu.push('chỉ số điện');
   var red=hdCanhBao(h).filter(function(x){ return x.charAt(0)==='⛔'; });
-  if((thieu.length||red.length) && !confirm((thieu.length?'Còn thiếu: '+thieu.join(', ')+'\n\n':'')+(red.length?'Lỗi:\n'+red.join('\n')+'\n\n':'')+'Vẫn gửi đề xuất duyệt check-in?')) return;
+  if(!hdSo(h.nuoc)) thieu.push('giá nước'); if(!hdSo(h.dv) && !/^MB/i.test(h.room)) thieu.push('phí dịch vụ'); if(!h.hetDot1) thieu.push('ngày hết đợt 1'); if(!hdSo(h.soNguoi)) thieu.push('số người');
+  h.khach.forEach(function(k,j){ var t=j?'Khách '+(j+1):'Khách chính'; if(!k.nuoc) thieu.push(t+(k.nn?': quốc tịch':': địa chỉ')); });
+  if(thieu.length){ alert('⛔ Chưa gửi đề xuất duyệt check-in — hợp đồng còn thiếu:\n- '+thieu.join('\n- ')+'\n\nBổ sung vào các ô bên trên rồi bấm lại.'); return; }
+  if(red.length && !confirm('Lỗi:\n'+red.join('\n')+'\n\nVẫn gửi đề xuất duyệt check-in?')) return;
   if(!h.fromSv && (!h.luu || h.luu.st==='loi')) hdLuu(h, h.room, h.start);       // lưu PDF ký tay vào Kho HĐ
   h.dx={ dang:true, msg:'⏳ Đang gửi đề xuất…' }; hdVe();
   luxApi('kydxci', tdAuth({ d:JSON.stringify(hdSangD(h)), name:h.file, nguon:'pdf' }), true).then(function(r){
