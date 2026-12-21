@@ -2028,6 +2028,11 @@ function mgKhop(h){
   if(!MG_DS||h.mgId||h.mgKhong||!h.mg) return;
   var c=mgChuan(h.mg); if(!c) return;
   var x=MG_DS.filter(function(m){ var t=mgChuan(m.ten); return t===c; })[0] || MG_DS.filter(function(m){ var t=mgChuan(m.ten); return t && (t.indexOf(c)>=0||c.indexOf(t)>=0); })[0];
+  if(!x){   // khớp theo từ đặc trưng (vd "Megas" ↔ "CÔNG TY TNHH MEGA LC"); bỏ họ / từ chung
+    var BO=/^(nguyen|tran|le|pham|hoang|huynh|vo|dang|bui|do|ho|ngo|duong|ly|thi|van|cong|ty|tnhh|cty|lh|mg)$/;
+    var ung=MG_DS.filter(function(m){ return mgChuan(m.ten).split(' ').some(function(w){ return w.length>=4 && !BO.test(w) && c.indexOf(w)>=0; }); });
+    if(ung.length===1) x=ung[0];
+  }
   if(x){ h.mgId=x.id; h.mg=x.ten; }
 }
 function hdMgSel(i){
