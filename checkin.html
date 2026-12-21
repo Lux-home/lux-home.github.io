@@ -1916,7 +1916,7 @@ function hdForm(h,i){
     '<div class="kpG">'+hdO(i,'phong','Tiền phòng')+hdO(i,'coc','Tiền cọc')+hdO(i,'soNguoi','Số người',0,80)+hdO(i,'dien','Chỉ số điện',0,100)+'</div>'+
     '<div class="kpG">'+hdO(i,'nuoc','Giá nước')+hdO(i,'dv','Phí dịch vụ/bảo trì')+hdO(i,'hetDot1','Hết đợt 1',1)+'</div>'+
     '<div class="kpG">'+hdO(i,'tpd1','Tiền phòng đợt 1')+hdO(i,'tong','Tổng đợt 1')+'</div>'+
-    '<div class="kpG">'+hdO(i,'mg','Môi giới')+
+    '<div class="kpG">'+hdMgSel(i)+
       '<label class="kpL'+(h.lh?'':' thieu')+'" style="flex:1 1 120px"><span>Liên hệ</span><select class="hdI'+(h.lh?'':' thieu')+'" onchange="hdSet('+i+',\'lh\',this);hdBoDo(this)">'+lh.map(function(x){ return '<option'+(x===h.lh?' selected':'')+'>'+x+'</option>'; }).join('')+'</select></label>'+
       hdO(i,'sdt','SĐT khách',0,150)+'</div>'+
     '<div class="kpG">'+hdO(i,'muc','Mức hoa hồng (%)',0,110)+hdO(i,'phiHH','Phí hoa hồng',0,120)+'</div>';
@@ -2015,6 +2015,37 @@ function hdLuu(h, room, start){
     }).then(function(){ h.luu={st:'ok',path:r.path}; hdVe(); });
   }).catch(function(e){ h.luu={st:'loi',err:String(e&&e.message||e)}; hdVe(); });
 }
+/* ===== Môi giới: chọn theo danh sách định sẵn ở mục MÔI GIỚI CĂN HỘ (không gõ tự do) ===== */
+var MG_DS=null;
+try{ var _mg0=JSON.parse(localStorage.getItem('luxMG')||'null'); if(_mg0) MG_DS=_mg0; }catch(e){}
+function mgTai(){
+  if(!window.luxApi||mgTai._dang) return; mgTai._dang=1;
+  luxApi('mgds', tdAuth({}), true).then(function(r){ mgTai._dang=0; if(r&&r.ok){ MG_DS=r.list||[]; try{ localStorage.setItem('luxMG',JSON.stringify(MG_DS)); }catch(e){} HD.forEach(function(h){ mgKhop(h); }); try{ hdVe(); }catch(e){} } }).catch(function(){ mgTai._dang=0; });
+}
+function mgChuan(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/^\s*(lh|mg|sale)\s+/,'').replace(/\s+/g,' ').trim(); }
+// tên môi giới đọc từ file HĐ → tự chọn đúng môi giới trong danh sách (nếu khớp)
+function mgKhop(h){
+  if(!MG_DS||h.mgId||h.mgKhong||!h.mg) return;
+  var c=mgChuan(h.mg); if(!c) return;
+  var x=MG_DS.filter(function(m){ var t=mgChuan(m.ten); return t===c; })[0] || MG_DS.filter(function(m){ var t=mgChuan(m.ten); return t && (t.indexOf(c)>=0||c.indexOf(t)>=0); })[0];
+  if(x){ h.mgId=x.id; h.mg=x.ten; }
+}
+function hdMgSel(i){
+  var h=HD[i]; if(!MG_DS) mgTai(); mgKhop(h);
+  var ok=!!(h.mgId||h.mgKhong), L=MG_DS||[];
+  var o='<option value="">'+(MG_DS?'— Chọn môi giới —':'⏳ Đang tải danh sách…')+'</option><option value="__khong"'+(h.mgKhong?' selected':'')+'>Không qua môi giới</option>'
+    +L.map(function(m){ return '<option value="'+esc(m.id)+'"'+(h.mgId===m.id?' selected':'')+'>'+esc(m.ten)+(m.sdt?' · '+esc(m.sdt):'')+'</option>'; }).join('');
+  return '<label class="kpL'+(ok?'':' thieu')+'" style="flex:1 1 180px"><span>Môi giới (theo danh sách)</span><select class="hdI'+(ok?'':' thieu')+'" onchange="hdMgChon('+i+',this.value)">'+o+'</select>'
+    +(!ok&&h.mg?'<small style="color:#b91c1c">File ghi "'+esc(h.mg)+'" — không có trong danh sách MÔI GIỚI CĂN HỘ, chọn lại</small>':'')+'</label>';
+}
+function hdMgChon(i,v){
+  var h=HD[i]; if(!h) return;
+  if(v==='__khong'){ h.mgKhong=1; h.mgId=''; h.mg=''; }
+  else if(!v){ h.mgKhong=0; h.mgId=''; }
+  else { var m=(MG_DS||[]).filter(function(x){ return x.id===v; })[0]; h.mgKhong=0; h.mgId=v; h.mg=m?m.ten:''; }
+  try{ hdCB(i); }catch(e){}
+  hdVe();
+}
 /* ===== NHẬP HĐ PDF KÝ TAY (checkin.html?mode=pdf): đọc HĐ bản quét → nhân viên kiểm tra → lưu Kho HĐ + đề xuất duyệt check-in
  *  giống Tạo HĐ (cùng máy chủ kydxci: ghi khách + giá + đơn giá lên QUAN LY KHACH HANG khi Admin duyệt; dữ liệu đợt 1 + bill vào Tra soát) */
 function hdIso(v){ var m=String(v||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m?m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2):''; }
@@ -2024,7 +2055,7 @@ function hdSangD(h){
   var d={ CAN_HO:m?m[1]:'', MA_TOA:m?m[2]:'', B_TEN:String(k0.ten||'').trim(), B_LOAIGT:(!k0.nn&&k0.cccd)?'cccd':'hc', B_SOGT:gt0,
     B_QUOCTICH:k0.nn?String(k0.nuoc||''):'Việt Nam', B_DIACHI:k0.nn?'':String(k0.nuoc||''), B_NGAYSINH:hdIso(k0.ns), B_GIOI:k0.gt||'', B_HAN:hdIso(k0.han),
     NGAY_KY:hdIso(h.start), X_NGAY:hdIso(h.start), Y_NGAY:hdIso(h.hetDot1), NGAY_KT:hdIso(h.end), GT:n(h.phong), T:n(h.phong), COC:n(h.coc),
-    SO_NGUOI:n(h.soNguoi)||String(K.length), CHI_SO_DIEN:String(h.dien||''), LH_APP:h.lh||'', LH_SO:String(h.sdt||''), MG:{ ten:String(h.mg||'') },
+    SO_NGUOI:n(h.soNguoi)||String(K.length), CHI_SO_DIEN:String(h.dien||''), LH_APP:h.lh||'', LH_SO:String(h.sdt||''), MG:h.mgKhong?null:{ id:String(h.mgId||''), ten:String(h.mg||'') },
     _NUOC:n(h.nuoc), _DV:n(h.dv), _DIEN:'', SO_KH:K.length||1, KHP:{}, _D1:{ X:n(h.tpd1) },
     CK:(h.ck||[]).filter(function(c){ return +hdSo(c.so)>0; }).map(function(c){ return { so:+hdSo(c.so), ngay:String(c.ngay||''), nd:String(c.nd||'').slice(0,300) }; }) };
   K.slice(1).forEach(function(x,j){ d.KHP[j+2]={ ten:String(x.ten||'').trim(), sogt:x.nn?String(x.hc||''):String(x.cccd||x.hc||''), ns:hdIso(x.ns), qt:x.nn?String(x.nuoc||''):'Việt Nam', gioi:x.gt||'', han:hdIso(x.han) }; });
@@ -2036,6 +2067,7 @@ function hdDeXuat(i){
   if(!(h.khach||[]).length){ toast('Chưa có khách nào'); return; }
   if(h.khach.some(function(k){ return !String(k.ten||'').trim() || !String(k.hc||k.cccd||'').trim(); })){ toast('⛔ Nhập đủ Họ tên + Hộ chiếu/CCCD cho từng khách (ô đỏ)'); return; }
   var thieu=[]; h.khach.forEach(function(k,j){ var t=j?'Khách '+(j+1):'Khách chính'; if(!k.ns) thieu.push(t+': ngày sinh'); if(!k.gt) thieu.push(t+': giới tính'); if(k.nn&&!k.han) thieu.push(t+': hạn lưu trú'); });
+  if(!h.mgId && !h.mgKhong) thieu.push('môi giới (chọn trong danh sách MÔI GIỚI CĂN HỘ, hoặc "Không qua môi giới")');
   if(!h.start) thieu.push('ngày bắt đầu HĐ'); if(!h.end) thieu.push('ngày kết thúc HĐ'); if(!hdSo(h.phong)) thieu.push('tiền phòng'); if(!hdSo(h.coc)) thieu.push('tiền cọc'); if(!String(h.dien||'').trim()) thieu.push('chỉ số điện');
   var red=hdCanhBao(h).filter(function(x){ return x.charAt(0)==='⛔'; });
   if(!hdSo(h.nuoc)) thieu.push('giá nước'); if(!hdSo(h.dv) && !/^MB/i.test(h.room)) thieu.push('phí dịch vụ'); if(!h.hetDot1) thieu.push('ngày hết đợt 1'); if(!hdSo(h.soNguoi)) thieu.push('số người');
