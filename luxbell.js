@@ -12,15 +12,39 @@
     // Máy chưa đăng nhập Admin (vd vừa cài lại app trên iPhone) → vẫn hiện chuông, bấm vào để đăng nhập
     var b0 = document.createElement('button'); b0.id = 'lxBell0'; b0.title = 'Đăng nhập Admin để xem thông báo'; b0.textContent = '🔔';
     b0.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);right:14px;z-index:9000;width:46px;height:46px;border-radius:50%;border:0;cursor:pointer;background:rgba(255,255,255,.95);box-shadow:0 4px 16px rgba(0,40,60,.25);font-size:1.35rem;opacity:.75';
-    b0.onclick = function () {
-      var p = prompt('Đăng nhập Admin để bật chuông + thông báo trên máy này.\n\nMật khẩu Admin:'); if (!p) return;
-      p = p.trim(); if (!window.luxApi) { alert('Chưa tải xong, thử lại sau vài giây'); return; }
-      b0.textContent = '⏳';
+    // Không gõ mật khẩu: máy này gửi yêu cầu → Admin bấm "Cho phép" trên máy đã đăng nhập (laptop / điện thoại khác)
+    var hop = document.createElement('div');
+    hop.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 66px);right:12px;z-index:9001;width:min(360px,calc(100vw - 24px));background:#fff;color:#13242a;border-radius:18px;box-shadow:0 18px 50px rgba(0,30,45,.3);padding:16px;font:15px/1.45 -apple-system,system-ui,sans-serif;display:none';
+    var hen = null;
+    var esc0 = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    function rnd() { var a = new Uint8Array(24); (window.crypto || {}).getRandomValues ? crypto.getRandomValues(a) : a.forEach(function (_, i) { a[i] = Math.random() * 256; }); return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+    function hoi() {
+      var ua = navigator.userAgent || '', dev = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Điện thoại Android' : 'Máy tính';
+      var k = rnd(); hop.style.display = 'block'; hop.innerHTML = '⏳ Đang gửi yêu cầu…';
+      window.luxApi('adghep', { k: k, dev: dev }, true).then(function (d) {
+        if (!d || !d.ok) { hop.innerHTML = '⚠️ ' + esc0((d && (d.msg || d.err)) || 'Không gửi được'); return; }
+        hop.innerHTML = '<b>📱 Đã gửi yêu cầu đăng nhập Admin</b><br>Mã: <b style="font-size:1.3rem;letter-spacing:2px">' + d.ma + '</b><br><span style="color:#5f727a">Trên <b>laptop hoặc điện thoại đã đăng nhập Admin</b>: mở thông báo / chuông 🔔 → bấm <b>Cho phép</b> (kiểm tra đúng mã). Máy này sẽ tự vào.</span>'
+          + '<div id="lxG0" style="margin-top:8px;color:#0e7ba8;font-weight:700">⏳ Đang chờ cho phép…</div><div style="margin-top:10px;font-size:.85rem"><a href="#" id="lxGpw">Nhập mật khẩu thay vào đó</a></div>';
+        document.getElementById('lxGpw').onclick = function (e) { e.preventDefault(); nhapPw(); };
+        var dem = 0; clearInterval(hen);
+        hen = setInterval(function () {
+          if (++dem > 200) { clearInterval(hen); document.getElementById('lxG0').textContent = '⌛ Hết hạn — bấm chuông để gửi lại'; return; }
+          window.luxApi('adghepxem', { id: d.id, k: k }, true).then(function (r) {
+            if (!r || !r.ok) { if (r && r.err === 'het') { clearInterval(hen); var g = document.getElementById('lxG0'); if (g) g.textContent = '⌛ Hết hạn — bấm chuông để gửi lại'; } return; }
+            if (r.st === 'ok' && r.pw) { clearInterval(hen); try { localStorage.setItem('luxAdminPw', r.pw); } catch (e) {} hop.innerHTML = '✅ Đã đăng nhập Admin — đang tải lại…'; setTimeout(function () { location.reload(); }, 600); }
+            else if (r.st === 'tuchoi') { clearInterval(hen); var g2 = document.getElementById('lxG0'); if (g2) g2.textContent = '✕ Yêu cầu bị từ chối'; }
+          }).catch(function () {});
+        }, 3000);
+      }).catch(function () { hop.innerHTML = '⚠️ Không kết nối được máy chủ'; });
+    }
+    function nhapPw() {
+      var p = prompt('Mật khẩu Admin:'); if (!p) return; p = p.trim();
       window.luxApi('pushinfo', { pw: p }, true).then(function (d) {
-        if (d && d.ok) { try { localStorage.setItem('luxAdminPw', p); } catch (e) {} location.reload(); }
-        else { b0.textContent = '🔔'; alert('Sai mật khẩu Admin'); }
-      }).catch(function () { b0.textContent = '🔔'; alert('Không kết nối được máy chủ'); });
-    };
+        if (d && d.ok) { try { localStorage.setItem('luxAdminPw', p); } catch (e) {} location.reload(); } else alert('Sai mật khẩu Admin');
+      }).catch(function () { alert('Không kết nối được máy chủ'); });
+    }
+    b0.onclick = function () { if (!window.luxApi) { alert('Chưa tải xong, thử lại sau vài giây'); return; } if (hop.style.display === 'block') { hop.style.display = 'none'; clearInterval(hen); return; } hoi(); };
+    var gan0 = function () { if (document.body) document.body.appendChild(hop); else setTimeout(gan0, 50); }; gan0();
     var gan = function () { if (document.body) document.body.appendChild(b0); else setTimeout(gan, 50); }; gan();
     return;
   }
@@ -163,6 +187,19 @@
     } catch (e) {}
   }
   setTimeout(pushGiu, 4000);
+  // Máy đã đăng nhập Admin mở link "Cho phép" (từ thông báo) → xác nhận cho máy mới đăng nhập
+  (function () {
+    var gid = new URLSearchParams(location.search).get('ghep'); if (!gid || NV_MODE || !PW) return;
+    setTimeout(function () {
+      if (!window.luxApi) return;
+      window.luxApi('adghepok', { pw: PW, id: gid, info: 1 }, true).then(function (d) {
+        if (!d || !d.ok) { alert('⚠️ ' + ((d && (d.msg || d.err)) || 'Yêu cầu không còn')); return; }
+        if (d.st !== 'cho') { alert('Yêu cầu này đã được xử lý.'); return; }
+        var ok = confirm('📱 ' + d.dev + ' xin đăng nhập Admin.\nMã trên máy đó: ' + d.ma + '\n\nChỉ bấm OK nếu đúng là máy của bạn và mã trùng khớp.');
+        return window.luxApi('adghepok', { pw: PW, id: gid, ok: ok ? 1 : 0 }, true).then(function (r) { alert(r && r.ok ? (ok ? '✅ Đã cho phép — máy kia sẽ tự đăng nhập trong vài giây.' : 'Đã từ chối.') : '⚠️ ' + ((r && (r.msg || r.err)) || 'Lỗi')); });
+      }).then(function () { try { history.replaceState(null, '', location.pathname); } catch (e) {} }).catch(function () {});
+    }, 1200);
+  })();
   window.lxTgDong = function () { TGV = false; if (tgPoll) { clearInterval(tgPoll); tgPoll = null; } ve(); };
   window.lxTg = function () {
     if (NV_MODE ? !TOK : !PW) { alert('Cần đăng nhập Admin (hoặc app nhân viên) để bật thông báo Telegram.'); return; }

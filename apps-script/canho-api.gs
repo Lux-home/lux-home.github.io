@@ -47,6 +47,8 @@ function handle_(a, p) {
   if (a === 'login') return role ? { ok: true, role: role } : { ok: false, err: 'badpw' };
   if (a === 'nvlog') return nvLog_(p);
   if (a === 'nvfeed') return nvFeed_(p);
+  if (a === 'adghep') return adGhep_(p);          // máy mới xin đăng nhập Admin (không gõ mật khẩu)
+  if (a === 'adghepxem') return adGhepXem_(p);
   if (a === 'pushmsg') return pushMsg_(p);
   if (a === 'pushrenew') return pushRenew_(p);   // máy tự đổi địa chỉ nhận tin → cập nhật theo mã máy   // service worker lấy nội dung thông báo đẩy (theo mã máy)
   if (a === 'cbngay') return cbNgay_(p);   // cảnh báo hằng ngày: hạn lưu trú + hợp đồng chưa KT thanh toán   // bảng tin: lệnh Admin đã duyệt/từ chối — mọi nhân viên thấy
@@ -105,6 +107,7 @@ function handle_(a, p) {
   if (role !== 'admin') return { ok: false, err: 'noperm' };
   if (/^tg/.test(a)) return tgRoute_(a, p, 'ADMIN', 'Admin');   // thông báo Telegram
   if (/^push/.test(a)) return pushRoute_(a, p, 'ADMIN', 'Admin'); // thông báo trên app
+  if (a === 'adghepok') return adGhepOk_(p);      // Admin cho phép máy mới đăng nhập
   if (a === 'save')         return withLock_(() => saveUnit_(p.unit || {}, p.orig || ''));
   if (a === 'delunit')      return withLock_(() => delUnit_(p.ma));
   if (a === 'upload')       return withLock_(() => upload_(p));

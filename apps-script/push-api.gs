@@ -142,3 +142,31 @@ function pushRoute_(a, p, id, ten) {
   if (a === 'pushtest')  { const n = pushSend_(id, 'LUXHOME', '🔔 Tin thử — thông báo trên app đang hoạt động.', './'); return { ok: true, n: n, kq: PUSH_KQ }; }
   return { ok: false, err: 'unknown' };
 }
+
+
+/* ===== ĐĂNG NHẬP ADMIN KHÔNG CẦN GÕ MẬT KHẨU: máy mới (vd iPhone vừa cài app) xin phép → Admin bấm Cho phép trên máy đã đăng nhập ===== */
+function adGhep_(p) {          // máy mới tạo yêu cầu (công khai) — k: chuỗi bí mật do máy mới tự sinh
+  const k = String(p.k || ''); if (k.length < 16) return { ok: false, err: 'bad' };
+  const C = CacheService.getScriptCache(), ip = 'agn_' + Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyyMMddHH');
+  const n = +(C.get(ip) || 0); if (n > 20) return { ok: false, err: 'many', msg: 'Quá nhiều yêu cầu, thử lại sau' }; C.put(ip, String(n + 1), 3600);
+  const id = Utilities.getUuid().replace(/-/g, '').slice(0, 16), ma = String(Math.floor(100000 + Math.random() * 900000));
+  const dev = String(p.dev || 'Máy mới').slice(0, 40);
+  C.put('agh_' + id, JSON.stringify({ kh: Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, k)), ma: ma, dev: dev, st: 'cho' }), 600);
+  try { lxNotify_('ADMIN', '📱 <b>' + tgEsc_(dev) + '</b> xin đăng nhập Admin — mã <b>' + ma + '</b>. Bấm để CHO PHÉP (chỉ khi đúng là máy của bạn).', ['Cho phép', TG_APP + 'index.html?ghep=' + id]); } catch (e) {}
+  return { ok: true, id: id, ma: ma };
+}
+function adGhepXem_(p) {       // máy mới hỏi kết quả (công khai, cần đúng chuỗi bí mật)
+  const C = CacheService.getScriptCache(), raw = C.get('agh_' + String(p.id || '').replace(/\W/g, '')); if (!raw) return { ok: false, err: 'het', msg: 'Yêu cầu đã hết hạn' };
+  const o = JSON.parse(raw);
+  if (o.kh !== Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(p.k || '')))) return { ok: false, err: 'bad' };
+  if (o.st === 'ok' && o.pw) { C.remove('agh_' + p.id); return { ok: true, st: 'ok', pw: o.pw }; }
+  return { ok: true, st: o.st };
+}
+function adGhepOk_(p) {        // Admin (đã đăng nhập) cho phép / từ chối
+  const C = CacheService.getScriptCache(), id = String(p.id || '').replace(/\W/g, ''), raw = C.get('agh_' + id); if (!raw) return { ok: false, err: 'het', msg: 'Yêu cầu đã hết hạn (10 phút)' };
+  const o = JSON.parse(raw);
+  if (p.info) return { ok: true, ma: o.ma, dev: o.dev, st: o.st };
+  if (String(p.ok) === '1') { o.st = 'ok'; o.pw = String(p.pw); } else { o.st = 'tuchoi'; }
+  C.put('agh_' + id, JSON.stringify(o), 300);
+  return { ok: true, st: o.st };
+}
