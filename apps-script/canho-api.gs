@@ -47,7 +47,8 @@ function handle_(a, p) {
   if (a === 'login') return role ? { ok: true, role: role } : { ok: false, err: 'badpw' };
   if (a === 'nvlog') return nvLog_(p);
   if (a === 'nvfeed') return nvFeed_(p);
-  if (a === 'pushmsg') return pushMsg_(p);   // service worker lấy nội dung thông báo đẩy (theo mã máy)
+  if (a === 'pushmsg') return pushMsg_(p);
+  if (a === 'pushrenew') return pushRenew_(p);   // máy tự đổi địa chỉ nhận tin → cập nhật theo mã máy   // service worker lấy nội dung thông báo đẩy (theo mã máy)
   if (a === 'cbngay') return cbNgay_(p);   // cảnh báo hằng ngày: hạn lưu trú + hợp đồng chưa KT thanh toán   // bảng tin: lệnh Admin đã duyệt/từ chối — mọi nhân viên thấy
   if (a === 'blget') return blGet_(p);   // bill bị báo lỗi (trang Gửi hóa đơn)
   if (a === 'blset') return blSet_(p);

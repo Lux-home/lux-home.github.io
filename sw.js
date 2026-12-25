@@ -1,5 +1,5 @@
 // LUXHOME app tổng — service worker (shell cache cho cài đặt PWA)
-const CACHE = "luxhome-v326";
+const CACHE = "luxhome-v327";
 const SHELL = ["./index.html", "./modules.js", "./luutru.html", "./bill.html", "./nv.html", "./nvadmin.html", "./thongbao.html", "./noibo.html", "./hopdong.html", "./congno.html", "./catalog.html", "./canho.html", "./quanlycanho.html", "./quanlythanhtoan.html", "./checkin.html", "./canhoql.html", "./khach.html", "./checkinout.html", "./nhatky.html", "./phanquyen.html", "./hdkho.html", "./taohd.html", "./taohd-noidung.js", "./taohd-pdf.js", "./taohd-giayto.js", "./taohd-toa.js", "./taopl.html", "./taopl-pdf.js", "./taolich.js", "./taohd-ru.js", "./moigioi.html", "./hoahong.html", "./thanhtoandauvao.html", "./moigioicanho.html", "./dkkd.js", "./lib/pdfmake.min.js", "./lib/jsQR.js", "./lib/pdf-lib.min.js", "./ky.html", "./fonts/LiberationSerif-Regular.ttf", "./fonts/LiberationSerif-Bold.ttf", "./fonts/LiberationSerif-Italic.ttf", "./fonts/LiberationSerif-BoldItalic.ttf", "./canho-api.js", "./luxui.css", "./luxbell.js", "./luxdate.js", "./luxdate-o.js", "./saoke-lib.js", "./manifest.webmanifest", "./manifest-nv.webmanifest", "./icon-192.png", "./icon-512.png", "./badge-app.png"];
 
 // Cài đặt: chiếm quyền NGAY, nạp shell từng file (một file lỗi do mạng yếu không làm hỏng cập nhật)
@@ -30,18 +30,27 @@ self.addEventListener("fetch", e => {
 const LX_API = "https://script.google.com/macros/s/AKfycbzaTUFKx22skc9TsRs1dXl8cKMgeBrDCsPBihN3bMtJ9hLvVecgnC7G0925BWYqbQp5gw/exec";
 self.addEventListener("push", e => {
   const opt = { icon: "./icon-192.png", badge: "./badge-app.png", vibrate: [200, 100, 200] };
-  e.waitUntil(
-    caches.open("lx-push").then(c => c.match("./__sid")).then(r => r ? r.text() : "")
-      .then(sid => sid ? fetch(LX_API + "?a=pushmsg&sid=" + encodeURIComponent(sid) + "&t=" + Date.now(), { cache: "no-store" })
-        .then(r => r.text()).then(t => JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1))) : { items: [] })
-      .catch(() => ({ items: [] }))
-      .then(d => {
-        const it = (d && d.items) || [];
-        if (!it.length) return self.registration.showNotification("LUXHOME", Object.assign({ body: "Có thông báo mới — mở app để xem", tag: "lx-new", data: { url: "./" } }, opt));
-        return Promise.all(it.slice(-4).map(x => self.registration.showNotification(x.title || "LUXHOME",
-          Object.assign({ body: x.body || "", tag: "lx" + x.t, data: { url: x.url || "./" } }, opt))));
-      })
-  );
+  // iPhone THU HỒI quyền thông báo nếu nhận tin mà không hiện gì → lấy nội dung tối đa 6 giây, quá thì hiện thông báo chung
+  const chung = () => self.registration.showNotification("LUXHOME", Object.assign({ body: "Có thông báo mới — mở app để xem", tag: "lx-new", data: { url: "./" } }, opt));
+  const layTin = caches.open("lx-push").then(c => c.match("./__sid")).then(r => r ? r.text() : "")
+    .then(sid => sid ? fetch(LX_API + "?a=pushmsg&sid=" + encodeURIComponent(sid) + "&t=" + Date.now(), { cache: "no-store" })
+      .then(r => r.text()).then(t => JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1))) : { items: [] })
+    .catch(() => ({ items: [] }));
+  const hetGio = new Promise(ok => setTimeout(() => ok(null), 6000));
+  e.waitUntil(Promise.race([layTin, hetGio]).then(d => {
+    const it = (d && d.items) || [];
+    if (!it.length) return chung();
+    return Promise.all(it.slice(-4).map(x => self.registration.showNotification(x.title || "LUXHOME",
+      Object.assign({ body: x.body || "", tag: "lx" + x.t, data: { url: x.url || "./" } }, opt))));
+  }).catch(chung));
+});
+// Máy tự đổi địa chỉ nhận tin (iPhone/Chrome làm định kỳ) → đăng ký lại ngay và báo máy chủ, để thông báo không tự tắt
+self.addEventListener("pushsubscriptionchange", e => {
+  e.waitUntil((e.newSubscription ? Promise.resolve(e.newSubscription)
+      : self.registration.pushManager.subscribe((e.oldSubscription && e.oldSubscription.options) || { userVisibleOnly: true }))
+    .then(sub => caches.open("lx-push").then(c => c.match("./__sid")).then(r => r ? r.text() : "").then(sid => sid && sub
+      ? fetch(LX_API + "?a=pushrenew&sid=" + encodeURIComponent(sid) + "&endpoint=" + encodeURIComponent(sub.endpoint), { cache: "no-store" }) : null))
+    .catch(() => {}));
 });
 self.addEventListener("notificationclick", e => {
   e.notification.close();

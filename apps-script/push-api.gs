@@ -116,6 +116,14 @@ function pushSend_(who, title, body, url) {
     return subs.length;
   } catch (e) { return 0; }
 }
+/** iPhone/Chrome tự đổi địa chỉ nhận tin (pushsubscriptionchange) → service worker báo địa chỉ mới theo mã máy (sid), không cần đăng nhập */
+function pushRenew_(p) {
+  const sid = String(p.sid || '').replace(/\W/g, ''), ep = String(p.endpoint || '');
+  if (!sid || !/^https:\/\//.test(ep)) return { ok: false };
+  const raw = pushProps_().getProperty('psub_' + sid); if (!raw) return { ok: false, err: 'gone' };
+  const o = JSON.parse(raw); o.ep = ep; o.t = Date.now(); pushProps_().setProperty('psub_' + sid, JSON.stringify(o));
+  return { ok: true };
+}
 /** service worker lấy nội dung tin (công khai theo sid — sid là chuỗi ngẫu nhiên riêng của máy) */
 function pushMsg_(p) {
   const sid = String(p.sid || '').replace(/\W/g, ''); if (!sid) return { ok: false };

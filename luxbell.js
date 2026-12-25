@@ -115,6 +115,37 @@
       };
     }).catch(function () { tgBox('⚠️ Không kết nối được máy chủ.'); });
   };
+  /* Tự giữ thông báo luôn bật: mỗi lần mở app, nếu máy đã cho phép thông báo thì kiểm tra lại đăng ký
+     (iPhone/Chrome có thể tự đổi hoặc huỷ địa chỉ nhận tin; máy chủ xoá địa chỉ hết hạn) → đăng ký lại âm thầm */
+  function pushGiu() {
+    try {
+      if (NV_MODE ? !TOK : !PW) return;
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window) || Notification.permission !== 'granted') return;
+      var sid = ls('lx_push_sid'); if (!sid) return;                        // chỉ máy đã từng bật (người dùng chưa tự tắt)
+      var tg = +ls('lx_push_chk') || 0; if (Date.now() - tg < 6 * 3600e3) return;   // tối đa 6 tiếng kiểm tra 1 lần
+      try { localStorage.setItem('lx_push_chk', String(Date.now())); } catch (e) {}
+      tgCall('pushinfo', { sid: sid }).then(function (d) {
+        if (!d || !d.ok) return;
+        return navigator.serviceWorker.ready.then(function (reg) {
+          var key = b64u(d.key);
+          return reg.pushManager.getSubscription().then(function (s) {
+            if (s && s.options && s.options.applicationServerKey) {
+              var a = new Uint8Array(s.options.applicationServerKey), same = a.length === key.length && a.every(function (v, i) { return v === key[i]; });
+              if (!same) return s.unsubscribe().then(function () { return null; });
+            }
+            return s;
+          }).then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }); });
+        }).then(function (sub) {
+          if (!sub) return;
+          var ua = navigator.userAgent || '';
+          // máy chủ nhận theo địa chỉ: trùng thì giữ mã máy cũ, mất (đã bị xoá) thì tạo lại
+          return tgCall('pushsub', { endpoint: sub.endpoint, devname: /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : 'Máy tính' })
+            .then(function (r) { if (r && r.ok && r.sid) return luuSid(r.sid); });
+        });
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  setTimeout(pushGiu, 4000);
   window.lxTgDong = function () { TGV = false; if (tgPoll) { clearInterval(tgPoll); tgPoll = null; } ve(); };
   window.lxTg = function () {
     if (NV_MODE ? !TOK : !PW) { alert('Cần đăng nhập Admin (hoặc app nhân viên) để bật thông báo Telegram.'); return; }
