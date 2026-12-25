@@ -99,6 +99,7 @@ function pushInfo_(id, p) {
   return { ok: true, key: pushKeys_().pub, n: mine.length, me: !!(p.sid && mine.some(s => s.sid === p.sid)) };
 }
 
+var PUSH_KQ = [];
 /** Gửi thông báo tới mọi máy của 1 người nhận (ADMIN hoặc mã nhân viên). Không bao giờ làm hỏng lệnh chính. */
 function pushSend_(who, title, body, url) {
   try {
@@ -112,7 +113,9 @@ function pushSend_(who, title, body, url) {
         headers: { TTL: '86400', Urgency: 'high', Authorization: 'vapid t=' + pushJwt_(aud) + ', k=' + K.pub } });
     });
     const res = UrlFetchApp.fetchAll(reqs);
-    res.forEach((r, i) => { const c = r.getResponseCode(); if (c === 404 || c === 410) pushProps_().deleteProperty('psub_' + subs[i].sid); });
+    PUSH_KQ = [];
+    res.forEach((r, i) => { const c = r.getResponseCode(); PUSH_KQ.push({ dev: subs[i].dev || '', host: (subs[i].ep.match(/^https:\/\/([^/]+)/) || [])[1] || '', code: c, msg: c >= 300 ? String(r.getContentText() || '').slice(0, 160) : '', t: subs[i].t || 0 });
+      if (c === 404 || c === 410) pushProps_().deleteProperty('psub_' + subs[i].sid); });
     return subs.length;
   } catch (e) { return 0; }
 }
@@ -136,6 +139,6 @@ function pushRoute_(a, p, id, ten) {
   if (a === 'pushinfo')  return pushInfo_(id, p);
   if (a === 'pushsub')   return pushSub_(id, ten, p);
   if (a === 'pushunsub') return pushUnsub_(id, p);
-  if (a === 'pushtest')  return { ok: true, n: pushSend_(id, 'LUXHOME', '🔔 Tin thử — thông báo trên app đang hoạt động.', './') };
+  if (a === 'pushtest')  { const n = pushSend_(id, 'LUXHOME', '🔔 Tin thử — thông báo trên app đang hoạt động.', './'); return { ok: true, n: n, kq: PUSH_KQ }; }
   return { ok: false, err: 'unknown' };
 }
