@@ -8,6 +8,8 @@ window.luxApi = function (a, params, post, keepalive) {
   if (!API) return Promise.reject(new Error("noapi"));
   params = Object.assign({ a: a }, params || {});
   var req;
+  // Luôn dùng POST: một số trình duyệt (đăng nhập nhiều tài khoản Google…) chặn GET tới Apps Script do chuyển hướng → "Failed to fetch"
+  post = true;
   if (post) {
     req = fetch(API, { method: "POST", body: JSON.stringify(params), keepalive: !!keepalive });   // keepalive: vẫn gửi xong khi tắt app (chỉ dùng cho lệnh nhỏ)
   } else {

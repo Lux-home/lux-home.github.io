@@ -43,6 +43,8 @@
     var ua = navigator.userAgent || '';
     return { tok: TOK, dev: ls('nv_devid'), devname: /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : (navigator.platform || 'Máy') };
   }
+  // gọi máy chủ bằng POST (GET bị chặn ở một số trình duyệt) — qs dạng "&k=v&k2=v2"
+  function postQS(url, a, qs) { var o = { a: a }; String(qs || '').split('&').forEach(function (kv) { if (!kv) return; var i = kv.indexOf('='); var k = decodeURIComponent(i < 0 ? kv : kv.slice(0, i)); if (k) o[k] = i < 0 ? '' : decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' ')); }); return fetch(url, { method: 'POST', body: JSON.stringify(o), cache: 'no-store' }); }
   function tgCall(a, x) { return window.luxApi ? window.luxApi(a, Object.assign(tgAuth(), x || {}), true) : Promise.reject(new Error('noapi')); }
   var tgPoll = null;
   function tgBox(html) {
@@ -199,7 +201,7 @@
   var FEED_API = window.LUX_CANHO_API || 'https://script.google.com/macros/s/AKfycbzaTUFKx22skc9TsRs1dXl8cKMgeBrDCsPBihN3bMtJ9hLvVecgnC7G0925BWYqbQp5gw/exec';
   var FEED_IC = { in: '🛎️', pay: '💰', out: '🚪', save: '✏️', tuchoi: '✕', kyhd: '✍️', kyluu: '📁' };
   function feedTai(qs) {
-    return fetch(FEED_API + '?a=nvfeed' + qs + '&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+    return postQS(FEED_API, 'nvfeed', qs).then(function (r) { return r.text(); }).then(function (t) {
       var d = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
       if (d && d.ok) D.feed = (d.items || []).filter(function (x) { return x.kind !== 'canhbao'; });
     }).catch(function () {});
@@ -224,7 +226,7 @@
   var CB_TAT = true;
   function cbTai(qs) {
     if (CB_TAT) return Promise.resolve();
-    return fetch(CB_API + '?a=cbngay' + qs + '&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+    return postQS(CB_API, 'cbngay', qs).then(function (r) { return r.text(); }).then(function (t) {
       var d = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); if (d && d.ok) D.cb = d; }).catch(function () {});
   }
   function cbN() { return !CB_TAT && D.cb ? (D.cb.luutru || []).length + (D.cb.chuaTT || []).length : 0; }
@@ -334,7 +336,7 @@
       var API = window.LUX_CANHO_API || 'https://script.google.com/macros/s/AKfycbzaTUFKx22skc9TsRs1dXl8cKMgeBrDCsPBihN3bMtJ9hLvVecgnC7G0925BWYqbQp5gw/exec';
       jobs.push(cbTai(q));
       var FIC = { canhbao: '⚠️', in: '🛎️', pay: '💰', out: '🚪', save: '✏️', tuchoi: '✕', kyhd: '✍️', kyluu: '📁' };
-      jobs.push(fetch(API + '?a=nvfeed' + q + '&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+      jobs.push(postQS(API, 'nvfeed', q).then(function (r) { return r.text(); }).then(function (t) {
         var d = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
         if (d && d.ok) (d.items || []).forEach(function (x) {
           if (x.kind === 'canhbao') return;
