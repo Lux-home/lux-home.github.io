@@ -8,7 +8,22 @@
   var PW = ls('luxAdminPw'), CKPW = ls('ck_pw'), MG = ls('mg_pin');
   var TOK = new URLSearchParams(location.search).get('tok') || ((!PW && !CKPW && !MG) ? ls('nv_tok') : '');
   var NV_MODE = !!TOK;                                                   // máy / trang nhân viên → chuông "lệnh của tôi đã được xử lý"
-  if (!NV_MODE && !PW && !CKPW && !MG) return;
+  if (!NV_MODE && !PW && !CKPW && !MG) {
+    // Máy chưa đăng nhập Admin (vd vừa cài lại app trên iPhone) → vẫn hiện chuông, bấm vào để đăng nhập
+    var b0 = document.createElement('button'); b0.id = 'lxBell0'; b0.title = 'Đăng nhập Admin để xem thông báo'; b0.textContent = '🔔';
+    b0.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);right:14px;z-index:9000;width:46px;height:46px;border-radius:50%;border:0;cursor:pointer;background:rgba(255,255,255,.95);box-shadow:0 4px 16px rgba(0,40,60,.25);font-size:1.35rem;opacity:.75';
+    b0.onclick = function () {
+      var p = prompt('Đăng nhập Admin để bật chuông + thông báo trên máy này.\n\nMật khẩu Admin:'); if (!p) return;
+      p = p.trim(); if (!window.luxApi) { alert('Chưa tải xong, thử lại sau vài giây'); return; }
+      b0.textContent = '⏳';
+      window.luxApi('pushinfo', { pw: p }, true).then(function (d) {
+        if (d && d.ok) { try { localStorage.setItem('luxAdminPw', p); } catch (e) {} location.reload(); }
+        else { b0.textContent = '🔔'; alert('Sai mật khẩu Admin'); }
+      }).catch(function () { b0.textContent = '🔔'; alert('Không kết nối được máy chủ'); });
+    };
+    var gan = function () { if (document.body) document.body.appendChild(b0); else setTimeout(gan, 50); }; gan();
+    return;
+  }
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   function jsonp(url) { return fetch(url + (url.indexOf('?') < 0 ? '?' : '&') + 'callback=cb&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); }); }
 
