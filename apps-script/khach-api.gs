@@ -183,6 +183,33 @@ function xlsmOpen_() {
   return { meta, byName, order, get, wb, sheetPath, s: get(sheetPath), cellVal, parseRow, rowRe };
 }
 
+/** Dòng số thứ tự cột (dòng ngay trên dòng "[STT] [Tên Phòng]…", thường là dòng 6: 1, 2, 3 … 38).
+ *  Khi file được mở/sửa trong Google Trang tính, các ô nằm trong cột ngày (Năm sinh, Bắt đầu HĐ, Kết thúc HĐ, Hạn lưu trú,
+ *  Thanh toán khi nhận phòng) bị tự đổi thành ngày (01/05/1900, 01/10/1900 …). Mỗi lần app ghi file → đặt lại các ô đó
+ *  về số thứ tự dạng chữ (nội suy giữa 2 ô đúng hai bên), lấy định dạng chữ của ô đúng bên cạnh. */
+function suaDongSoCot_(s, cellVal, parseRow, rowRe) {
+  let rTag = 0;
+  for (let r = 1; r <= 12 && !rTag; r++) { const m = s.match(rowRe(r)); if (!m) continue; const cs = parseRow(m[0]); if (/^\[STT\]$/i.test(String(cellVal(cs[1]) || '').trim())) rTag = r; }
+  if (rTag < 2) return s;
+  const m = s.match(rowRe(rTag - 1)); if (!m) return s;
+  const rowXml = m[0], cs = parseRow(rowXml), cols = Object.keys(cs).map(Number).sort((a, b) => a - b).filter(c => String(cellVal(cs[c])).trim() !== '');
+  const tot = c => { const v = String(cellVal(cs[c])).trim(); return /^\d{1,3}$/.test(v) && cs[c].t === 's' || cs[c].t === 'inlineStr' && /^\d{1,3}$/.test(v) ? +v : null; };
+  let out = rowXml, n = 0;
+  for (let i = 0; i < cols.length; i++) {
+    if (tot(cols[i]) != null) continue;
+    let a = i - 1; while (a >= 0 && tot(cols[a]) == null) a--;
+    let b = i + 1; while (b < cols.length && tot(cols[b]) == null) b++;
+    if (a < 0 || b >= cols.length) continue;
+    const va = tot(cols[a]), vb = tot(cols[b]);
+    if (vb - va !== b - a) continue;                       // không nội suy chắc chắn được → để nguyên
+    const c = cols[i], ref = (rowXml.match(new RegExp(' r="([A-Z]+)' + (rTag - 1) + '"', 'g')) || []).length ? cs[c].xml.match(/ r="([A-Z]+\d+)"/)[1] : null;
+    if (!ref) continue;
+    const nx = '<c r="' + ref + '" s="' + cs[cols[a]].s + '" t="inlineStr"><is><t>' + (va + (i - a)) + '</t></is></c>';
+    out = out.replace(cs[c].xml, () => nx); n++;
+  }
+  return n ? s.replace(rowXml, () => out) : s;
+}
+
 /** Mở file 1 lần, sửa nhiều dòng trong bộ nhớ, rồi ghi lên Drive 1 lần (commit). */
 function xlsmSession_() {
   const X = xlsmOpen_(), meta = X.meta, byName = X.byName, order = X.order, get = X.get, wb = X.wb, sheetPath = X.sheetPath;
@@ -410,6 +437,7 @@ function xlsmSession_() {
       });
       wbx = wb.replace(/(<definedName\b[^>]*>)([^<]*)(<\/definedName>)/g, (m, o, f, c) => { let x = xUnesc_(f); OPS.forEach(M => { x = XD_.fixFormula(x, M, QLKH_SHEET, false); }); return o + xEsc_(x) + c; });
     }
+    s = suaDongSoCot_(s, cellVal, parseRow, rowRe);
     changed[sheetPath] = s;
     if (stDirty) { changed['xl/styles.xml'] = st.replace(xfsM[0], '<cellXfs count="' + (xfs.length + added.length) + '">' + xfs.join('') + added.join('') + '</cellXfs>'); }
     changed['xl/workbook.xml'] = /<calcPr\b[^>]*\/>/.test(wbx)
