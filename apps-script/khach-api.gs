@@ -164,7 +164,11 @@ function xlsmOpen_() {
     if (!c) return '';
     if (c.t === 'inlineStr') { let t = ''; c.inner.replace(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g, (a, b) => { t += b; return a; }); return xUnesc_(t); }
     const v = (c.inner.match(/<v>([\s\S]*?)<\/v>/) || [])[1]; if (v == null) return '';
-    return c.t === 's' ? (sst[+v] || '') : xUnesc_(v);
+    if (c.t === 's') return sst[+v] || '';
+    const x = xUnesc_(v);
+    // ô số do một số công cụ ghi kiểu số mũ (1.0E7) hoặc có ".0" (1209.0) → trả về số thường (10000000, 1209)
+    if (c.t !== 'str' && (/^-?\d+(\.\d+)?[eE][+-]?\d+$/.test(x) || /^-?\d+\.0+$/.test(x))) { const n = Number(x); if (isFinite(n)) return String(Math.abs(n - Math.round(n)) < 1e-6 ? Math.round(n) : n); }
+    return x;
   };
   const parseRow = xml => {
     const out = {};
