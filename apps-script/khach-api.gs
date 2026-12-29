@@ -422,6 +422,8 @@ function xlsmSession_() {
   /** Sao lưu (nếu cần) rồi ghi file lên Drive 1 lần. */
   function commit() {
     if (!dirty) return { ok: true, nothing: true };
+    // mỗi lần app ghi file: đếm lại số người ở (cột Q) của mọi căn — kể cả căn được thêm / bớt khách bằng tay trong file
+    let soNguoi = []; try { soNguoi = demTatCa(); if (soNguoi.length) Logger.log('Số người: ' + JSON.stringify(soNguoi.slice(0, 50))); } catch (e) { Logger.log('demTatCa lỗi: ' + e); }
     const changed = {}, D = Object.keys(DEL).map(Number).sort((a, b) => a - b);
     let wbx = wb;
     if (D.length) { const M = XD_.mk(D); s = xdSheetM_(s, M, QLKH_SHEET); OPS.push(M); }
@@ -452,7 +454,7 @@ function xlsmSession_() {
     const zip = Utilities.zip(blobs, meta.name);
     const up = drive_('/upload/drive/v3/files/' + KH_TARGET + '?uploadType=media&supportsAllDrives=true', { method: 'patch', contentType: QLKH_MIME, payload: zip.getBytes() });
     if (up.getResponseCode() !== 200) throw new Error('Ghi file lên Drive không được (HTTP ' + up.getResponseCode() + ')');
-    return { ok: true, backupId: backupId, deleted: D.length };
+    return { ok: true, backupId: backupId, deleted: D.length, soNguoi: soNguoi };
   }
   /** Chuẩn hoá định dạng các cột: chuyển chữ → ngày/số thật, gán định dạng số + căn giữa. spec: { L: 'date'|'dateU'|'money'|'sn' } */
   function chuanHoa(spec) {
@@ -552,7 +554,35 @@ function xlsmSession_() {
     const r = edit(t.row, { ma: ma }, { Q: co.length }, { Q: 'num' }, { skipFormula: true });
     return r.ok ? { ma: ma, row: t.row, cu: t.sn, moi: co.length } : null;
   }
-  return { demSoNguoi: demSoNguoi, hdrText: hdrText, hdrStyle: hdrStyle, nhanNghin: nhanNghin, chuanHoa: chuanHoa, edit: edit, commit: commit, scanShifted: scanShifted, blockExtras: blockExtras, delRows: delRows, insRows: insRows, findBlock: findBlock, promote: promote };
+  /** Đếm lại SỐ NGƯỜI (cột Q) cho TẤT CẢ các căn trong 1 lượt: số người = số dòng có tên khách của căn
+   *  (các dòng liền nhau cùng mã phòng). Chỉ ghi khi ô số người đang trống hoặc là số và khác số đếm được. */
+  function demTatCa() {
+    const blocks = [];
+    const a = s.indexOf('<sheetData'), b = s.indexOf('>', a) + 1, e = s.indexOf('</sheetData>');
+    let cur = null;
+    s.slice(b, e).replace(/<row\b[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g, rx => {
+      const r = +(rx.match(/ r="(\d+)"/) || [])[1]; if (r <= 8 || DEL[r]) return rx;
+      const cs = parseRow(rx), raw = String(cellVal(cs[colNum_('D')]) || '').trim(), m = cmp_(raw);
+      if (!m) { cur = null; return rx; }
+      const it = { row: r, ten: cmp_(cellVal(cs[colNum_('E')])), sn: String(cellVal(cs[colNum_('Q')]) == null ? '' : cellVal(cs[colNum_('Q')])).trim(),
+        coc: String(cellVal(cs[colNum_('O')]) == null ? '' : cellVal(cs[colNum_('O')])).trim(), f: cs[colNum_('Q')] && /<f[ >]/.test(cs[colNum_('Q')].xml) };
+      if (cur && cur.m === m && cur.rows[cur.rows.length - 1].row === r - 1) cur.rows.push(it);
+      else { cur = { m: m, ma: raw, rows: [it] }; blocks.push(cur); }
+      return rx;
+    });
+    const doi = [];
+    blocks.forEach(B => {
+      const co = B.rows.filter(x => x.ten); if (!co.length) return;
+      const t = B.rows.find(x => x.sn !== '') || B.rows.find(x => x.coc !== '') || B.rows[0];
+      if (t.f) return;                                            // ô có công thức → để nguyên
+      if (t.sn !== '' && !/^\d+([.,]\d+)?$/.test(t.sn)) return;    // ô ghi chữ (vd "2 + 1 bé") → để nguyên
+      if (t.sn !== '' && +t.sn.replace(',', '.') === co.length) return;
+      const r = edit(t.row, { ma: B.ma }, { Q: co.length }, { Q: 'num' }, { skipFormula: true });
+      if (r.ok) doi.push({ ma: B.ma, row: t.row, cu: t.sn, moi: co.length });
+    });
+    return doi;
+  }
+  return { demTatCa: demTatCa, demSoNguoi: demSoNguoi, hdrText: hdrText, hdrStyle: hdrStyle, nhanNghin: nhanNghin, chuanHoa: chuanHoa, edit: edit, commit: commit, scanShifted: scanShifted, blockExtras: blockExtras, delRows: delRows, insRows: insRows, findBlock: findBlock, promote: promote };
 }
 /** Sửa 1 dòng và ghi ngay (dùng cho hàm thử). */
 function xlsmEditRow_(rowNum, expect, setV, kinds, opt) {
@@ -849,12 +879,21 @@ function khAddRun_(p) {
   let r; try { r = withLock_(() => khApply_()); } catch (e) { return { ok: false, err: 'apply', msg: String(e.message || e) }; }
   return { ok: true, added: r.added || [], errors: r.runErrors || r.errors || [] };
 }
+/** Chạy tay trong trình soạn thảo (hoặc đặt trình kích hoạt theo giờ): đếm lại số người ở cho mọi căn trong file QLKH. */
+function demLaiSoNguoiTatCa() {
+  const r = withLock_(() => { const S = xlsmSession_(), doi = S.demTatCa(); if (doi.length) S.commit(); return doi; });
+  Logger.log('Đã sửa ' + r.length + ' căn: ' + JSON.stringify(r));
+  return r;
+}
 /** Sau khi duyệt đợt check-in (máy chủ CHECKIN DUYET ghi file) → tự tính lại SỐ NGƯỜI (cột Q) của các căn vừa đụng tới. */
 function khDemSN_(p) {
   const who = hdAuth_(p, ['checkin', 'checkinout', 'khach']);
   if (!who) return { ok: false, err: 'noperm' };
   const mas = (Array.isArray(p.mas) ? p.mas : String(p.mas || '').split(',')).map(x => String(x || '').trim().toUpperCase()).filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 80);
-  if (!mas.length) return { ok: true, doi: [] };
+  if (!mas.length || p.all) {
+    try { return withLock_(() => { const S = xlsmSession_(), doi = S.demTatCa(); if (doi.length) S.commit(); return { ok: true, doi: doi }; }); }
+    catch (e) { return { ok: false, err: 'apply', msg: String(e.message || e) }; }
+  }
   try {
     return withLock_(() => {
       const S = xlsmSession_(), doi = [];
