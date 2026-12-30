@@ -242,7 +242,7 @@ function napFile(f){
         var cu=null; try{ cu=JSON.parse(LS(lichKey(th))||'null'); }catch(e2){}
         var giu=cu&&cu.rows&&cu.rows.length&&confirm('Tháng '+th+' đã có lịch '+cu.rows.length+' căn.\nOK = GỘP thêm vào lịch cũ · Huỷ = THAY lịch cũ bằng file mới');
         LICH={ thang:th, file:f.name, rows:giu?cu.rows.concat(rows.filter(function(x){ return !cu.rows.some(function(y){ return y.ma===x.ma&&y.ngay===x.ngay; }); })):rows };
-        luu('Nạp file '+f.name+' · '+rows.length+' căn'); taiBill(th); toast('Đã nạp '+rows.length+' căn — tháng '+th+' (máy khác cũng thấy)');
+        luu('Nạp file '+f.name+' · '+rows.length+' căn'); taiBill(th); var dt0=LICH.rows.filter(function(r){ return daThu(r.ma)>0; }).length; toast('Đã nạp '+rows.length+' căn — tháng '+th+(dt0?' · '+dt0+' căn đã thu trước đó vẫn giữ ✅':'')+' (máy khác cũng thấy)',4500);
       }catch(err){ toast('Không đọc được file: '+err.message,5000); }
     };
     rd.readAsArrayBuffer(f);
@@ -297,6 +297,8 @@ function xepNgay(st){
 
 /* ===================== hiển thị ===================== */
 var THU=['CN','Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7'];
+function ghiDaThu(ma){ var ds=TM[ma]||[]; if(!ds.length) return ''; var x=ds[ds.length-1];
+  return 'Đã thu '+fm(ds.reduce(function(s,y){ return s+(+y.so||0); },0))+'đ'+(x.ngay?' ngày '+x.ngay:'')+(x.by?' · '+x.by:'')+(ds.length>1?' ('+ds.length+' lần)':''); }
 function daThu(ma){ return (TM[ma]||[]).reduce(function(s,x){ return s+(+x.so||0); },0); }
 function ve(){
   if(!LICH){ $('days').innerHTML=''; $('kpi').innerHTML=''; return; }
@@ -327,10 +329,10 @@ function ve(){
     html+='<div class="day"><div class="dh"><div><div class="t">📅 '+nhan+(hnay?' <span class="pill p-w">HÔM NAY</span>':'')+'</div>'+
       '<div class="m">'+ds.length+' căn · phải thu <b>'+fm(sT)+'</b> · đã thu '+fm(sThu)+'</div></div></div>';
     ds.forEach(function(x,i){
-      var b=x.b, dt=daThu(x.r.ma), con=b?Math.max(0,b.tong-dt):0, xong=b&&con<1000;
+      var b=x.b, dt=daThu(x.r.ma), con=b?Math.max(0,b.tong-dt):0, xong=b?con<1000:dt>0;
       html+='<div class="st'+(xong?' xong':x.tre?' tre':'')+'"><div class="no">'+(xong?'✓':i+1)+'</div><div>'+
         '<div><span class="gio'+(x.tre?' w':'')+'">~'+hm(x.eta)+'</span><span class="sub">hẹn '+esc(x.r.gio||'cả ngày')+'</span></div>'+
-        '<div class="ma">'+esc(x.r.ma)+(b?' <span class="sotien'+(xong?' ok':'')+'">'+fm(xong?b.tong:con)+'đ</span>':(DANGDOC[x.r.ma]?' <span class="sub">⏳ đang đọc bill…</span>':''))+'</div>'+
+        '<div class="ma">'+esc(x.r.ma)+(b?' <span class="sotien'+(xong?' ok':'')+'">'+fm(xong?b.tong:con)+'đ</span>':dt?' <span class="sotien ok">'+fm(dt)+'đ</span>':(DANGDOC[x.r.ma]?' <span class="sub">⏳ đang đọc bill…</span>':''))+'</div>'+
         (b&&b.ten?'<div class="sub" style="font-weight:600;color:var(--fg)">'+esc(b.ten)+'</div>':'')+
         (b&&b.src==='anh'?'<div class="ct">Số tiền đọc từ ảnh bill'+(b.chac?'':' <b style="color:var(--amber)">(nên bấm Xem bill để đối chiếu)</b>')+'</div>':
          b?'<div class="ct"><span>Thuê '+fm(b.thue)+'</span><span>Điện '+fm(b.dien)+(b.kwh?' ('+b.kwh+' kWh)':'')+'</span><span>Nước '+fm(b.nuoc)+'</span><span>DV '+fm(b.dv)+'</span>'+(b.khac?'<span>Khác '+fm(b.khac)+(b.ghik?' – '+esc(b.ghik):'')+'</span>':'')+'</div>'
@@ -339,12 +341,13 @@ function ve(){
           (ANH[x.r.ma]&&ANH[x.r.ma].link?'<a class="b l s" target="_blank" href="'+esc(ANH[x.r.ma].link)+'">🧾 Xem bill</a>':'')+
           (b&&b.sdt?'<a class="b l s" href="tel:'+esc(String(b.sdt).replace(/[^\d+]/g,''))+'">📞 Gọi</a>':'')+
           (b&&b.sdt&&/whats/i.test(b.lh||'')?'<a class="b l s" target="_blank" href="https://wa.me/'+esc(String(b.sdt).replace(/[^\d]/g,''))+'">💬 WhatsApp</a>':'')+
+          (dt?'<div class="ct" style="color:var(--green);font-weight:700;width:100%">✅ '+esc(ghiDaThu(x.r.ma))+'</div>':'')+
           (!xong?'<button class="b g" onclick="moThu(\''+x.r.id+'\')">✓ Đã thu</button>':'')+
           (dt?'<button class="b l s" onclick="moDaThu(\''+esc(x.r.ma)+'\')">🧾 '+fm(dt)+'</button>':'')+
           '<button class="b l s" onclick="moSua(\''+x.r.id+'\')">✎</button>'+
         '</div></div>'+
         '<div class="tien"><div class="sub">bill</div><div class="v">'+(b?fm(b.tong):'—')+'</div>'+
-          (b?(xong?'<span class="pill p-ok">Đã thu đủ</span>':dt?'<span class="pill p-w">Còn '+fm(con)+'</span>':'<span class="pill p-no">Chưa thu</span>'):'')+'</div></div>';
+          (b?(xong?'<span class="pill p-ok">Đã thu đủ</span>':dt?'<span class="pill p-w">Còn '+fm(con)+'</span>':'<span class="pill p-no">Chưa thu</span>'):(dt?'<span class="pill p-ok">Đã thu</span>':'<span class="pill p-no">Chưa thu</span>'))+'</div></div>';
     });
     html+='</div>';
   });
@@ -432,14 +435,14 @@ function taiMau(){
 function xuatExcel(){
   if(!LICH||!LICH.rows.length) return toast('Chưa có lịch');
   napXLSX(function(){
-    var A=[['LỊCH THU TIỀN MẶT — THÁNG '+LICH.thang],[],['Ngày','Thứ tự','Giờ dự kiến','Giờ hẹn','Mã căn','Khách','SĐT','Tiền thuê','Điện','Nước','Dịch vụ','Khác','Tổng bill','Đã thu','Còn lại','Bản đồ']];
+    var A=[['LỊCH THU TIỀN MẶT — THÁNG '+LICH.thang],[],['Ngày','Thứ tự','Giờ dự kiến','Giờ hẹn','Mã căn','Khách','SĐT','Tiền thuê','Điện','Nước','Dịch vụ','Khác','Tổng bill','Đã thu','Còn lại','Ghi chú']];
     var nhom={}; LICH.rows.forEach(function(r){ var tc=TOA[maToa(r.ma)]; (nhom[r.ngay||'?']=nhom[r.ngay||'?']||[]).push({ r:r, b:BILL[r.ma], toa:maToa(r.ma), pos:tc&&tc.lat?{lat:tc.lat,lng:tc.lng}:null, w:docGio(r.gio) }); });
     var T=0,D=0;
     Object.keys(nhom).sort().forEach(function(ng){ xepNgay(nhom[ng]).forEach(function(x,i){ var b=x.b||{}, dt=daThu(x.r.ma);
       T+=b.tong||0; D+=Math.min(dt,b.tong||0);
-      A.push([ng==='?'?'':ng.split('-').reverse().join('/'),i+1,hm(x.eta),x.r.gio,x.r.ma,b.ten||'',b.sdt||'',b.thue||0,b.dien||0,b.nuoc||0,b.dv||0,b.khac||0,b.tong||0,dt,Math.max(0,(b.tong||0)-dt),x.pos?'https://www.google.com/maps/?q='+x.pos.lat+','+x.pos.lng:'']); }); });
+      A.push([ng==='?'?'':ng.split('-').reverse().join('/'),i+1,hm(x.eta),x.r.gio,x.r.ma,b.ten||'',b.sdt||'',b.thue||0,b.dien||0,b.nuoc||0,b.dv||0,b.khac||0,b.tong||0,dt,Math.max(0,(b.tong||0)-dt),dt?((b.tong&&dt+1000>=b.tong)?'ĐÃ THU ĐỦ · ':'')+ghiDaThu(x.r.ma):'Chưa thu']); }); });
     A.push([]); A.push(['TỔNG','','','','','','','','','','','',T,D,Math.max(0,T-D)]);
-    var ws=XLSX.utils.aoa_to_sheet(A); ws['!cols']=[{wch:11},{wch:7},{wch:9},{wch:13},{wch:11},{wch:24},{wch:14},{wch:11},{wch:10},{wch:10},{wch:10},{wch:10},{wch:12},{wch:12},{wch:12},{wch:40}];
+    var ws=XLSX.utils.aoa_to_sheet(A); ws['!cols']=[{wch:11},{wch:7},{wch:9},{wch:13},{wch:11},{wch:24},{wch:14},{wch:11},{wch:10},{wch:10},{wch:10},{wch:10},{wch:12},{wch:12},{wch:12},{wch:48}];
     var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'LICH THU'); XLSX.writeFile(wb,'LICH_THU_TM_T'+LICH.thang.replace('/','-')+'.xlsx');
   });
 }
