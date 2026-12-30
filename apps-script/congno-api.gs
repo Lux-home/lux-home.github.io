@@ -218,22 +218,27 @@ function cnLich_(p) {
  *  link rút gọn (goo.gl / maps.app.goo.gl) → mở link (không tự chuyển trang) để lấy link đầy đủ.
  *  Kết quả lưu đệm trong Script Properties ('cntd_' + mã tòa); nhập tay: { sua:{ ma, lat, lng } } (lat/lng rỗng = xoá nhập tay).
  */
+function cnVN_(lat, lng) { return isFinite(lat) && isFinite(lng) && lat >= 8 && lat <= 24 && lng >= 102 && lng <= 110; }   // trong Việt Nam
 function cnToaDoTuLink_(u) {
-  const tim = s => {
+  const tim = (s, quet) => {
     s = String(s || ''); try { s = decodeURIComponent(s); } catch (e) {}
-    let m = s.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/) || s.match(/@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/) ||
-            s.match(/[?&](?:q|ll|query|destination|center|sll)=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/) || s.match(/(?:^|[^\d.])(-?\d{1,2}\.\d{4,}),\s*(-?\d{2,3}\.\d{4,})/);
-    return m ? { lat: +m[1], lng: +m[2] } : null;
+    const ok = (a, b) => cnVN_(+a, +b) ? { lat: +a, lng: +b } : (cnVN_(+b, +a) ? { lat: +b, lng: +a } : null);
+    let m = s.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/); if (m && ok(m[1], m[2])) return ok(m[1], m[2]);
+    m = s.match(/@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/); if (m && ok(m[1], m[2])) return ok(m[1], m[2]);
+    m = s.match(/[?&](?:q|ll|query|destination|center|sll)=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/); if (m && ok(m[1], m[2])) return ok(m[1], m[2]);
+    const re = /(-?\d{1,3}\.\d{4,})\s*,\s*(-?\d{1,3}\.\d{4,})/g; let x, n = 0;   // quét mọi cặp số, chỉ nhận cặp nằm trong Việt Nam
+    while ((x = re.exec(s)) && n++ < 5000) { const k = ok(x[1], x[2]); if (k) return k; if (!quet) break; }
+    return null;
   };
-  let url = String(u || '').trim(); if (!/^https?:\/\//i.test(url)) return tim(url);
-  for (let i = 0; i < 4; i++) {
-    const t = tim(url); if (t) return t;
-    let r; try { r = UrlFetchApp.fetch(url, { followRedirects: false, muteHttpExceptions: true }); } catch (e) { return null; }
+  let url = String(u || '').trim(); if (!/^https?:\/\//i.test(url)) return tim(url, true);
+  for (let i = 0; i < 5; i++) {
+    const t = tim(url, false); if (t) return t;
+    let r; try { r = UrlFetchApp.fetch(url, { followRedirects: false, muteHttpExceptions: true, headers: { 'Accept-Language': 'vi,en' } }); } catch (e) { return null; }
     const h = r.getHeaders(), loc = h.Location || h.location;
-    if (!loc) { const tb = tim(r.getContentText().slice(0, 200000)); return tb; }
+    if (!loc) return tim(r.getContentText().slice(0, 400000), true);
     url = /^https?:/i.test(loc) ? loc : url.replace(/^(https?:\/\/[^\/]+).*/, '$1') + loc;
   }
-  return tim(url);
+  return tim(url, true);
 }
 function cnToaDo_(p) {
   const who = cnLtAuth_(p); if (!who) return { ok: false, err: 'noperm' };
@@ -252,10 +257,10 @@ function cnToaDo_(p) {
     let tay = null; try { tay = JSON.parse(all['cntd_tay_' + ma] || 'null'); } catch (e) {}
     if (tay) { o.lat = tay.lat; o.lng = tay.lng; o.src = 'tay'; out[ma] = o; continue; }
     let c = null; try { c = JSON.parse(all['cntd_' + ma] || 'null'); } catch (e) {}
-    if (c && c.map === map) { if (c.lat) { o.lat = c.lat; o.lng = c.lng; o.src = 'link'; } out[ma] = o; continue; }
+    if (c && c.map === map && (!c.lat || cnVN_(c.lat, c.lng)) && c.v === 2) { if (c.lat) { o.lat = c.lat; o.lng = c.lng; o.src = 'link'; } out[ma] = o; continue; }   // v2: bản đọc mới (bỏ tọa độ ngoài VN)
     if (map && Date.now() - t0 < 20000) {
       const k = cnToaDoTuLink_(map);
-      P.setProperty('cntd_' + ma, JSON.stringify({ map: map, lat: k ? k.lat : 0, lng: k ? k.lng : 0 }));
+      P.setProperty('cntd_' + ma, JSON.stringify({ map: map, lat: k ? k.lat : 0, lng: k ? k.lng : 0, v: 2 }));
       if (k) { o.lat = k.lat; o.lng = k.lng; o.src = 'link'; }
     } else if (map) o.cho = 1;     // hết giờ xử lý lần này → lần mở sau lấy tiếp
     out[ma] = o;

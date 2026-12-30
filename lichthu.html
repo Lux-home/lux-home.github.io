@@ -321,7 +321,7 @@ function hm(p){ p=Math.round(p); return kp2(Math.floor(p/60))+':'+kp2(p%60); }
 /* ===================== xếp lộ trình trong ngày ===================== */
 function kc(a,b){ if(!a||!b||!a.lat||!b.lat) return null; var R=6371,r=Math.PI/180, dl=(b.lat-a.lat)*r, dg=(b.lng-a.lng)*r;
   var x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dg/2)*Math.sin(dg/2); return 2*R*Math.asin(Math.sqrt(x))*1.3; }   // ×1.3: đường thực tế
-function diChuyen(a,b,ta,tb){ if(ta&&tb&&ta===tb) return 1; var d=kc(a,b); return d==null?10:Math.max(3,d/25*60+2); }   // phút
+function diChuyen(a,b,ta,tb){ if(ta&&tb&&ta===tb) return 1; var d=kc(a,b); if(d==null||d>60) return 10; return Math.min(60,Math.max(3,d/25*60+2)); }   // phút — tọa độ vô lý (>60 km) coi như chưa biết
 var PHUT_THU=10;
 function xepNgay(st){
   var con=st.slice(), out=[], t=null, pos=null, toa=null;
@@ -356,7 +356,7 @@ function ve(){
   var nhom={}, tong=0, thu=0, thieuBill=0, thieuVT={};
   rows.forEach(function(r){
     var b=BILL[r.ma], tc=TOA[maToa(r.ma)]||null;
-    var x={ r:r, b:b, toa:maToa(r.ma), pos:tc&&tc.lat?{lat:tc.lat,lng:tc.lng}:null, map:tc&&tc.map||'', w:docGio(r.gio) };
+    var x={ r:r, b:b, toa:maToa(r.ma), pos:tc&&tc.lat&&tc.lat>=8&&tc.lat<=24&&tc.lng>=102&&tc.lng<=110?{lat:tc.lat,lng:tc.lng}:null, map:tc&&tc.map||'', w:docGio(r.gio) };
     if(!b) thieuBill++; if(!x.pos) thieuVT[x.toa]=1;
     tong+=b?b.tong:0; thu+=Math.min(daThu(r.ma),b?b.tong:daThu(r.ma));
     (nhom[r.ngay||'?']=nhom[r.ngay||'?']||[]).push(x);
