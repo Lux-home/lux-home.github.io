@@ -213,7 +213,8 @@ function tachBill(t,ma){
   var T=String(t).replace(/\r/g,''), K=ttKhongDau(T), so=function(re){ var m=K.match(re); return m?soTien(m[1]):0; };
   var tong=so(/TONG\s*CONG[^0-9]{0,60}?(\d{1,3}(?:[.,]\d{3}){1,3})/), amt=so(/SO\s*TIEN\s*\/?\s*AMOUNT[^0-9]{0,40}?(\d{1,3}(?:[.,]\d{3}){1,3})/);
   if(!tong) tong=amt; if(!tong) return null;
-  var ten=''; var mt=T.match(/Name\s*:?\s*\n?\s*([A-ZÀ-Ỹ][A-ZÀ-Ỹ .'-]{3,60})/); if(mt) ten=mt[1].trim().replace(/\s+(Ti[eề]n|Deposit).*$/i,'');
+  var ten='', L=T.split('\n').map(function(x){ return x.trim(); }), im=L.indexOf(ma);
+  if(im>=0 && /^[A-ZÀ-Ỹ][A-ZÀ-Ỹ .'-]{3,60}$/.test(L[im+1]||'')) ten=L[im+1];   // tên khách nằm ngay dưới mã căn
   return { ma:ma, ten:ten, tong:tong, src:'anh', chac: !amt || amt===tong, thue:0,dien:0,nuoc:0,dv:0,khac:0 };
 }
 
