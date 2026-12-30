@@ -234,8 +234,15 @@ function napFile(f){
           var cm=r.findIndex(function(v){ return /m[aã]\s*c[aă]n/.test(v); }); if(cm>=0){ hr=i; c.ma=cm; c.gio=r.findIndex(function(v){ return /gi[oờ]/.test(v); }); c.ngay=r.findIndex(function(v){ return /ng[aà]y/.test(v); }); break; } }
         if(hr<0){ c={ma:1,gio:2,ngay:3}; hr=1; }
         var rows=[];
-        A.slice(hr+1).forEach(function(r){ var ma=chuan(r[c.ma]); if(!/^[A-Z0-9]+-[A-Z0-9]+$/.test(ma)) return;
-          rows.push({ id:Math.random().toString(36).slice(2,9), ma:ma, gio:String(c.gio>=0?r[c.gio]:'').trim(), ngay:docNgay(c.ngay>=0?r[c.ngay]:'') }); });
+        var thK=th||$('thang').value, loi=[];
+        A.slice(hr+1).forEach(function(r,i){ var raw=String(r[c.ma]||'').trim(), gio=String(c.gio>=0?r[c.gio]:'').trim(), nv=c.ngay>=0?r[c.ngay]:'';
+          if(!raw && !gio && !String(nv).trim()) return;                     // dòng trống
+          var o={ ma:raw, gio:gio, ngay:docNgay(nv) }, L=loiDong(o,thK);
+          if(String(nv).trim() && !o.ngay) L=L.filter(function(x){ return !/^Chưa có \/ sai ngày/.test(x); }).concat(['Ngày "'+nv+'" sai — ghi dd/mm/yyyy']);
+          if(rows.some(function(x){ return x.ma===chuan(raw) && x.ngay===o.ngay; })) L.push('trùng căn '+chuan(raw)+' cùng ngày');
+          if(L.length) loi.push('Dòng '+(hr+2+i)+(raw?' ('+raw+')':'')+': '+L.join('; '));
+          else rows.push({ id:Math.random().toString(36).slice(2,9), ma:chuan(raw), gio:gioHH(gio), ngay:o.ngay }); });
+        if(loi.length){ baoLoiFile(f.name,thK,loi); return; }
         if(!rows.length) return toast('File không có căn nào (cột Mã Căn Hộ trống)',4000);
         if(th){ if(![].some.call($('thang').options,function(o){ return o.value===th; })) $('thang').insertAdjacentHTML('afterbegin','<option>'+th+'</option>'); $('thang').value=th; LS('lt_thang',th); }
         th=$('thang').value;
@@ -247,6 +254,13 @@ function napFile(f){
     };
     rd.readAsArrayBuffer(f);
   });
+}
+function baoLoiFile(ten,th,loi){
+  $('sheet').innerHTML='<b style="font-size:1.1rem;color:var(--red)">⚠️ File chưa đúng — CHƯA LƯU</b><div class="hint">'+esc(ten)+' · tháng '+esc(th)+' · '+loi.length+' dòng sai. Sửa trong Excel rồi nạp lại.</div>'+
+    '<div style="margin-top:10px;max-height:50vh;overflow:auto;font-size:.86rem;line-height:1.5">'+loi.map(function(x){ return '<div style="padding:6px 0;border-top:1px solid var(--line)">• '+esc(x)+'</div>'; }).join('')+'</div>'+
+    '<div class="hint" style="margin-top:8px">Mẫu đúng: Mã căn <b>202-T03</b> · Giờ <b>08-11</b> · Ngày <b>31/12/2026</b> (trong kỳ bill tháng '+esc(th)+')</div>'+
+    '<div class="bar" style="margin-top:12px;justify-content:flex-end"><button class="b" onclick="dong()">Đã hiểu</button></div>';
+  $('mask').classList.add('on');
 }
 function docNgay(v){
   if(v instanceof Date && !isNaN(v)) return v.getFullYear()+'-'+kp2(v.getMonth()+1)+'-'+kp2(v.getDate());
@@ -278,6 +292,23 @@ function ngayISO(s){ var m=String(s||'').trim().match(/^(\d{1,2})[\/.\-](\d{1,2}
   var y=+m[3]; if(y<100) y+=2000; var d=new Date(y,+m[2]-1,+m[1]); if(d.getDate()!==+m[1]||d.getMonth()!==+m[2]-1||y<2020||y>2100) return null;
   return y+'-'+kp2(+m[2])+'-'+kp2(+m[1]); }
 function goNgay(el){ var v=el.value.replace(/[^\d]/g,'').slice(0,8); el.value=v.length>4?v.slice(0,2)+'/'+v.slice(2,4)+'/'+v.slice(4):v.length>2?v.slice(0,2)+'/'+v.slice(2):v; }
+/* ===== KIỂM TRA DỮ LIỆU: sai thì KHÔNG lưu ===== */
+function gioDung(g){            // chỉ nhận kiểu hh-hh (vd 08-11, 9h30-10h30, 14h-17h)
+  var m=String(g||'').trim().match(/^(\d{1,2})(?:[h:](\d{2})?)?\s*[hH]?\s*-\s*(\d{1,2})(?:[h:](\d{2})?)?\s*[hH]?$/); if(!m) return false;
+  var a=+m[1]*60+(+m[2]||0), b=+m[3]*60+(+m[4]||0);
+  return +m[1]<=23 && +m[3]<=24 && (+m[2]||0)<60 && (+m[4]||0)<60 && a<b;
+}
+function khoangNgay(th){ var m=String(th||'').match(/^(\d{1,2})\/(\d{4})$/); if(!m) return null;   // từ 15 tháng trước → hết tháng bill
+  return [new Date(+m[2],+m[1]-2,15), new Date(+m[2],+m[1],0)]; }
+function loiDong(o,th){
+  var L=[], ma=chuan(o.ma);
+  if(!/^[A-Z0-9]+-[A-Z0-9]+$/.test(ma)) L.push('Mã căn "'+(o.ma||'')+'" chưa đúng (vd 202-T03)');
+  else if(Object.keys(TOA).length && !TOA[maToa(ma)]) L.push('Tòa '+maToa(ma)+' không có trong DANH MỤC TÒA');
+  if(!String(o.gio||'').trim()) L.push('Chưa ghi khung giờ'); else if(!gioDung(o.gio)) L.push('Khung giờ "'+o.gio+'" sai — ghi kiểu hh-hh, vd 08-11 (giờ đầu < giờ cuối)');
+  if(!o.ngay || !/^\d{4}-\d{2}-\d{2}$/.test(o.ngay) || ngayISO(ngayVN(o.ngay))!==o.ngay) L.push('Chưa có / sai ngày thu (dd/mm/yyyy)');
+  else { var k=khoangNgay(th), d=new Date(o.ngay+'T00:00:00'); if(k && (d<k[0]||d>k[1])) L.push('Ngày thu '+ngayVN(o.ngay)+' ngoài kỳ bill tháng '+th+' ('+kp2(k[0].getDate())+'/'+kp2(k[0].getMonth()+1)+'/'+k[0].getFullYear()+' – '+kp2(k[1].getDate())+'/'+kp2(k[1].getMonth()+1)+'/'+k[1].getFullYear()+')'); }
+  return L;
+}
 function hm(p){ p=Math.round(p); return Math.floor(p/60)+':'+kp2(p%60); }
 
 /* ===================== xếp lộ trình trong ngày ===================== */
@@ -409,16 +440,23 @@ function moSua(id){
     '<div class="f"><label>Mã căn hộ (vd 202-T03)</label><input id="sMa" value="'+esc(r.ma)+'"></div>'+
     '<div class="row2"><div><label>Khung giờ thu (hh-hh)</label><input id="sGio" placeholder="08-11" value="'+esc(gioHH(r.gio))+'" onblur="if(this.value.trim())this.value=gioHH(this.value)"></div>'+
     '<div><label>Ngày thu (dd/mm/yyyy)</label><input id="sNg" inputmode="numeric" placeholder="31/12/2026" maxlength="10" value="'+esc(ngayVN(r.ngay))+'" oninput="goNgay(this)"></div></div>'+
+    '<div id="sLoi" style="display:none;margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(192,57,43,.1);color:var(--red);font-weight:700;font-size:.86rem"></div>'+
     '<div class="bar" style="margin-top:14px;justify-content:flex-end">'+(id?'<button class="b l" onclick="xoaCan(\''+id+'\')">🗑 Bỏ khỏi lịch</button><span style="flex:1"></span>':'')+
     '<button class="b l" onclick="dong()">Huỷ</button><button class="b" onclick="luuCan(\''+id+'\')">Lưu</button></div>';
   $('mask').classList.add('on');
 }
 function luuCan(id){
-  var ma=chuan($('sMa').value); if(!/^[A-Z0-9]+-[A-Z0-9]+$/.test(ma)) return toast('Mã căn chưa đúng (vd 202-T03)');
-  var g=$('sGio').value.trim(), nv=$('sNg').value.trim(), ng=nv?ngayISO(nv):'';
-  if(g && !/\d/.test(g)) return toast('Khung giờ ghi kiểu hh-hh, vd 08-11');
-  if(ng===null) return toast('Ngày thu ghi kiểu dd/mm/yyyy, vd 31/12/2026');
-  var o={ ma:ma, gio:g?gioHH(g):'', ngay:ng };
+  var ma=chuan($('sMa').value), g=$('sGio').value.trim(), nv=$('sNg').value.trim(), ng=nv?ngayISO(nv):'';
+  var L=loiDong({ ma:$('sMa').value, gio:g, ngay:ng||'' }, LICH.thang);
+  if(nv && ng===null) L=L.filter(function(x){ return !/^Chưa có \/ sai ngày/.test(x); }).concat(['Ngày thu "'+nv+'" sai — ghi kiểu dd/mm/yyyy, vd 31/12/2026']);
+  if(!id && LICH.rows.some(function(x){ return x.ma===ma && x.ngay===ng; })) L.push(ma+' đã có trong lịch ngày '+ngayVN(ng));
+  ['sMa','sGio','sNg'].forEach(function(k){ $(k).style.borderColor=''; });
+  if(L.length){ var e=$('sLoi'); e.innerHTML='⚠️ Chưa lưu — nhập đúng dữ liệu:<br>• '+L.map(esc).join('<br>• '); e.style.display='block';
+    if(L.some(function(x){ return /Mã căn|Tòa|đã có/.test(x); })) $('sMa').style.borderColor='var(--red)';
+    if(L.some(function(x){ return /giờ/.test(x); })) $('sGio').style.borderColor='var(--red)';
+    if(L.some(function(x){ return /[Nn]gày/.test(x); })) $('sNg').style.borderColor='var(--red)';
+    return; }
+  var o={ ma:ma, gio:gioHH(g), ngay:ng };
   if(id){ var r=LICH.rows.find(function(x){ return x.id===id; }); Object.assign(r,o); } else { o.id=Math.random().toString(36).slice(2,9); LICH.rows.push(o); }
   luu((id?'Sửa ':'Thêm ')+ma+' · '+(o.gio||'cả ngày')+(o.ngay?' · '+ngayVN(o.ngay):'')); dong(); ve();
 }
