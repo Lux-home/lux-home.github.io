@@ -147,7 +147,16 @@ function doiThang(){
   var th=$('thang').value; LS('lt_thang',th);
   try{ LICH=JSON.parse(LS(lichKey(th))||'null'); }catch(e){ LICH=null; }
   if(!LICH) LICH={ thang:th, file:'', rows:[] };
-  taiBill(th);
+  taiBill(th); taiLich(th);
+}
+/* lịch lưu trên MÁY CHỦ (laptop nạp → điện thoại / nhân viên thấy ngay); máy này chỉ giữ bản tạm */
+function taiLich(th){
+  api('cnlich',{thang:th}).then(function(d){
+    if(!d||!d.ok||$('thang').value!==th) return;
+    if(LICH.chuaLuu && LICH.rows.length) return luuMay();                 // máy này có thay đổi chưa đưa lên → đưa lên
+    if(d.lich){ LICH=d.lich; LS(lichKey(th),JSON.stringify(LICH)); ve(); }  // lấy bản trên máy chủ
+    else if(LICH.rows.length && !LICH.t) luuMay();                          // lịch cũ chỉ có trên máy này → đưa lên
+  }).catch(function(){});
 }
 function taiBill(th){
   BILL={}; TM={}; CNDATA=null; ANH={}; ve();
@@ -168,7 +177,16 @@ function taiToa(){
       var cho=Object.keys(TOA).filter(function(k){ return TOA[k].cho; }).length; if(cho) setTimeout(taiToa,1500); }
   }).catch(function(){});
 }
-function luu(){ if(LICH) LS(lichKey(LICH.thang),JSON.stringify(LICH)); }
+var _luuT=null, _luuLog='';
+function luu(log){ if(!LICH) return; LICH.chuaLuu=1; LS(lichKey(LICH.thang),JSON.stringify(LICH)); if(log) _luuLog=log; clearTimeout(_luuT); _luuT=setTimeout(luuMay,600); }
+function luuMay(){
+  var L=LICH; if(!L) return;
+  api('cnlich',{ thang:L.thang, lich:{ file:L.file||'', rows:L.rows }, log:_luuLog }).then(function(d){
+    _luuLog='';
+    if(d&&d.ok){ if(LICH===L){ L.t=d.t; delete L.chuaLuu; LS(lichKey(L.thang),JSON.stringify(L)); } }
+    else toast('⚠️ Chưa lưu được lịch lên máy chủ'+(d&&d.err==='noperm'?' (không có quyền)':' — thử lại'),5000);
+  }).catch(function(){ toast('⚠️ Mất mạng — lịch đang lưu tạm trên máy này, mở lại sẽ tự đưa lên',5000); });
+}
 function chuan(ma){ return String(ma||'').toUpperCase().replace(/\s+/g,'').replace(/^P(?=\d)/,''); }
 function maToa(ma){ var m=chuan(ma).match(/-(.+)$/); return m?m[1]:''; }
 
@@ -196,7 +214,7 @@ function napFile(f){
         var cu=null; try{ cu=JSON.parse(LS(lichKey(th))||'null'); }catch(e2){}
         var giu=cu&&cu.rows&&cu.rows.length&&confirm('Tháng '+th+' đã có lịch '+cu.rows.length+' căn.\nOK = GỘP thêm vào lịch cũ · Huỷ = THAY lịch cũ bằng file mới');
         LICH={ thang:th, file:f.name, rows:giu?cu.rows.concat(rows.filter(function(x){ return !cu.rows.some(function(y){ return y.ma===x.ma&&y.ngay===x.ngay; }); })):rows };
-        luu(); taiBill(th); toast('Đã nạp '+rows.length+' căn — tháng '+th);
+        luu('Nạp file '+f.name+' · '+rows.length+' căn'); taiBill(th); toast('Đã nạp '+rows.length+' căn — tháng '+th+' (máy khác cũng thấy)');
       }catch(err){ toast('Không đọc được file: '+err.message,5000); }
     };
     rd.readAsArrayBuffer(f);
@@ -372,7 +390,7 @@ function luuCan(id){
   luu(); dong(); ve();
 }
 function xoaCan(id){ LICH.rows=LICH.rows.filter(function(x){ return x.id!==id; }); luu(); dong(); ve(); }
-function xoaLich(){ if(!LICH||!LICH.rows.length) return; if(!confirm('Xoá toàn bộ lịch thu tháng '+LICH.thang+'? (các khoản đã ghi thu trong công nợ vẫn giữ nguyên)')) return; LICH.rows=[]; LICH.file=''; luu(); ve(); }
+function xoaLich(){ if(!LICH||!LICH.rows.length) return; if(!confirm('Xoá toàn bộ lịch thu tháng '+LICH.thang+'? (các khoản đã ghi thu trong công nợ vẫn giữ nguyên)')) return; LICH.rows=[]; LICH.file=''; luu('Xoá lịch'); ve(); }
 function moToaDo(ma){
   var t=TOA[ma]||{};
   $('sheet').innerHTML='<b style="font-size:1.1rem">📍 Tọa độ tòa '+esc(ma)+'</b><div class="hint">Mở Google Maps, nhấn giữ vào tòa nhà → chép 2 số (vd 12.2389, 109.1967) dán vào đây. Hoặc dán link Google Map vào cột LINK GOOGLE MAP ở sheet DANH MỤC TÒA.</div>'+

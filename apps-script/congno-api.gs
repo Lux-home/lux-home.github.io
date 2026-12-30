@@ -13,6 +13,7 @@
  *        kind 'tm'   { ma, so, ngay, ghi }         thêm khoản thu tiền mặt / khác
  *        kind 'xoatm'{ ma, id }
  *        kind 'gc'   { ma, txt }                    ghi chú căn
+ *   cnlich  : { thang, lich? }                    → lịch thu tiền mặt dùng chung (đọc / lưu)
  *   cntoado : { sua?:{ma,lat,lng} }             → { ok, toa:{ T03:{lat,lng,dc,map,src} } } — tọa độ tòa (Lịch thu tiền mặt)
  *  (thêm vào CÙNG dự án Apps Script với canho-api.gs, hopdong-api.gs)
  */
@@ -118,7 +119,37 @@ function cnRoute_(a, p) {
   if (a === 'cnbills') return cnBills_(p);
   if (a === 'cnset')   return cnSet_(p);
   if (a === 'cntoado') return cnToaDo_(p);
+  if (a === 'cnlich')  return cnLich_(p);
   return { ok: false, err: 'unknown' };
+}
+
+/* ===================== LỊCH THU TIỀN MẶT — lưu trên máy chủ (mọi máy dùng chung) =====================
+ *  cnlich : { thang }               → { ok, lich }       (lich = { thang, file, rows:[{id,ma,gio,ngay}], t, by })
+ *           { thang, lich:{file,rows} } → lưu / thay lịch tháng đó (rows rỗng = xoá lịch)
+ *  File LICHTHU_yyyy-mm.json trong thư mục LUXHOME_CONGNO.
+ */
+function cnLichFile_(thang, create) {
+  const k = cnKey_(thang); if (!k) return null;
+  const it = cnFolder_().getFilesByName('LICHTHU_' + k + '.json');
+  if (it.hasNext()) return it.next();
+  return create ? cnFolder_().createFile('LICHTHU_' + k + '.json', '{}', 'application/json') : null;
+}
+function cnLich_(p) {
+  const who = hdAuth_(p, CN_PERM); if (!who) return { ok: false, err: 'noperm' };
+  if (!cnKey_(p.thang)) return { ok: false, err: 'thang' };
+  if (p.lich == null) {
+    const f = cnLichFile_(p.thang, false); let l = null;
+    if (f) { try { l = JSON.parse(f.getBlob().getDataAsString('UTF-8')) || null; } catch (e) {} }
+    return { ok: true, lich: l && l.rows ? l : null };
+  }
+  let L = p.lich; if (typeof L === 'string') { try { L = JSON.parse(L); } catch (e) { return { ok: false, err: 'bad' }; } }
+  const rows = (L.rows || []).slice(0, 2000).map(r => ({ id: String(r.id || '').slice(0, 12), ma: cnRoom_(r.ma).slice(0, 20), gio: String(r.gio || '').slice(0, 40), ngay: String(r.ngay || '').slice(0, 10) })).filter(r => r.ma);
+  return withLock_(() => {
+    const d = { thang: p.thang, file: String(L.file || '').slice(0, 200), rows: rows, t: Date.now(), by: who.ten };
+    cnLichFile_(p.thang, true).setContent(JSON.stringify(d));
+    if (p.log) { try { nkAppend_(who.ma, who.ten, 'Lịch thu tiền mặt ' + p.thang, String(p.log).slice(0, 200), 'lichthu.html', p.devname || ''); } catch (e) {} }
+    return { ok: true, t: d.t, n: rows.length };
+  });
 }
 
 
