@@ -32,21 +32,28 @@
   .day{margin-top:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}
   .dh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 14px;background:rgba(14,123,168,.08);border-bottom:1px solid var(--line)}
   .dh .t{font-weight:800;font-size:1.05rem} .dh .m{font-size:.82rem;color:var(--muted)}
-  .st{display:grid;grid-template-columns:42px 1fr auto;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .st{display:grid;grid-template-columns:30px 1fr;gap:9px;padding:9px 12px;border-bottom:1px solid var(--line)}
+  .st .nd{min-width:0}
+  .h1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .h2{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;margin-top:2px}
+  .gioL{font-size:1.45rem;font-weight:900;color:var(--cyan);line-height:1.1;letter-spacing:-.5px}
+  .gioL.w{color:var(--red)}
+  .ten{font-size:.8rem;color:var(--muted);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
   .st:last-child{border-bottom:0}
-  .no{width:34px;height:34px;border-radius:50%;background:var(--cyan);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
+  .no{width:28px;height:28px;font-size:.85rem;margin-top:3px;border-radius:50%;background:var(--cyan);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
   .st.xong .no{background:var(--green)} .st.tre .no{background:var(--red)}
   .ma{font-weight:800;font-size:1.02rem}
-  .sotien{display:inline-block;margin-left:6px;padding:1px 9px;border-radius:999px;background:rgba(192,57,43,.12);color:var(--red);font-size:1rem;font-weight:800}
+  .sotien{display:inline-block;padding:0 8px;border-radius:999px;background:rgba(192,57,43,.12);color:var(--red);font-size:1rem;font-weight:800}
   .sotien.ok{background:rgba(18,161,80,.14);color:var(--green)} .sub{font-size:.8rem;color:var(--muted)}
   .gio{display:inline-block;font-weight:800;font-size:.78rem;padding:2px 8px;border-radius:999px;background:rgba(14,123,168,.12);color:var(--cyan);margin-right:6px}
   .gio.w{background:rgba(192,57,43,.13);color:var(--red)}
   .tien{text-align:right;white-space:nowrap} .tien .v{font-weight:800;font-size:1.02rem}
-  .ct{font-size:.78rem;color:var(--muted);margin-top:4px}
+  .ct{font-size:.76rem;color:var(--muted);margin-top:2px}
   .ct span{display:inline-block;margin-right:10px}
   .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.72rem;font-weight:800;white-space:nowrap}
   .p-ok{background:rgba(18,161,80,.14);color:var(--green)} .p-no{background:rgba(192,57,43,.13);color:var(--red)} .p-w{background:rgba(183,121,31,.16);color:var(--amber)}
-  .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .acts{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+  .acts .b.s{padding:6px 10px;font-size:.8rem;border-radius:9px}
   .drop{border:2px dashed var(--line);border-radius:14px;padding:18px;text-align:center;cursor:pointer}
   .drop.on{border-color:var(--cyan);background:rgba(14,123,168,.06)}
   #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1f2d33;color:#fff;padding:10px 16px;border-radius:10px;font-size:.86rem;font-weight:700;z-index:90;display:none;max-width:92vw}
@@ -55,7 +62,7 @@
   .sheet{background:var(--surface);width:min(560px,100%);max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px 26px}
   @media (min-width:760px){.mask{align-items:center}.sheet{border-radius:18px}}
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px} .row2 label,.f label{font-size:.76rem;color:var(--muted);display:block;margin:8px 0 3px} .f input,.row2 input{width:100%}
-  @media (max-width:640px){.kpi{grid-template-columns:repeat(2,1fr)} .st{grid-template-columns:36px 1fr} .tien{grid-column:2;text-align:left}}
+  @media (max-width:640px){.kpi{grid-template-columns:repeat(2,1fr);gap:7px;margin-top:8px} .k{padding:8px 10px;border-radius:12px} .k .v{font-size:1.05rem} .dh{padding:9px 12px} .dh .t{font-size:.95rem} .day{margin-top:10px} .wrap{padding:10px 8px 50px}}
   @media print{.top,.noprint,.acts,#toast{display:none!important} body{background:#fff;color:#000} .day{break-inside:avoid-page;border-color:#999} .card,.k{border-color:#999}}
 </style>
 <link rel="stylesheet" href="luxui.css">
@@ -309,7 +316,7 @@ function loiDong(o,th){
   else { var k=khoangNgay(th), d=new Date(o.ngay+'T00:00:00'); if(k && (d<k[0]||d>k[1])) L.push('Ngày thu '+ngayVN(o.ngay)+' ngoài kỳ bill tháng '+th+' ('+kp2(k[0].getDate())+'/'+kp2(k[0].getMonth()+1)+'/'+k[0].getFullYear()+' – '+kp2(k[1].getDate())+'/'+kp2(k[1].getMonth()+1)+'/'+k[1].getFullYear()+')'); }
   return L;
 }
-function hm(p){ p=Math.round(p); return Math.floor(p/60)+':'+kp2(p%60); }
+function hm(p){ p=Math.round(p); return kp2(Math.floor(p/60))+':'+kp2(p%60); }
 
 /* ===================== xếp lộ trình trong ngày ===================== */
 function kc(a,b){ if(!a||!b||!a.lat||!b.lat) return null; var R=6371,r=Math.PI/180, dl=(b.lat-a.lat)*r, dg=(b.lng-a.lng)*r;
@@ -369,26 +376,27 @@ function ve(){
     html+='<div class="day"><div class="dh"><div><div class="t">📅 '+nhan+(hnay?' <span class="pill p-w">HÔM NAY</span>':'')+'</div>'+
       '<div class="m">'+ds.length+' căn · phải thu <b>'+fm(sT)+'</b> · đã thu '+fm(sThu)+'</div></div></div>';
     ds.forEach(function(x,i){
-      var b=x.b, dt=daThu(x.r.ma), con=b?Math.max(0,b.tong-dt):0, xong=b?con<1000:dt>0;
-      html+='<div class="st'+(xong?' xong':x.tre?' tre':'')+'"><div class="no">'+(xong?'✓':i+1)+'</div><div>'+
-        '<div><span class="gio'+(x.tre?' w':'')+'">~'+hm(x.eta)+'</span><span class="sub">hẹn '+esc(gioHH(x.r.gio)||'cả ngày')+'</span></div>'+
-        '<div class="ma">'+esc(x.r.ma)+(b?' <span class="sotien'+(xong?' ok':'')+'">'+fm(xong?b.tong:con)+'đ</span>':dt?' <span class="sotien ok">'+fm(dt)+'đ</span>':(DANGDOC[x.r.ma]?' <span class="sub">⏳ đang đọc bill…</span>':''))+'</div>'+
-        (b&&b.ten?'<div class="sub" style="font-weight:600;color:var(--fg)">'+esc(b.ten)+'</div>':'')+
-        (b&&b.src==='anh'?'<div class="ct">Số tiền đọc từ ảnh bill'+(b.chac?'':' <b style="color:var(--amber)">(nên bấm Xem bill để đối chiếu)</b>')+'</div>':
-         b?'<div class="ct"><span>Thuê '+fm(b.thue)+'</span><span>Điện '+fm(b.dien)+(b.kwh?' ('+b.kwh+' kWh)':'')+'</span><span>Nước '+fm(b.nuoc)+'</span><span>DV '+fm(b.dv)+'</span>'+(b.khac?'<span>Khác '+fm(b.khac)+(b.ghik?' – '+esc(b.ghik):'')+'</span>':'')+'</div>'
-           :(DANGDOC[x.r.ma]?'':'<div class="ct" style="color:var(--red)">Chưa có số tiền bill (chưa có ảnh bill ở Gửi hóa đơn / file IN_Bill) — vẫn bấm ✓ Đã thu và nhập số tiền được</div>'))+
+      var b=x.b, dt=daThu(x.r.ma), con=b?Math.max(0,b.tong-dt):0, xong=b?con<1000:dt>0, M=x.r.ma, ds2=TM[M]||[], cho=ds2.some(function(y){ return y.yc; });
+      var tt=b?(xong?'<span class="pill p-ok">Đã thu đủ</span>':dt?'<span class="pill p-w">Còn '+fm(con)+'</span>':'<span class="pill p-no">Chưa thu</span>'):(dt?'<span class="pill p-ok">Đã thu</span>':'<span class="pill p-no">Chưa thu</span>');
+      var nutTH='';
+      if(dt){ var one=ds2.length===1?ds2[0]:null;
+        if(cho) nutTH='<button class="b a s" onclick="moDaThu(\''+esc(M)+'\')">⏳ '+(OWNER?'Duyệt thu hồi':'Chờ duyệt thu hồi')+'</button>';
+        else nutTH='<button class="b l s" style="color:var(--red)" onclick="'+(one?'moThuHoi(\''+esc(M)+'\',\''+esc(one.id)+'\',\''+(OWNER?'xoa':'yc')+'\')':'moDaThu(\''+esc(M)+'\')')+'">↩ '+(OWNER?'Thu hồi':'Đề xuất thu hồi')+'</button>'; }
+      html+='<div class="st'+(xong?' xong':x.tre?' tre':'')+'"><div class="no">'+(xong?'✓':i+1)+'</div><div class="nd">'+
+        '<div class="h1"><span class="gioL'+(x.tre?' w':'')+'">'+hm(x.eta)+'</span><span class="sub">hẹn '+esc(gioHH(x.r.gio)||'cả ngày')+'</span><span style="flex:1"></span>'+tt+'</div>'+
+        '<div class="h2"><b class="ma">'+esc(M)+'</b>'+(b?'<span class="sotien'+(xong?' ok':'')+'">'+fm(xong?b.tong:con)+'đ</span>':dt?'<span class="sotien ok">'+fm(dt)+'đ</span>':(DANGDOC[M]?'<span class="sub">⏳ đang đọc bill…</span>':''))+
+          (b&&b.ten?'<span class="ten">'+esc(b.ten)+'</span>':'')+'</div>'+
+        (b&&b.src==='anh'?(b.chac?'':'<div class="ct" style="color:var(--amber)">Số tiền đọc từ ảnh — bấm Xem bill để đối chiếu</div>'):
+         b?'<div class="ct">Thuê '+fm(b.thue)+' · Điện '+fm(b.dien)+(b.kwh?' ('+b.kwh+'kWh)':'')+' · Nước '+fm(b.nuoc)+' · DV '+fm(b.dv)+(b.khac?' · Khác '+fm(b.khac):'')+'</div>'
+           :(DANGDOC[M]?'':'<div class="ct" style="color:var(--red)">Chưa có số tiền bill — bấm ✓ Đã thu và nhập số tiền</div>'))+
+        (dt?'<div class="ct" style="color:var(--green);font-weight:700">✅ '+esc(ghiDaThu(M))+'</div>':'')+
         '<div class="acts">'+
-          (ANH[x.r.ma]&&ANH[x.r.ma].link?'<a class="b l s" target="_blank" href="'+esc(ANH[x.r.ma].link)+'">🧾 Xem bill</a>':'')+
-          (b&&b.sdt?'<a class="b l s" href="tel:'+esc(String(b.sdt).replace(/[^\d+]/g,''))+'">📞 Gọi</a>':'')+
-          (b&&b.sdt&&/whats/i.test(b.lh||'')?'<a class="b l s" target="_blank" href="https://wa.me/'+esc(String(b.sdt).replace(/[^\d]/g,''))+'">💬 WhatsApp</a>':'')+
-          (dt?'<div class="ct" style="color:var(--green);font-weight:700;width:100%">✅ '+esc(ghiDaThu(x.r.ma))+'</div>':'')+
-          ((TM[x.r.ma]||[]).some(function(y){ return y.yc; })?'<div class="ct" style="color:var(--amber);font-weight:700;width:100%">⏳ Có đề xuất thu hồi — chờ Admin duyệt</div>':'')+
-          (!xong?'<button class="b g" onclick="moThu(\''+x.r.id+'\')">✓ Đã thu</button>':'')+
-          (dt?'<button class="b l s" onclick="moDaThu(\''+esc(x.r.ma)+'\')">🧾 '+fm(dt)+'</button>':'')+
+          (!xong?'<button class="b g s" onclick="moThu(\''+x.r.id+'\')">✓ Đã thu</button>':'')+nutTH+
+          (ANH[M]&&ANH[M].link?'<a class="b l s" target="_blank" href="'+esc(ANH[M].link)+'">🧾 Bill</a>':'')+
+          (b&&b.sdt?'<a class="b l s" href="tel:'+esc(String(b.sdt).replace(/[^\d+]/g,''))+'">📞</a>':'')+
+          (b&&b.sdt&&/whats/i.test(b.lh||'')?'<a class="b l s" target="_blank" href="https://wa.me/'+esc(String(b.sdt).replace(/[^\d]/g,''))+'">💬</a>':'')+
           '<button class="b l s" onclick="moSua(\''+x.r.id+'\')">✎</button>'+
-        '</div></div>'+
-        '<div class="tien"><div class="sub">bill</div><div class="v">'+(b?fm(b.tong):'—')+'</div>'+
-          (b?(xong?'<span class="pill p-ok">Đã thu đủ</span>':dt?'<span class="pill p-w">Còn '+fm(con)+'</span>':'<span class="pill p-no">Chưa thu</span>'):(dt?'<span class="pill p-ok">Đã thu</span>':'<span class="pill p-no">Chưa thu</span>'))+'</div></div>';
+        '</div></div></div>';
     });
     html+='</div>';
   });
