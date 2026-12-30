@@ -79,6 +79,8 @@
       </div>
       <div class="bar" style="margin-top:10px">
         <span class="hint">Tháng bill:</span><select id="thang" onchange="doiThang()"></select>
+        <button class="b a" onclick="$('fileBill').click()">📄 Nạp file bill (IN_Bill)</button>
+        <input type="file" id="fileBill" accept=".xlsx,.xlsm,.xls" style="display:none" onchange="napBill(this.files[0]);this.value=''">
         <button class="b l" onclick="moThem()">＋ Thêm căn</button>
         <button class="b l" onclick="taiMau()">⬇ File mẫu</button>
         <span style="flex:1"></span>
@@ -103,6 +105,7 @@
 <div id="toast"></div>
 
 <script src="canho-api.js"></script>
+<script src="saoke-lib.js"></script>
 <script>
 /* ===================== trạng thái & đăng nhập (giống Theo dõi thanh toán) ===================== */
 function $(id){ return document.getElementById(id); }
@@ -121,7 +124,7 @@ function api(a,o){ return window.luxApi(a,auth(o),true); }
 if(/[?&]tok=/.test(location.search)){ $('backLink').href='quanlythanhtoan.html'+location.search; }
 
 var LICH=null;      // { thang:'1/2027', file, rows:[{id,ma,gio,ngay:'yyyy-mm-dd'}] }
-var BILL={}, TM={}, TOA={}, OWNER=false, CNDATA=null;
+var BILL={}, TM={}, TOA={}, OWNER=false, CNDATA=null, ANH={};
 
 function dangNhap(){ var v=$('pw').value.trim(); if(!v) return; PW=v; TOK=''; LS('luxAdminPw',v); batDau(); }
 function batDau(){
@@ -147,7 +150,9 @@ function doiThang(){
   taiBill(th);
 }
 function taiBill(th){
-  BILL={}; TM={}; CNDATA=null; ve();
+  BILL={}; TM={}; CNDATA=null; ANH={}; ve();
+  var mm=String(th).match(/^(\d{1,2})\/(\d{4})$/);
+  if(mm) api('blogget',{thang:kp2(+mm[1])+'/'+mm[2]}).then(function(d){ if(d&&d.ok){ ANH=d.bills||{}; ve(); } }).catch(function(){});
   api('cnget',{thang:th}).then(function(d){
     OWNER=!!(d&&d.owner);
     CNDATA=d&&d.ok?d.data:null;
@@ -251,7 +256,8 @@ function ve(){
   if(!LICH){ $('days').innerHTML=''; $('kpi').innerHTML=''; return; }
   var rows=LICH.rows||[];
   $('nguon').innerHTML=(LICH.file?'File: <b>'+esc(LICH.file)+'</b> · ':'')+rows.length+' căn · tháng thu <b>'+esc(LICH.thang)+'</b>'+
-    (CNDATA?' · bill tháng đã nạp ('+(CNDATA.bills||[]).length+' căn)':' · <span style="color:var(--red)">chưa có bill tháng '+esc(LICH.thang)+' — nạp ở mục Theo dõi thanh toán để hiện số tiền</span>');
+    (CNDATA?' · số tiền bill: '+(CNDATA.bills||[]).length+' căn'+(CNDATA.file?' (file '+esc(CNDATA.file)+')':''):' · <span style="color:var(--red)">chưa có số tiền bill tháng '+esc(LICH.thang)+' — bấm <b>📄 Nạp file bill (IN_Bill)</b></span>')+
+    ' · ảnh bill (Gửi hóa đơn): '+Object.keys(ANH).length+' căn';
   var nhom={}, tong=0, thu=0, thieuBill=0, thieuVT={};
   rows.forEach(function(r){
     var b=BILL[r.ma], tc=TOA[maToa(r.ma)]||null;
@@ -281,10 +287,11 @@ function ve(){
         '<div><span class="gio'+(x.tre?' w':'')+'">~'+hm(x.eta)+'</span><span class="sub">hẹn '+esc(x.r.gio||'cả ngày')+'</span></div>'+
         '<div class="ma">'+esc(x.r.ma)+(b&&b.ten?' · <span style="font-weight:600">'+esc(b.ten)+'</span>':'')+'</div>'+
         (b?'<div class="ct"><span>Thuê '+fm(b.thue)+'</span><span>Điện '+fm(b.dien)+(b.kwh?' ('+b.kwh+' kWh)':'')+'</span><span>Nước '+fm(b.nuoc)+'</span><span>DV '+fm(b.dv)+'</span>'+(b.khac?'<span>Khác '+fm(b.khac)+(b.ghik?' – '+esc(b.ghik):'')+'</span>':'')+'</div>'
-           :'<div class="ct" style="color:var(--red)">Chưa có bill căn này trong tháng '+esc(LICH.thang)+'</div>')+
+           :'<div class="ct" style="color:var(--red)">'+(CNDATA?'File bill tháng '+esc(LICH.thang)+' không có căn này':'Chưa có số tiền — bấm 📄 Nạp file bill (IN_Bill)')+'</div>')+
         (!x.pos?'<div class="ct" style="color:var(--amber)">Chưa có vị trí tòa '+esc(x.toa)+' (thêm LINK GOOGLE MAP ở sheet DANH MỤC TÒA)</div>':'')+
         '<div class="acts">'+
           (x.map||x.pos?'<a class="b l s" target="_blank" href="'+esc(x.pos?'https://www.google.com/maps/dir/?api=1&destination='+x.pos.lat+','+x.pos.lng:x.map)+'">🗺 Chỉ đường</a>':'')+
+          (ANH[x.r.ma]&&ANH[x.r.ma].link?'<a class="b l s" target="_blank" href="'+esc(ANH[x.r.ma].link)+'">🧾 Xem bill</a>':'')+
           (b&&b.sdt?'<a class="b l s" href="tel:'+esc(String(b.sdt).replace(/[^\d+]/g,''))+'">📞 Gọi</a>':'')+
           (b&&b.sdt&&/whats/i.test(b.lh||'')?'<a class="b l s" target="_blank" href="https://wa.me/'+esc(String(b.sdt).replace(/[^\d]/g,''))+'">💬 WhatsApp</a>':'')+
           (b&&!xong?'<button class="b g s" onclick="moThu(\''+x.r.id+'\')">✓ Đã thu</button>':'')+
@@ -400,6 +407,62 @@ function xuatExcel(){
     var ws=XLSX.utils.aoa_to_sheet(A); ws['!cols']=[{wch:11},{wch:7},{wch:9},{wch:13},{wch:11},{wch:24},{wch:14},{wch:11},{wch:10},{wch:10},{wch:10},{wch:10},{wch:12},{wch:12},{wch:12},{wch:40}];
     var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'LICH THU'); XLSX.writeFile(wb,'LICH_THU_TM_T'+LICH.thang.replace('/','-')+'.xlsx');
   });
+}
+
+
+/* ===================== nạp file bill IN_Bill (lấy số tiền) — lưu lên máy chủ, Theo dõi thanh toán dùng chung ===================== */
+function napBill(f){
+  if(!f) return;
+  toast('⏳ Đang đọc '+f.name+'…',20000);
+  napXLSX(function(){
+    var rd=new FileReader();
+    rd.onload=function(e){
+      try{
+        var wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'}); var r=docBill(wb);
+        $('toast').style.display='none';
+        var th=prompt('Đọc được '+r.bills.length+' bill (tổng '+fm(r.bills.reduce(function(s,b){ return s+b.tong; },0))+'đ).\nTháng bill (m/yyyy):', r.thang||$('thang').value); if(!th) return;
+        var m=th.trim().match(/^(\d{1,2})\/(\d{4})$/); if(!m){ alert('Tháng không đúng dạng m/yyyy'); return; }
+        th=(+m[1])+'/'+m[2];
+        var han=r.han || (kp2(r.hanNgay||3)+'/'+kp2(+m[1])+'/'+m[2]);
+        toast('⏳ Đang lưu lên máy chủ…',20000);
+        api('cnbills',{ thang:th, han:han, tu:dmy(new Date(+m[2], +m[1]-2, 25)), bills:r.bills, file:f.name }).then(function(d){
+          if(d&&d.ok){
+            if(![].some.call($('thang').options,function(o){ return o.value===th; })) $('thang').insertAdjacentHTML('afterbegin','<option>'+th+'</option>');
+            $('thang').value=th; toast('✓ Đã nạp '+d.n+' bill tháng '+th+' (Theo dõi thanh toán cũng thấy)',4500); doiThang();
+          } else toast('⚠️ '+((d&&(d.msg||d.err))||'Không lưu được'),6000);
+        }).catch(function(){ toast('⚠️ Không kết nối được máy chủ',5000); });
+      }catch(err){ toast('⛔ '+(err.message||err),7000); }
+    };
+    rd.readAsArrayBuffer(f);
+  });
+}
+function dmy(d){ return kp2(d.getDate())+'/'+kp2(d.getMonth()+1)+'/'+d.getFullYear(); }
+function docBill(wb){
+  var sn=wb.SheetNames.filter(function(n){ return hdrKey(n)==='DANHSACHLUUTRU'; })[0];
+  if(!sn) throw new Error('Không thấy sheet DANH SACH LUU TRU trong file');
+  var A=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:''}), hr=-1, c={};
+  var MAP={ MAPHONG:'ma', TENKHACH:'ten', QUOCGIA:'qt', LIENHE:'lh', SDT:'sdt', TIENDIEN:'dien', TIENNUOC:'nuoc', TIENDICHVU:'dv', TIENKHAC1:'k1', GHICHU1:'g1', TIENKHAC2:'k2', GHICHU2:'g2', TIENTHUECANHO:'thue', TONGCONG:'tong' };
+  for(var i=0;i<Math.min(A.length,40)&&hr<0;i++){ var m={}; A[i].forEach(function(v,j){ var k=MAP[hdrKey(v)]; if(k && m[k]==null) m[k]=j; }); if(m.ma!=null && m.tong!=null){ hr=i; c=m; } }
+  if(hr<0) throw new Error('Sheet DANH SACH LUU TRU không có cột "Mã phòng" và "Tổng cộng"');
+  var N=function(v){ return typeof v==='number'?v:ttTien(v); }, inb={}, kwh={};
+  var rp=wb.SheetNames.filter(function(n){ return hdrKey(n)==='BAOCAOBILL'; })[0], thang='', han='', hanNgay=0;
+  if(rp){ var R=XLSX.utils.sheet_to_json(wb.Sheets[rp],{header:1,raw:true,defval:''}); var t=String((R[0]||[])[0]||''); var mm=t.match(/(\d{1,2})\/(\d{4})/); if(mm) thang=(+mm[1])+'/'+mm[2];
+    R.forEach(function(r){ var ma=String(r[1]||'').toUpperCase().replace(/\s+/g,''); if(/^[0-9A-Z]+-[0-9A-Z]+$/.test(ma)){ if(r[10]) inb[ma]=1; if(typeof r[4]==='number') kwh[ma]=r[4]; } }); }
+  var bs=wb.SheetNames.filter(function(n){ return hdrKey(n)==='BILL'; })[0];
+  if(bs){ var B=XLSX.utils.sheet_to_json(wb.Sheets[bs],{header:1,raw:false,defval:''}); B.forEach(function(r){ var s=r.join(' '); var a=s.match(/tr[uư][oớ]c ng[aà]y (\d{1,2}\/\d{1,2}\/\d{4})/i); if(a&&!han) han=a[1]; if(!thang){ var b=s.match(/TH[AÁ]NG (\d{1,2})\/(\d{4})/); if(b) thang=(+b[1])+'/'+b[2]; } }); }
+  var tk=wb.SheetNames.filter(function(n){ return hdrKey(n)==='TAIKHOAN'; })[0];
+  if(tk){ var T=XLSX.utils.sheet_to_json(wb.Sheets[tk],{header:1,raw:true,defval:''}); T.forEach(function(r){ r.forEach(function(v,j){ if(/Han thanh toan/i.test(ttKhongDau(v).replace(/HAN THANH TOAN/,'Han thanh toan')) && typeof r[j+1]==='number') hanNgay=r[j+1]; }); }); }
+  if(han && thang){ var hm=han.split('/'); han=kp2(+hm[0])+'/'+kp2(+hm[1])+'/'+hm[2]; }
+  var bills=[], seen={};
+  for(var r=hr+1;r<A.length;r++){
+    var row=A[r], ma=String(row[c.ma]||'').toUpperCase().replace(/\s+/g,''), tong=N(row[c.tong]);
+    if(!ma || !(tong>0) || seen[ma]) continue; seen[ma]=1;
+    var k1=N(row[c.k1]), k2=N(row[c.k2]);
+    bills.push({ ma:ma, ten:String(row[c.ten]||'').trim(), qt:String(c.qt!=null?row[c.qt]:'').trim(), lh:String(c.lh!=null?row[c.lh]:'').trim(), sdt:String(c.sdt!=null?row[c.sdt]:'').trim(),
+      thue:N(row[c.thue]), dien:N(row[c.dien]), kwh:kwh[ma]||0, nuoc:N(row[c.nuoc]), dv:N(row[c.dv]), khac:(k1||0)+(k2||0), ghik:[row[c.g1],row[c.g2]].filter(function(x){ return String(x||'').trim(); }).join('; '), tong:Math.round(tong), inb:inb[ma]?1:0 });
+  }
+  if(!bills.length) throw new Error('Không có dòng nào có Tổng cộng > 0 (đã lập bill trên Excel chưa?)');
+  return { bills:bills, thang:thang, han:han, hanNgay:hanNgay };
 }
 
 /* kéo thả file */
