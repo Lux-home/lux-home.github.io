@@ -885,6 +885,19 @@ function demLaiSoNguoiTatCa() {
   Logger.log('Đã sửa ' + r.length + ' căn: ' + JSON.stringify(r));
   return r;
 }
+/** Chạy theo lịch (bcTick 15 phút/lần): file QLKH đổi từ lần kiểm tra trước (vd máy chủ CHECKIN DUYET thêm khách, sửa tay trong Excel)
+ *  → đếm lại số người ở (cột Q) cho mọi căn. Không đổi gì thì không ghi file. */
+function khDemTuDong_() {
+  const P = PropertiesService.getScriptProperties(), t = DriveApp.getFileById(QLKH_ID).getLastUpdated().getTime();
+  if (String(t) === P.getProperty('kh_dem_t')) return [];
+  const r = withLock_(() => { const S = xlsmSession_(), doi = S.demTatCa(); if (doi.length) S.commit(); return doi; });
+  if (Array.isArray(r)) {
+    P.setProperty('kh_dem_t', String(DriveApp.getFileById(QLKH_ID).getLastUpdated().getTime()));
+    if (r.length) { Logger.log('Tự đếm số người: ' + JSON.stringify(r));
+      try { nkAppend_('ADMIN', 'Hệ thống', 'Tự cập nhật số người ở', r.map(x => x.ma + ': ' + (x.cu || '?') + ' → ' + x.moi).join(', ').slice(0, 400), 'khach.html', ''); } catch (e) {} }
+  }
+  return r;
+}
 /** Sau khi duyệt đợt check-in (máy chủ CHECKIN DUYET ghi file) → tự tính lại SỐ NGƯỜI (cột Q) của các căn vừa đụng tới. */
 function khDemSN_(p) {
   const who = hdAuth_(p, ['checkin', 'checkinout', 'khach']);

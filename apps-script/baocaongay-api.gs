@@ -113,6 +113,7 @@ function bcTick() {
       bcGuiBaoCao_();
     }
   } finally { lock.releaseLock(); }
+  try { khDemTuDong_(); } catch (e) { Logger.log('khDemTuDong_ lỗi: ' + e); }   // 15 phút/lần: file QLKH có thay đổi → đếm lại số người ở
 }
 
 /* ---------------- khách cần khai báo lưu trú (HĐ nạp ngày hôm trước) ---------------- */
