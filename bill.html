@@ -156,7 +156,9 @@ function LS(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localSt
 /* ===== Theo dõi đã gửi bill (lưu trên máy) ===== */
 function skey(thang,room){ return 'bs_'+String(thang).replace(/[^0-9A-Za-z-]/g,'')+'_'+String(room).toUpperCase().replace(/[^0-9A-Za-z-]/g,''); }
 var SENT={};   // đã gửi theo MÁY CHỦ (chủ + nhân viên dùng chung) { ROOM: {t,n,last,by} }
-function isSent(thang,room){ return !!LS(skey(thang,room)) || !!SENT[roomUp(room)]; }
+function isSent(thang,room){ if(!(LS(skey(thang,room)) || SENT[roomUp(room)])) return false; return !billMoiSauGui(thang,room); }
+// Bill được nạp lại (thay bill cũ) SAU lần gửi gần nhất → phải gửi lại cho khách
+function billMoiSauGui(thang,room){ var b=BL[roomUp(room)], si=sentInfo(thang,room); var lg=si&&(si.last||si.t); return !!(b&&b.t&&lg&&b.t>lg+5000); }
 // Lưu mốc thời gian: t = lần gửi ĐẦU, n = số lần gửi, last = lần gửi gần nhất
 function sentInfo(thang,room){ var sv=SENT[roomUp(room)]; var r=LS(skey(thang,room)); if(!r) return sv||null; try{ var o=JSON.parse(r); if(o&&o.t) return o; }catch(e){} var n=parseInt(r,10); return {t:(n||0), n:1, last:(n||0)}; }
 function markSent(thang,room){
@@ -419,6 +421,12 @@ function up(fname, fullData, thang, done){
 }
 function doUpload(box, key, thang, fullData, ocrFlag){
   if(window.luxNvLog&&NVTOK) luxNvLog('Tải ảnh hóa đơn', (ocrFlag?'(máy đọc mã phòng từ ảnh)':'Phòng '+key)+' · tháng '+thang, NVTOK);
+  if(!ocrFlag && box._prev===undefined){            // NẠP LẠI: nhớ link bill CŨ của phòng này → chỉ nhận link mới khác link cũ
+    box._prev=null; var xong=false, di=function(){ if(xong) return; xong=true; doUpload(box, key, thang, fullData, ocrFlag); };
+    callExec(EXEC+'?getbill=1&'+authQ()+'&room='+enc(key)+'&thang='+enc(thang)+'&callback=cb&t='+Date.now(), function(d){ box._prev=(d&&d.ok&&d.link)||''; di(); }, function(){ box._prev=''; di(); });
+    setTimeout(function(){ if(box._prev===null) box._prev=''; di(); }, 8000);
+    return;
+  }
   try{
     fetch(EXEC,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},
       body:'bill=upload&'+authQ()+'&room='+enc(key)+'&thang='+enc(thang)+'&ocr='+(ocrFlag?'1':'0')+'&img='+enc(fullData)});
@@ -433,6 +441,7 @@ function pollLink(box, key, thang, ocrFlag, n){
     var room=(d&&d.ok)?(d.room||''):'';
     var btext=(d&&d.ok)?(d.text||''):'';
     if(btext && !box._btext){ box._btext=btext; }
+    if(link && box._prev && link===box._prev && n<28) link='';      // máy chủ còn trả link bill CŨ → chờ bill mới
     if(link && !box._link){ box._link=link; renderCard(box); }
     if(ocrFlag && room && !box._resolved){
       box._resolved=true; box._room=room;
@@ -733,7 +742,7 @@ function logCard(e, thang){
   var badge = er ? ' <span class="errb">🟣 BILL LỖI</span>'
             : vacant ? ' <span class="unsentb" style="color:var(--red)">🏚️ CĂN HỘ ĐANG TRỐNG</span>'
             : yellow ? ' <span class="unsentb" style="color:var(--amber)">⚠️ Nghi sai khách</span>'
-            : (sent?' <span class="sentb">'+sentBadge(thang,room)+'</span>':' <span class="unsentb">● Chưa gửi</span>');
+            : (sent?' <span class="sentb">'+sentBadge(thang,room)+'</span>':(billMoiSauGui(thang,room)?' <span class="unsentb" style="color:var(--amber)">⚠️ Bill đã thay — cần GỬI LẠI</span>':' <span class="unsentb">● Chưa gửi</span>'));
   var nameLine = vacant
     ? '<span class="flagb" style="color:var(--red)">Phòng này đang TRỐNG trong danh sách — không nên gửi bill. Nếu nhầm, nạp bill đúng để ghi đè.</span>'
     : (mismatch
