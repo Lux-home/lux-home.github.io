@@ -118,10 +118,10 @@ function fm(n){ return Math.round(+n||0).toLocaleString('vi-VN'); }
 function kp2(n){ return (n<10?'0':'')+n; }
 var URLQ=new URLSearchParams(location.search);
 var TOK=URLQ.get('tok')||''; if(TOK) LS('nv_tok',TOK);
-var PW=LS('luxAdminPw'); if(!TOK && !PW) TOK=LS('nv_tok');
+var PW=LS('luxAdminPw'), CKPW=LS('ck_pw'); if(!TOK && !PW && !CKPW) TOK=LS('nv_tok');   // ck_pw: máy đã đăng nhập chủ ở mục Check-in → dùng luôn, không hỏi lại
 function devId(){ var k=LS('nv_devid'); if(!k){ k=String(Date.now())+Math.random().toString(36).slice(2); LS('nv_devid',k); } return k; }
 function devName(){ var ua=navigator.userAgent||''; return /iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android':'Máy tính'; }
-function auth(o){ o=o||{}; if(PW && !URLQ.get('tok')) o.pw=PW; else { o.tok=TOK; o.dev=devId(); o.devname=devName(); } return o; }
+function auth(o){ o=o||{}; if(URLQ.get('tok')||(!PW&&!CKPW)){ o.tok=TOK; o.dev=devId(); o.devname=devName(); } else { if(PW) o.pw=PW; if(CKPW) o.ckpw=CKPW; } return o; }
 function api(a,o){ o=o||{}; o.lt=1; return window.luxApi(a,auth(o),true); }
 if(/[?&]tok=/.test(location.search)){ $('backLink').href='nv.html'; $('backLink').textContent='← Trang nhân viên'; }
 
@@ -130,7 +130,7 @@ var BILL={}, TM={}, TOA={}, OWNER=false, CNDATA=null, ANH={}, DANGDOC={};
 
 function dangNhap(){ var v=$('pw').value.trim(); if(!v) return; PW=v; TOK=''; LS('luxAdminPw',v); batDau(); }
 function batDau(){
-  if(!PW && !TOK){ $('login').style.display='block'; return; }
+  if(!PW && !CKPW && !TOK){ $('login').style.display='block'; return; }
   api('cnlist',{}).then(function(d){
     if(!d||!d.ok){ $('login').style.display='block'; $('main').style.display='none'; if(d&&d.err!=='unknown') toast('Không có quyền / sai mật khẩu',4000); return; }
     $('login').style.display='none'; $('main').style.display='block';
