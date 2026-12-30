@@ -41,6 +41,8 @@ function cnLtGet_(p) {
   const d = cnRead_(p.thang); if (!d) return { ok: true, data: null, owner: !!who.owner, who: who.ten };
   const f = cnLichFile_(p.thang, false); let mas = {};
   if (f) { try { (JSON.parse(f.getBlob().getDataAsString('UTF-8')).rows || []).forEach(r => { mas[cnRoom_(r.ma)] = 1; }); } catch (e) {} }
+  let pm = p.mas; if (typeof pm === 'string') { try { pm = JSON.parse(pm); } catch (e) { pm = pm.split(','); } }
+  (pm || []).slice(0, 400).forEach(m => { if (cnRoom_(m)) mas[cnRoom_(m)] = 1; });   // căn vừa thêm vào lịch (chưa kịp lưu)
   const tm = {}; Object.keys(d.tm || {}).forEach(k => { if (mas[k]) tm[k] = d.tm[k]; });
   return { ok: true, owner: !!who.owner, who: who.ten, data: { thang: d.thang, file: d.file, n: (d.bills || []).length, bills: (d.bills || []).filter(b => mas[b.ma]), tm: tm } };
 }

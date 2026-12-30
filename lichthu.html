@@ -156,7 +156,7 @@ function taiLich(th){
   api('cnlich',{thang:th}).then(function(d){
     if(!d||!d.ok||$('thang').value!==th) return;
     if(LICH.chuaLuu && LICH.rows.length) return luuMay();                 // máy này có thay đổi chưa đưa lên → đưa lên
-    if(d.lich){ LICH=d.lich; LS(lichKey(th),JSON.stringify(LICH)); ve(); }  // lấy bản trên máy chủ
+    if(d.lich){ LICH=d.lich; LS(lichKey(th),JSON.stringify(LICH)); ve(); docAnh(th); }  // lấy bản trên máy chủ → đọc bill các căn mới
     else if(LICH.rows.length && !LICH.t) luuMay();                          // lịch cũ chỉ có trên máy này → đưa lên
   }).catch(function(){});
 }
@@ -164,7 +164,7 @@ function taiBill(th){
   BILL={}; TM={}; CNDATA=null; ANH={}; ve();
   var mm=String(th).match(/^(\d{1,2})\/(\d{4})$/);
   if(mm) api('blogget',{thang:kp2(+mm[1])+'/'+mm[2]}).then(function(d){ if(d&&d.ok){ ANH=d.bills||{}; ve(); } }).catch(function(){});
-  api('cnltget',{thang:th}).then(function(d){
+  api('cnltget',{thang:th, mas:((LICH&&LICH.thang===th&&LICH.rows)||[]).map(function(r){ return r.ma; })}).then(function(d){
     OWNER=!!(d&&d.owner); var fb=document.querySelector('[onclick*="fileBill"]'); if(fb) fb.style.display=OWNER?'':'none';
     CNDATA=d&&d.ok?d.data:null;
     ((CNDATA&&CNDATA.bills)||[]).forEach(function(b){ BILL[b.ma]=b; });
@@ -249,7 +249,7 @@ function napFile(f){
         var cu=null; try{ cu=JSON.parse(LS(lichKey(th))||'null'); }catch(e2){}
         var giu=cu&&cu.rows&&cu.rows.length&&confirm('Tháng '+th+' đã có lịch '+cu.rows.length+' căn.\nOK = GỘP thêm vào lịch cũ · Huỷ = THAY lịch cũ bằng file mới');
         LICH={ thang:th, file:f.name, rows:giu?cu.rows.concat(rows.filter(function(x){ return !cu.rows.some(function(y){ return y.ma===x.ma&&y.ngay===x.ngay; }); })):rows };
-        luu('Nạp file '+f.name+' · '+rows.length+' căn'); taiBill(th); var dt0=LICH.rows.filter(function(r){ return daThu(r.ma)>0; }).length; toast('Đã nạp '+rows.length+' căn — tháng '+th+(dt0?' · '+dt0+' căn đã thu trước đó vẫn giữ ✅':'')+' (máy khác cũng thấy)',4500);
+        luu('Nạp file '+f.name+' · '+rows.length+' căn'); setTimeout(function(){ taiBill(th); },700); var dt0=LICH.rows.filter(function(r){ return daThu(r.ma)>0; }).length; toast('Đã nạp '+rows.length+' căn — tháng '+th+(dt0?' · '+dt0+' căn đã thu trước đó vẫn giữ ✅':'')+' (máy khác cũng thấy)',4500);
       }catch(err){ toast('Không đọc được file: '+err.message,5000); }
     };
     rd.readAsArrayBuffer(f);
@@ -458,7 +458,7 @@ function luuCan(id){
     return; }
   var o={ ma:ma, gio:gioHH(g), ngay:ng };
   if(id){ var r=LICH.rows.find(function(x){ return x.id===id; }); Object.assign(r,o); } else { o.id=Math.random().toString(36).slice(2,9); LICH.rows.push(o); }
-  luu((id?'Sửa ':'Thêm ')+ma+' · '+(o.gio||'cả ngày')+(o.ngay?' · '+ngayVN(o.ngay):'')); dong(); ve();
+  luu((id?'Sửa ':'Thêm ')+ma+' · '+(o.gio||'cả ngày')+(o.ngay?' · '+ngayVN(o.ngay):'')); dong(); ve(); if(!BILL[ma]) setTimeout(function(){ taiBill(LICH.thang); },700);
 }
 function xoaCan(id){ var r=LICH.rows.find(function(x){ return x.id===id; }); LICH.rows=LICH.rows.filter(function(x){ return x.id!==id; }); luu('Bỏ '+(r?r.ma:'')+' khỏi lịch'); dong(); ve(); }
 function xoaLich(){ if(!LICH||!LICH.rows.length) return; if(!confirm('Xoá toàn bộ lịch thu tháng '+LICH.thang+'? (các khoản đã ghi thu trong công nợ vẫn giữ nguyên)')) return; LICH.rows=[]; LICH.file=''; luu('Xoá lịch'); ve(); }
