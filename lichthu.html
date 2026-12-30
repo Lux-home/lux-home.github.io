@@ -36,7 +36,9 @@
   .st:last-child{border-bottom:0}
   .no{width:34px;height:34px;border-radius:50%;background:var(--cyan);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
   .st.xong .no{background:var(--green)} .st.tre .no{background:var(--red)}
-  .ma{font-weight:800;font-size:1.02rem} .sub{font-size:.8rem;color:var(--muted)}
+  .ma{font-weight:800;font-size:1.02rem}
+  .sotien{display:inline-block;margin-left:6px;padding:1px 9px;border-radius:999px;background:rgba(192,57,43,.12);color:var(--red);font-size:1rem;font-weight:800}
+  .sotien.ok{background:rgba(18,161,80,.14);color:var(--green)} .sub{font-size:.8rem;color:var(--muted)}
   .gio{display:inline-block;font-weight:800;font-size:.78rem;padding:2px 8px;border-radius:999px;background:rgba(14,123,168,.12);color:var(--cyan);margin-right:6px}
   .gio.w{background:rgba(192,57,43,.13);color:var(--red)}
   .tien{text-align:right;white-space:nowrap} .tien .v{font-weight:800;font-size:1.02rem}
@@ -124,7 +126,7 @@ function api(a,o){ return window.luxApi(a,auth(o),true); }
 if(/[?&]tok=/.test(location.search)){ $('backLink').href='quanlythanhtoan.html'+location.search; }
 
 var LICH=null;      // { thang:'1/2027', file, rows:[{id,ma,gio,ngay:'yyyy-mm-dd'}] }
-var BILL={}, TM={}, TOA={}, OWNER=false, CNDATA=null, ANH={};
+var BILL={}, TM={}, TOA={}, OWNER=false, CNDATA=null, ANH={}, DANGDOC={};
 
 function dangNhap(){ var v=$('pw').value.trim(); if(!v) return; PW=v; TOK=''; LS('luxAdminPw',v); batDau(); }
 function batDau(){
@@ -167,7 +169,7 @@ function taiBill(th){
     CNDATA=d&&d.ok?d.data:null;
     ((CNDATA&&CNDATA.bills)||[]).forEach(function(b){ BILL[b.ma]=b; });
     TM=(CNDATA&&CNDATA.tm)||{};
-    ve();
+    ve(); docAnh(th);
   }).catch(function(){ ve(); });
 }
 function taiToa(){
@@ -189,6 +191,31 @@ function luuMay(){
 }
 function chuan(ma){ return String(ma||'').toUpperCase().replace(/\s+/g,'').replace(/^P(?=\d)/,''); }
 function maToa(ma){ var m=chuan(ma).match(/-(.+)$/); return m?m[1]:''; }
+
+/* ===================== số tiền từ ẢNH BILL (khi file IN_Bill chưa có căn đó) ===================== */
+function docAnh(th, lan){
+  if(!LICH||LICH.thang!==th) return;
+  var mas=(LICH.rows||[]).map(function(r){ return r.ma; }).filter(function(m,i,a){ return a.indexOf(m)===i && !(BILL[m]&&BILL[m].src!=='anh'); });
+  if(!mas.length){ DANGDOC={}; return; }
+  mas.forEach(function(m){ if(!BILL[m]) DANGDOC[m]=1; }); ve();
+  api('cnanh',{ thang:th, mas:mas }).then(function(d){
+    if(!d||!d.ok||$('thang').value!==th) { DANGDOC={}; ve(); return; }
+    Object.keys(d.anh||{}).forEach(function(m){ var b=tachBill(d.anh[m].text,m); delete DANGDOC[m]; if(b && !(BILL[m]&&BILL[m].src!=='anh')) BILL[m]=b; });
+    (mas).forEach(function(m){ if((d.cho||[]).indexOf(m)<0) delete DANGDOC[m]; });
+    ve();
+    if((d.cho||[]).length && (lan||0)<20) setTimeout(function(){ docAnh(th,(lan||0)+1); },500);
+  }).catch(function(){ DANGDOC={}; ve(); });
+}
+function soTien(s){ var v=String(s||'').replace(/[^\d]/g,''); return v?+v:0; }
+/* tách số tiền trong chữ đọc được từ ảnh bill LUXHOME */
+function tachBill(t,ma){
+  if(!t) return null;
+  var T=String(t).replace(/\r/g,''), K=ttKhongDau(T), so=function(re){ var m=K.match(re); return m?soTien(m[1]):0; };
+  var tong=so(/TONG\s*CONG[^0-9]{0,60}?(\d{1,3}(?:[.,]\d{3}){1,3})/), amt=so(/SO\s*TIEN\s*\/?\s*AMOUNT[^0-9]{0,40}?(\d{1,3}(?:[.,]\d{3}){1,3})/);
+  if(!tong) tong=amt; if(!tong) return null;
+  var ten=''; var mt=T.match(/Name\s*:?\s*\n?\s*([A-ZÀ-Ỹ][A-ZÀ-Ỹ .'-]{3,60})/); if(mt) ten=mt[1].trim().replace(/\s+(Ti[eề]n|Deposit).*$/i,'');
+  return { ma:ma, ten:ten, tong:tong, src:'anh', chac: !amt || amt===tong, thue:0,dien:0,nuoc:0,dv:0,khac:0 };
+}
 
 /* ===================== đọc file Excel ===================== */
 function napXLSX(cb){ if(window.XLSX) return cb(); var s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload=cb; s.onerror=function(){ toast('Không tải được thư viện đọc Excel',4000); }; document.head.appendChild(s); }
@@ -297,26 +324,25 @@ function ve(){
     var nhan=d?THU[d.getDay()]+', '+kp2(d.getDate())+'/'+kp2(d.getMonth()+1)+'/'+d.getFullYear():'Chưa có ngày thu';
     var hnay=d&&ng===new Date().toISOString().slice(0,10);
     html+='<div class="day"><div class="dh"><div><div class="t">📅 '+nhan+(hnay?' <span class="pill p-w">HÔM NAY</span>':'')+'</div>'+
-      '<div class="m">'+ds.length+' căn · phải thu <b>'+fm(sT)+'</b> · đã thu '+fm(sThu)+'</div></div>'+
-      '<div class="noprint">'+loTrinh(ds)+'</div></div>';
+      '<div class="m">'+ds.length+' căn · phải thu <b>'+fm(sT)+'</b> · đã thu '+fm(sThu)+'</div></div></div>';
     ds.forEach(function(x,i){
       var b=x.b, dt=daThu(x.r.ma), con=b?Math.max(0,b.tong-dt):0, xong=b&&con<1000;
       html+='<div class="st'+(xong?' xong':x.tre?' tre':'')+'"><div class="no">'+(xong?'✓':i+1)+'</div><div>'+
         '<div><span class="gio'+(x.tre?' w':'')+'">~'+hm(x.eta)+'</span><span class="sub">hẹn '+esc(x.r.gio||'cả ngày')+'</span></div>'+
-        '<div class="ma">'+esc(x.r.ma)+(b&&b.ten?' · <span style="font-weight:600">'+esc(b.ten)+'</span>':'')+'</div>'+
-        (b?'<div class="ct"><span>Thuê '+fm(b.thue)+'</span><span>Điện '+fm(b.dien)+(b.kwh?' ('+b.kwh+' kWh)':'')+'</span><span>Nước '+fm(b.nuoc)+'</span><span>DV '+fm(b.dv)+'</span>'+(b.khac?'<span>Khác '+fm(b.khac)+(b.ghik?' – '+esc(b.ghik):'')+'</span>':'')+'</div>'
-           :'<div class="ct" style="color:var(--red)">'+(CNDATA?'File bill tháng '+esc(LICH.thang)+' không có căn này':'Chưa có số tiền — bấm 📄 Nạp file bill (IN_Bill)')+'</div>')+
-        (!x.pos?'<div class="ct" style="color:var(--amber)">Chưa có vị trí tòa '+esc(x.toa)+' (thêm LINK GOOGLE MAP ở sheet DANH MỤC TÒA)</div>':'')+
+        '<div class="ma">'+esc(x.r.ma)+(b?' <span class="sotien'+(xong?' ok':'')+'">'+fm(xong?b.tong:con)+'đ</span>':(DANGDOC[x.r.ma]?' <span class="sub">⏳ đang đọc bill…</span>':''))+'</div>'+
+        (b&&b.ten?'<div class="sub" style="font-weight:600;color:var(--fg)">'+esc(b.ten)+'</div>':'')+
+        (b&&b.src==='anh'?'<div class="ct">Số tiền đọc từ ảnh bill'+(b.chac?'':' <b style="color:var(--amber)">(nên bấm Xem bill để đối chiếu)</b>')+'</div>':
+         b?'<div class="ct"><span>Thuê '+fm(b.thue)+'</span><span>Điện '+fm(b.dien)+(b.kwh?' ('+b.kwh+' kWh)':'')+'</span><span>Nước '+fm(b.nuoc)+'</span><span>DV '+fm(b.dv)+'</span>'+(b.khac?'<span>Khác '+fm(b.khac)+(b.ghik?' – '+esc(b.ghik):'')+'</span>':'')+'</div>'
+           :(DANGDOC[x.r.ma]?'':'<div class="ct" style="color:var(--red)">Chưa có số tiền bill (chưa có ảnh bill ở Gửi hóa đơn / file IN_Bill) — vẫn bấm ✓ Đã thu và nhập số tiền được</div>'))+
         '<div class="acts">'+
-          (x.map||x.pos?'<a class="b l s" target="_blank" href="'+esc(x.pos?'https://www.google.com/maps/dir/?api=1&destination='+x.pos.lat+','+x.pos.lng:x.map)+'">🗺 Chỉ đường</a>':'')+
           (ANH[x.r.ma]&&ANH[x.r.ma].link?'<a class="b l s" target="_blank" href="'+esc(ANH[x.r.ma].link)+'">🧾 Xem bill</a>':'')+
           (b&&b.sdt?'<a class="b l s" href="tel:'+esc(String(b.sdt).replace(/[^\d+]/g,''))+'">📞 Gọi</a>':'')+
           (b&&b.sdt&&/whats/i.test(b.lh||'')?'<a class="b l s" target="_blank" href="https://wa.me/'+esc(String(b.sdt).replace(/[^\d]/g,''))+'">💬 WhatsApp</a>':'')+
-          (b&&!xong?'<button class="b g s" onclick="moThu(\''+x.r.id+'\')">✓ Đã thu</button>':'')+
+          (!xong?'<button class="b g" onclick="moThu(\''+x.r.id+'\')">✓ Đã thu</button>':'')+
           (dt?'<button class="b l s" onclick="moDaThu(\''+esc(x.r.ma)+'\')">🧾 '+fm(dt)+'</button>':'')+
           '<button class="b l s" onclick="moSua(\''+x.r.id+'\')">✎</button>'+
         '</div></div>'+
-        '<div class="tien"><div class="v">'+(b?fm(b.tong):'—')+'</div>'+
+        '<div class="tien"><div class="sub">bill</div><div class="v">'+(b?fm(b.tong):'—')+'</div>'+
           (b?(xong?'<span class="pill p-ok">Đã thu đủ</span>':dt?'<span class="pill p-w">Còn '+fm(con)+'</span>':'<span class="pill p-no">Chưa thu</span>'):'')+'</div></div>';
     });
     html+='</div>';
@@ -325,24 +351,13 @@ function ve(){
   var tv=Object.keys(thieuVT); if(tv.length&&rows.length) html='<div class="card hint" style="border-color:var(--amber)">⚠ Chưa có vị trí của tòa: <b>'+tv.map(esc).join(', ')+'</b> — các căn này chỉ xếp theo giờ hẹn. '+(OWNER?'<a href="#" onclick="moToaDo(\''+tv[0]+'\');return false">Nhập tọa độ tay</a>':'Báo Admin thêm LINK GOOGLE MAP.')+'</div>'+html;
   $('days').innerHTML=html;
 }
-/* link Google Maps chỉ đường cho cả ngày (tối đa 9 điểm dừng mỗi link) */
-function loTrinh(ds){
-  var p=[]; ds.forEach(function(x){ if(x.pos){ var k=x.pos.lat+','+x.pos.lng; if(p[p.length-1]!==k) p.push(k); } });
-  if(!p.length) return '';
-  var out='', i=0, n=1;
-  while(i<p.length){ var ch=p.slice(i,i+10), dest=ch[ch.length-1], wp=ch.slice(0,-1);
-    out+='<a class="b s" target="_blank" href="https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+dest+(wp.length?'&waypoints='+encodeURIComponent(wp.join('|')):'')+'">🗺 Lộ trình'+(p.length>10?' '+n:'')+'</a> ';
-    i+=10; n++; }
-  return out;
-}
-
 /* ===================== ghi đã thu (vào công nợ) ===================== */
 function dong(){ $('mask').classList.remove('on'); }
 function moThu(id){
-  var r=LICH.rows.find(function(x){ return x.id===id; }); if(!r) return; var b=BILL[r.ma]; if(!b) return;
-  var con=Math.max(0,b.tong-daThu(r.ma)), hn=new Date();
-  $('sheet').innerHTML='<b style="font-size:1.1rem">✓ Ghi đã thu tiền mặt · '+esc(r.ma)+'</b><div class="hint">'+esc(b.ten||'')+' · bill '+fm(b.tong)+' · còn '+fm(con)+'</div>'+
-    '<div class="row2"><div><label>Số tiền thu (đ)</label><input id="tSo" inputmode="numeric" value="'+fm(con)+'" oninput="var v=this.value.replace(/[^\\d]/g,\'\');this.value=v?(+v).toLocaleString(\'vi-VN\'):\'\'"></div>'+
+  var r=LICH.rows.find(function(x){ return x.id===id; }); if(!r) return; var b=BILL[r.ma];
+  var con=b?Math.max(0,b.tong-daThu(r.ma)):0, hn=new Date();
+  $('sheet').innerHTML='<b style="font-size:1.1rem">✓ Ghi đã thu tiền mặt · '+esc(r.ma)+'</b><div class="hint">'+(b?esc(b.ten||'')+' · bill '+fm(b.tong)+' · còn '+fm(con):'Chưa có số tiền bill — nhập số tiền đã thu')+'</div>'+
+    '<div class="row2"><div><label>Số tiền thu (đ)</label><input id="tSo" inputmode="numeric" value="'+(con?fm(con):'')+'" oninput="var v=this.value.replace(/[^\\d]/g,\'\');this.value=v?(+v).toLocaleString(\'vi-VN\'):\'\'"></div>'+
     '<div><label>Ngày thu</label><input id="tNg" value="'+kp2(hn.getDate())+'/'+kp2(hn.getMonth()+1)+'/'+hn.getFullYear()+'"></div></div>'+
     '<div class="f"><label>Ghi chú</label><input id="tGhi" value="Thu tiền mặt theo lịch"></div>'+
     '<div class="bar" style="margin-top:14px;justify-content:flex-end"><button class="b l" onclick="dong()">Huỷ</button><button class="b g" id="tOk" onclick="ghiThu(\''+esc(r.ma)+'\')">Lưu vào công nợ</button></div>';
@@ -351,9 +366,10 @@ function moThu(id){
 function ghiThu(ma){
   var so=+String($('tSo').value).replace(/[^\d]/g,''); if(!so) return toast('Nhập số tiền');
   $('tOk').disabled=true;
-  api('cnset',{ thang:LICH.thang, kind:'tm', ma:ma, so:so, ngay:$('tNg').value.trim(), ghi:$('tGhi').value.trim()||'Thu tiền mặt theo lịch' }).then(function(d){
+  var b=BILL[ma]||{};
+  api('cnset',{ thang:LICH.thang, kind:'tm', ma:ma, so:so, ngay:$('tNg').value.trim(), ghi:$('tGhi').value.trim()||'Thu tiền mặt theo lịch', btong:b.tong||'', bten:b.ten||'' }).then(function(d){
     if(!d||!d.ok){ $('tOk').disabled=false; return toast((d&&(d.msg||d.err))||'Không lưu được',4000); }
-    CNDATA=d.data; TM=(d.data&&d.data.tm)||{}; dong(); ve(); toast('Đã ghi '+fm(so)+'đ cho '+ma+' · đã báo lên app',3500);
+    if(d.data&&(d.data.bills||[]).length) CNDATA=d.data; TM=(d.data&&d.data.tm)||{}; dong(); ve(); toast('Đã ghi '+fm(so)+'đ cho '+ma+' · đã báo lên app',3500);
   }).catch(function(){ $('tOk').disabled=false; toast('Không kết nối được máy chủ',4000); });
 }
 function moDaThu(ma){
@@ -368,7 +384,7 @@ function xoaThu(ma,id){
   if(!confirm('Xoá khoản thu này khỏi công nợ?')) return;
   api('cnset',{ thang:LICH.thang, kind:'xoatm', ma:ma, id:id }).then(function(d){
     if(!d||!d.ok) return toast((d&&(d.msg||d.err))||'Không xoá được',4000);
-    CNDATA=d.data; TM=(d.data&&d.data.tm)||{}; dong(); ve(); toast('Đã xoá');
+    if(d.data&&(d.data.bills||[]).length) CNDATA=d.data; TM=(d.data&&d.data.tm)||{}; dong(); ve(); toast('Đã xoá');
   });
 }
 

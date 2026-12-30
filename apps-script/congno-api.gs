@@ -14,6 +14,7 @@
  *        kind 'xoatm'{ ma, id }
  *        kind 'gc'   { ma, txt }                    ghi chú căn
  *   cnlich  : { thang, lich? }                    → lịch thu tiền mặt dùng chung (đọc / lưu)
+ *   cnanh   : { thang, mas:[MÃ] }               → đọc chữ ảnh bill (Gửi hóa đơn) → { ok, anh:{MÃ:{text,link}}, cho:[MÃ chưa đọc kịp] }
  *   cntoado : { sua?:{ma,lat,lng} }             → { ok, toa:{ T03:{lat,lng,dc,map,src} } } — tọa độ tòa (Lịch thu tiền mặt)
  *  (thêm vào CÙNG dự án Apps Script với canho-api.gs, hopdong-api.gs)
  */
@@ -72,7 +73,9 @@ function cnSet_(p) {
   const who = hdAuth_(p, CN_PERM); if (!who) return { ok: false, err: 'noperm' };
   let bao = null;
   const kq = withLock_(() => {
-    const d = cnRead_(p.thang); if (!d) return { ok: false, err: 'nodata', msg: 'Tháng này chưa có danh sách bill' };
+    let d = cnRead_(p.thang);
+    if (!d && p.kind === 'tm' && cnKey_(p.thang)) d = { thang: p.thang, bills: [], file: '', t: 0, by: '', gan: {}, tm: {}, gc: {} };   // chưa nạp IN_Bill: Lịch thu dùng số tiền đọc từ ảnh bill
+    if (!d) return { ok: false, err: 'nodata', msg: 'Tháng này chưa có danh sách bill' };
     d.gan = d.gan || {}; d.tm = d.tm || {}; d.gc = d.gc || {};
     const ma = cnRoom_(p.ma); let log = '';
     if (p.kind === 'gan') {
@@ -84,7 +87,7 @@ function cnSet_(p) {
       (d.tm[ma] = d.tm[ma] || []).push({ id: Utilities.getUuid().slice(0, 8), so: Math.round(+p.so), ngay: String(p.ngay || '').slice(0, 12), ghi: String(p.ghi || '').slice(0, 200), by: who.ten, t: Date.now() });
       log = 'Ghi thu khác ' + ma + ': ' + Math.round(+p.so).toLocaleString('vi-VN') + 'đ' + (p.ghi ? ' · ' + p.ghi : '');
       // báo lên app (chuông / thông báo đẩy + Telegram nếu có) cho Admin
-      const bl = (d.bills || []).filter(x => x.ma === ma)[0], da = d.tm[ma].reduce((s, x) => s + (+x.so || 0), 0), VN = n => Math.round(+n || 0).toLocaleString('vi-VN');
+      const bl = (d.bills || []).filter(x => x.ma === ma)[0] || (+p.btong ? { ten: String(p.bten || '').slice(0, 80), tong: +p.btong } : null), da = d.tm[ma].reduce((s, x) => s + (+x.so || 0), 0), VN = n => Math.round(+n || 0).toLocaleString('vi-VN');
       bao = '💵 <b>Đã thu ' + tgEsc_(ma) + '</b>' + (bl && bl.ten ? ' · ' + tgEsc_(bl.ten) : '') + '\n'
         + VN(p.so) + 'đ · ' + tgEsc_(who.ten) + (p.ngay ? ' · ' + tgEsc_(p.ngay) : '') + (p.ghi ? '\n📝 ' + tgEsc_(p.ghi) : '')
         + (bl ? '\nBill tháng ' + tgEsc_(p.thang) + ': ' + VN(bl.tong) + 'đ · ' + (bl.tong - da <= 1000 ? '✅ đã thu đủ' : 'còn ' + VN(bl.tong - da) + 'đ') : '');
@@ -120,6 +123,7 @@ function cnRoute_(a, p) {
   if (a === 'cnset')   return cnSet_(p);
   if (a === 'cntoado') return cnToaDo_(p);
   if (a === 'cnlich')  return cnLich_(p);
+  if (a === 'cnanh')   return cnAnh_(p);
   return { ok: false, err: 'unknown' };
 }
 
@@ -201,4 +205,51 @@ function cnToaDo_(p) {
     out[ma] = o;
   }
   return { ok: true, toa: out, owner: !!who.owner };
+}
+
+
+/* ===================== ĐỌC SỐ TIỀN TỪ ẢNH BILL (Gửi hóa đơn) — cho Lịch thu khi chưa nạp file IN_Bill =====================
+ *  Ảnh bill đã nạp ở trang Gửi hóa đơn (nhật ký LUXHOME_BILL_…json, có link Drive) → Google Drive OCR → trả chữ (trang tự tách số tiền).
+ *  Chữ đã đọc lưu trong OCRBILL_yyyy-mm.json (thư mục LUXHOME_CONGNO) theo mã file ảnh → mỗi ảnh chỉ đọc 1 lần.
+ */
+function cnOcrFile_(thang, create) {
+  const k = cnKey_(thang); if (!k) return null;
+  const it = cnFolder_().getFilesByName('OCRBILL_' + k + '.json');
+  if (it.hasNext()) return it.next();
+  return create ? cnFolder_().createFile('OCRBILL_' + k + '.json', '{}', 'application/json') : null;
+}
+function cnOcrAnh_(fileId) {
+  const blob = DriveApp.getFileById(fileId).getBlob(), tok = ScriptApp.getOAuthToken(), bd = 'luxocr' + Date.now();
+  const mime = /^image\/(jpeg|png|webp)$/.test(blob.getContentType()) ? blob.getContentType() : 'image/jpeg';
+  const meta = JSON.stringify({ name: 'LUX_OCR_TAM_' + Date.now(), mimeType: 'application/vnd.google-apps.document' });
+  const body = Utilities.newBlob('--' + bd + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta + '\r\n--' + bd + '\r\nContent-Type: ' + mime + '\r\n\r\n').getBytes()
+    .concat(blob.getBytes()).concat(Utilities.newBlob('\r\n--' + bd + '--').getBytes());
+  const r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&ocrLanguage=vi', {
+    method: 'post', contentType: 'multipart/related; boundary=' + bd, payload: body, headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('ocr ' + r.getResponseCode());
+  const id = JSON.parse(r.getContentText()).id; let text = '';
+  try {
+    const e = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id + '/export?mimeType=text/plain', { headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true });
+    text = e.getResponseCode() === 200 ? e.getContentText('UTF-8') : '';
+  } finally { try { UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id, { method: 'delete', headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true }); } catch (e2) {} }
+  return text.replace(/^\uFEFF/, '').slice(0, 6000);
+}
+function cnAnh_(p) {
+  const who = hdAuth_(p, CN_PERM); if (!who) return { ok: false, err: 'noperm' };
+  const m = String(p.thang || '').match(/^(\d{1,2})\/(\d{4})$/); if (!m) return { ok: false, err: 'thang' };
+  let mas = p.mas; if (typeof mas === 'string') { try { mas = JSON.parse(mas); } catch (e) { mas = mas.split(','); } }
+  mas = (mas || []).map(cnRoom_).filter(Boolean).slice(0, 400);
+  const bl = blogRead_(('0' + m[1]).slice(-2) + '/' + m[2]).bills, f = cnOcrFile_(p.thang, false);
+  let cache = {}; if (f) { try { cache = JSON.parse(f.getBlob().getDataAsString('UTF-8')) || {}; } catch (e) {} }
+  const out = {}, cho = [], t0 = Date.now(); let moi = 0;
+  mas.forEach(ma => {
+    const b = bl[ma], id = b && ((String(b.link || '').match(/\/d\/([\w-]{20,})/) || [])[1]); if (!id) return;
+    if (cache[id] == null && (p.lai ? true : true) && Date.now() - t0 < 22000) {
+      try { cache[id] = cnOcrAnh_(id); moi++; } catch (e) { cache[id] = ''; moi++; }
+    }
+    if (cache[id] == null) { cho.push(ma); return; }
+    out[ma] = { text: cache[id], link: b.link, t: b.t || 0 };
+  });
+  if (moi) withLock_(() => { cnOcrFile_(p.thang, true).setContent(JSON.stringify(cache)); return { ok: true }; });
+  return { ok: true, anh: out, cho: cho };
 }
