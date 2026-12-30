@@ -13,6 +13,7 @@
  *        kind 'tm'   { ma, so, ngay, ghi }         thêm khoản thu tiền mặt / khác
  *        kind 'xoatm'{ ma, id }
  *        kind 'gc'   { ma, txt }                    ghi chú căn
+ *   cntoado : { sua?:{ma,lat,lng} }             → { ok, toa:{ T03:{lat,lng,dc,map,src} } } — tọa độ tòa (Lịch thu tiền mặt)
  *  (thêm vào CÙNG dự án Apps Script với canho-api.gs, hopdong-api.gs)
  */
 const CN_PERM = ['congno', 'bill', 'quanlythanhtoan'];
@@ -108,5 +109,57 @@ function cnRoute_(a, p) {
   if (a === 'cnget')   return cnGet_(p);
   if (a === 'cnbills') return cnBills_(p);
   if (a === 'cnset')   return cnSet_(p);
+  if (a === 'cntoado') return cnToaDo_(p);
   return { ok: false, err: 'unknown' };
+}
+
+
+/* ===================== TỌA ĐỘ TÒA NHÀ (cho trang Lịch thu tiền mặt) =====================
+ *  Lấy từ cột "LINK GOOGLE MAP" sheet DANH MỤC TÒA: đọc tọa độ trong link (@lat,lng · q=lat,lng · !3d..!4d..);
+ *  link rút gọn (goo.gl / maps.app.goo.gl) → mở link (không tự chuyển trang) để lấy link đầy đủ.
+ *  Kết quả lưu đệm trong Script Properties ('cntd_' + mã tòa); nhập tay: { sua:{ ma, lat, lng } } (lat/lng rỗng = xoá nhập tay).
+ */
+function cnToaDoTuLink_(u) {
+  const tim = s => {
+    s = String(s || ''); try { s = decodeURIComponent(s); } catch (e) {}
+    let m = s.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/) || s.match(/@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/) ||
+            s.match(/[?&](?:q|ll|query|destination|center|sll)=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/) || s.match(/(?:^|[^\d.])(-?\d{1,2}\.\d{4,}),\s*(-?\d{2,3}\.\d{4,})/);
+    return m ? { lat: +m[1], lng: +m[2] } : null;
+  };
+  let url = String(u || '').trim(); if (!/^https?:\/\//i.test(url)) return tim(url);
+  for (let i = 0; i < 4; i++) {
+    const t = tim(url); if (t) return t;
+    let r; try { r = UrlFetchApp.fetch(url, { followRedirects: false, muteHttpExceptions: true }); } catch (e) { return null; }
+    const h = r.getHeaders(), loc = h.Location || h.location;
+    if (!loc) { const tb = tim(r.getContentText().slice(0, 200000)); return tb; }
+    url = /^https?:/i.test(loc) ? loc : url.replace(/^(https?:\/\/[^\/]+).*/, '$1') + loc;
+  }
+  return tim(url);
+}
+function cnToaDo_(p) {
+  const who = hdAuth_(p, CN_PERM); if (!who) return { ok: false, err: 'noperm' };
+  const P = PropertiesService.getScriptProperties();
+  if (p.sua && p.sua.ma) {
+    if (!who.owner) return { ok: false, err: 'noperm', msg: 'Chỉ Admin được sửa tọa độ' };
+    const ma = String(p.sua.ma).toUpperCase().trim(), lat = +p.sua.lat, lng = +p.sua.lng;
+    if (isFinite(lat) && isFinite(lng) && lat && lng) P.setProperty('cntd_tay_' + ma, JSON.stringify({ lat: lat, lng: lng })); else P.deleteProperty('cntd_tay_' + ma);
+  }
+  const tt = toaTable_(); if (!tt) return { ok: false, err: 'notoa', msg: 'Không thấy sheet DANH MỤC TÒA' };
+  const all = P.getProperties(), out = {}, t0 = Date.now();
+  for (let r = tt.hr + 1; r < tt.v.length; r++) {
+    const ma = String(tt.v[r][tt.cMa] || '').toUpperCase().trim(); if (!ma) continue;
+    const map = tt.cMap >= 0 ? String(tt.v[r][tt.cMap] || '').trim() : '', dc = tt.cDc >= 0 ? String(tt.v[r][tt.cDc] || '').trim() : '';
+    const o = { dc: dc, map: map };
+    let tay = null; try { tay = JSON.parse(all['cntd_tay_' + ma] || 'null'); } catch (e) {}
+    if (tay) { o.lat = tay.lat; o.lng = tay.lng; o.src = 'tay'; out[ma] = o; continue; }
+    let c = null; try { c = JSON.parse(all['cntd_' + ma] || 'null'); } catch (e) {}
+    if (c && c.map === map) { if (c.lat) { o.lat = c.lat; o.lng = c.lng; o.src = 'link'; } out[ma] = o; continue; }
+    if (map && Date.now() - t0 < 20000) {
+      const k = cnToaDoTuLink_(map);
+      P.setProperty('cntd_' + ma, JSON.stringify({ map: map, lat: k ? k.lat : 0, lng: k ? k.lng : 0 }));
+      if (k) { o.lat = k.lat; o.lng = k.lng; o.src = 'link'; }
+    } else if (map) o.cho = 1;     // hết giờ xử lý lần này → lần mở sau lấy tiếp
+    out[ma] = o;
+  }
+  return { ok: true, toa: out, owner: !!who.owner };
 }

@@ -49,6 +49,12 @@
       <div class="ds">Kiểm tra thanh toán đợt 1 · Công nợ</div></div>
     <div class="go">›</div>
   </a>
+  <a class="item" id="lnkLT" href="lichthu.html">
+    <div class="ic">🗓️</div>
+    <div><div class="nm">Lịch thu tiền mặt</div><div class="en">Cash collection schedule</div>
+      <div class="ds">Nạp file lịch hẹn → xếp lộ trình theo giờ + vị trí tòa · số tiền bill · ghi đã thu</div></div>
+    <div class="go">›</div>
+  </a>
   <a class="item" id="lnkTS" href="checkin.html?mode=ts">
     <div class="ic">💳</div>
     <div><div class="nm">Tra soát thanh toán check-in</div><div class="en">Check-in payment reconciliation</div>
@@ -66,6 +72,7 @@
   }
   document.getElementById('lnkBill').href = 'bill.html' + qs;
   document.getElementById('lnkCongno').href = 'congno.html' + qs;
+  document.getElementById('lnkLT').href = 'lichthu.html' + qs;
   document.getElementById('lnkTS').href = 'checkin.html?mode=ts' + (qs ? '&' + qs.slice(1) : '');
 })();
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(function(){}); }

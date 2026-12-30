@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LUXHOME · Lịch thu tiền mặt</title>
+<meta name="theme-color" content="#0e7ba8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LUXHOME">
+<style>
+  :root{--bg:#eef3f4;--surface:#fff;--fg:#13242a;--muted:#5f727a;--line:#e2eaec;--cyan:#0e7ba8;--cyan2:#28c3dd;--green:#12a150;--red:#c0392b;--amber:#b7791f;--violet:#7c3aed}
+  @media (prefers-color-scheme:dark){:root{--bg:#0c1518;--surface:#13222a;--fg:#e8f1f3;--muted:#90a4ac;--line:#20333c}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"Segoe UI",Roboto,"Be Vietnam Pro",system-ui,sans-serif;line-height:1.45}
+  .top{background:linear-gradient(135deg,var(--cyan2),var(--cyan));color:#fff;padding:calc(env(safe-area-inset-top,0px) + 16px) 18px 18px}
+  a.back{display:inline-flex;align-items:center;gap:6px;color:#fff;text-decoration:none;font-size:1rem;font-weight:800;padding:9px 16px;border-radius:999px;background:rgba(255,255,255,.2)}
+  .brand{font-size:1.45rem;font-weight:800;letter-spacing:2px;color:#ffd977;margin:8px 0 0}
+  .brand small{display:block;font-size:.72rem;font-weight:600;letter-spacing:3px;color:#eafbff;margin-top:2px}
+  .wrap{max-width:980px;margin:0 auto;padding:14px 12px 60px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
+  .hint{color:var(--muted);font-size:.82rem}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  select,input{padding:9px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--bg);color:var(--fg)}
+  .b{border:0;border-radius:11px;padding:9px 13px;font-weight:800;cursor:pointer;background:var(--cyan);color:#fff;font-size:.88rem;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+  .b.g{background:var(--green)} .b.a{background:var(--amber)} .b.l{background:var(--bg);color:var(--cyan);border:1px solid var(--line)} .b.s{padding:6px 10px;font-size:.8rem}
+  .b:disabled{opacity:.5;cursor:default}
+  .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+  .k{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px}
+  .k .v{font-size:1.2rem;font-weight:800;margin-top:2px} .k .s{font-size:.74rem;color:var(--muted)}
+  .day{margin-top:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}
+  .dh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 14px;background:rgba(14,123,168,.08);border-bottom:1px solid var(--line)}
+  .dh .t{font-weight:800;font-size:1.05rem} .dh .m{font-size:.82rem;color:var(--muted)}
+  .st{display:grid;grid-template-columns:42px 1fr auto;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .st:last-child{border-bottom:0}
+  .no{width:34px;height:34px;border-radius:50%;background:var(--cyan);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
+  .st.xong .no{background:var(--green)} .st.tre .no{background:var(--red)}
+  .ma{font-weight:800;font-size:1.02rem} .sub{font-size:.8rem;color:var(--muted)}
+  .gio{display:inline-block;font-weight:800;font-size:.78rem;padding:2px 8px;border-radius:999px;background:rgba(14,123,168,.12);color:var(--cyan);margin-right:6px}
+  .gio.w{background:rgba(192,57,43,.13);color:var(--red)}
+  .tien{text-align:right;white-space:nowrap} .tien .v{font-weight:800;font-size:1.02rem}
+  .ct{font-size:.78rem;color:var(--muted);margin-top:4px}
+  .ct span{display:inline-block;margin-right:10px}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.72rem;font-weight:800;white-space:nowrap}
+  .p-ok{background:rgba(18,161,80,.14);color:var(--green)} .p-no{background:rgba(192,57,43,.13);color:var(--red)} .p-w{background:rgba(183,121,31,.16);color:var(--amber)}
+  .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .drop{border:2px dashed var(--line);border-radius:14px;padding:18px;text-align:center;cursor:pointer}
+  .drop.on{border-color:var(--cyan);background:rgba(14,123,168,.06)}
+  #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1f2d33;color:#fff;padding:10px 16px;border-radius:10px;font-size:.86rem;font-weight:700;z-index:90;display:none;max-width:92vw}
+  .mask{position:fixed;inset:0;background:rgba(0,20,30,.45);display:none;align-items:flex-end;justify-content:center;z-index:50}
+  .mask.on{display:flex}
+  .sheet{background:var(--surface);width:min(560px,100%);max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px 26px}
+  @media (min-width:760px){.mask{align-items:center}.sheet{border-radius:18px}}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px} .row2 label,.f label{font-size:.76rem;color:var(--muted);display:block;margin:8px 0 3px} .f input,.row2 input{width:100%}
+  @media (max-width:640px){.kpi{grid-template-columns:repeat(2,1fr)} .st{grid-template-columns:36px 1fr} .tien{grid-column:2;text-align:left}}
+  @media print{.top,.noprint,.acts,#toast{display:none!important} body{background:#fff;color:#000} .day{break-inside:avoid-page;border-color:#999} .card,.k{border-color:#999}}
+</style>
+<link rel="stylesheet" href="luxui.css">
+</head>
+<body>
+<div class="top">
+  <a class="back" id="backLink" href="quanlythanhtoan.html">← Theo dõi thanh toán của khách hàng</a>
+  <div class="brand">LUXHOME<small>LỊCH THU TIỀN MẶT</small></div>
+</div>
+<div class="wrap">
+  <div id="login" class="card" style="display:none">
+    <b>Đăng nhập</b><div class="hint">Mật khẩu Admin (hoặc mở từ app nhân viên có quyền Quản lý thanh toán).</div>
+    <div class="bar" style="margin-top:8px"><input id="pw" type="password" placeholder="Mật khẩu" style="flex:1"><button class="b" onclick="dangNhap()">Vào</button></div>
+  </div>
+
+  <div id="main" style="display:none">
+    <div class="card noprint">
+      <div class="drop" id="drop" onclick="$('file').click()">
+        <div style="font-size:1.6rem">📥</div>
+        <b>Nạp file lịch thu (Excel theo mẫu)</b>
+        <div class="hint">Cột: STT · Mã Căn Hộ · Giờ thu tiền · Ngày thu tiền — ô C1 ghi "Tháng 1/2027"</div>
+        <input type="file" id="file" accept=".xlsx,.xls,.xlsm" style="display:none" onchange="napFile(this.files[0]);this.value=''">
+      </div>
+      <div class="bar" style="margin-top:10px">
+        <span class="hint">Tháng bill:</span><select id="thang" onchange="doiThang()"></select>
+        <button class="b l" onclick="moThem()">＋ Thêm căn</button>
+        <button class="b l" onclick="taiMau()">⬇ File mẫu</button>
+        <span style="flex:1"></span>
+        <button class="b l" onclick="window.print()">🖨 In lịch</button>
+        <button class="b l" onclick="xuatExcel()">⬇ Xuất Excel</button>
+        <button class="b l" onclick="xoaLich()">🗑 Xoá lịch</button>
+      </div>
+      <div class="hint" id="nguon" style="margin-top:8px"></div>
+    </div>
+
+    <div class="kpi" id="kpi"></div>
+    <div id="days"></div>
+    <div class="card hint noprint" id="huongdan">
+      • Thứ tự thu trong ngày: theo <b>khung giờ</b> khách hẹn, trong cùng khung giờ thì đi căn <b>gần nhất</b> trước (theo vị trí tòa ở cột LINK GOOGLE MAP, sheet DANH MỤC TÒA). Các căn cùng tòa luôn được xếp liền nhau.<br>
+      • Giờ dự kiến (~) tính 10 phút mỗi căn + đường đi ~25 km/h. Ô giờ <span class="pill p-no">đỏ</span> = khả năng đến trễ khung hẹn → gọi báo khách.<br>
+      • Số tiền lấy từ bill tháng đã nạp ở mục <b>Theo dõi thanh toán</b>. Bấm <b>✓ Đã thu</b> để ghi khoản tiền mặt vào công nợ của căn (Theo dõi thanh toán thấy ngay).
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="mask" onclick="if(event.target===this)dong()"><div class="sheet" id="sheet"></div></div>
+<div id="toast"></div>
+
+<script src="canho-api.js"></script>
+<script>
+/* ===================== trạng thái & đăng nhập (giống Theo dõi thanh toán) ===================== */
+function $(id){ return document.getElementById(id); }
+function LS(k,v){ try{ if(v===undefined) return localStorage.getItem(k)||''; localStorage.setItem(k,v); }catch(e){ return ''; } }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function toast(m,ms){ var t=$('toast'); t.textContent=m; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(function(){ t.style.display='none'; },ms||2600); }
+function fm(n){ return Math.round(+n||0).toLocaleString('vi-VN'); }
+function kp2(n){ return (n<10?'0':'')+n; }
+var URLQ=new URLSearchParams(location.search);
+var TOK=URLQ.get('tok')||''; if(TOK) LS('nv_tok',TOK);
+var PW=LS('luxAdminPw'); if(!TOK && !PW) TOK=LS('nv_tok');
+function devId(){ var k=LS('nv_devid'); if(!k){ k=String(Date.now())+Math.random().toString(36).slice(2); LS('nv_devid',k); } return k; }
+function devName(){ var ua=navigator.userAgent||''; return /iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android':'Máy tính'; }
+function auth(o){ o=o||{}; if(PW && !URLQ.get('tok')) o.pw=PW; else { o.tok=TOK; o.dev=devId(); o.devname=devName(); } return o; }
+function api(a,o){ return window.luxApi(a,auth(o),true); }
+if(/[?&]tok=/.test(location.search)){ $('backLink').href='quanlythanhtoan.html'+location.search; }
+
+var LICH=null;      // { thang:'1/2027', file, rows:[{id,ma,gio,ngay:'yyyy-mm-dd'}] }
+var BILL={}, TM={}, TOA={}, OWNER=false, CNDATA=null;
+
+function dangNhap(){ var v=$('pw').value.trim(); if(!v) return; PW=v; TOK=''; LS('luxAdminPw',v); batDau(); }
+function batDau(){
+  if(!PW && !TOK){ $('login').style.display='block'; return; }
+  api('cnlist',{}).then(function(d){
+    if(!d||!d.ok){ $('login').style.display='block'; $('main').style.display='none'; if(d&&d.err!=='unknown') toast('Không có quyền / sai mật khẩu',4000); return; }
+    $('login').style.display='none'; $('main').style.display='block';
+    var ms=(d.months||[]).map(function(m){ return m.thang; });
+    var cur=LS('lt_thang'); if(cur && ms.indexOf(cur)<0) ms.unshift(cur);
+    if(!ms.length){ var t=new Date(); t.setMonth(t.getMonth()+(t.getDate()>=15?1:0)); ms=[(t.getMonth()+1)+'/'+t.getFullYear()]; }
+    $('thang').innerHTML=ms.map(function(m){ return '<option>'+esc(m)+'</option>'; }).join('');
+    $('thang').value=cur&&ms.indexOf(cur)>=0?cur:ms[0];
+    taiToa(); doiThang();
+  }).catch(function(){ toast('Không kết nối được máy chủ',4000); });
+}
+
+/* ===================== dữ liệu ===================== */
+function lichKey(th){ return 'lt_lich_'+String(th||'').replace('/','-'); }
+function doiThang(){
+  var th=$('thang').value; LS('lt_thang',th);
+  try{ LICH=JSON.parse(LS(lichKey(th))||'null'); }catch(e){ LICH=null; }
+  if(!LICH) LICH={ thang:th, file:'', rows:[] };
+  taiBill(th);
+}
+function taiBill(th){
+  BILL={}; TM={}; CNDATA=null; ve();
+  api('cnget',{thang:th}).then(function(d){
+    OWNER=!!(d&&d.owner);
+    CNDATA=d&&d.ok?d.data:null;
+    ((CNDATA&&CNDATA.bills)||[]).forEach(function(b){ BILL[b.ma]=b; });
+    TM=(CNDATA&&CNDATA.tm)||{};
+    ve();
+  }).catch(function(){ ve(); });
+}
+function taiToa(){
+  try{ TOA=JSON.parse(LS('lt_toa')||'{}'); }catch(e){ TOA={}; }
+  api('cntoado',{}).then(function(d){
+    if(d&&d.ok){ TOA=d.toa||{}; LS('lt_toa',JSON.stringify(TOA)); ve();
+      var cho=Object.keys(TOA).filter(function(k){ return TOA[k].cho; }).length; if(cho) setTimeout(taiToa,1500); }
+  }).catch(function(){});
+}
+function luu(){ if(LICH) LS(lichKey(LICH.thang),JSON.stringify(LICH)); }
+function chuan(ma){ return String(ma||'').toUpperCase().replace(/\s+/g,'').replace(/^P(?=\d)/,''); }
+function maToa(ma){ var m=chuan(ma).match(/-(.+)$/); return m?m[1]:''; }
+
+/* ===================== đọc file Excel ===================== */
+function napXLSX(cb){ if(window.XLSX) return cb(); var s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload=cb; s.onerror=function(){ toast('Không tải được thư viện đọc Excel',4000); }; document.head.appendChild(s); }
+function napFile(f){
+  if(!f) return;
+  napXLSX(function(){
+    var rd=new FileReader();
+    rd.onload=function(e){
+      try{
+        var wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true});
+        var A=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+        var th='', hr=-1, c={};
+        A.slice(0,6).forEach(function(r){ r.forEach(function(v){ var m=String(v).match(/th[aá]ng\s*(\d{1,2})\s*[\/\-]\s*(\d{4})/i); if(m&&!th) th=(+m[1])+'/'+m[2]; }); });
+        for(var i=0;i<Math.min(A.length,15);i++){ var r=A[i].map(function(v){ return String(v).toLowerCase(); });
+          var cm=r.findIndex(function(v){ return /m[aã]\s*c[aă]n/.test(v); }); if(cm>=0){ hr=i; c.ma=cm; c.gio=r.findIndex(function(v){ return /gi[oờ]/.test(v); }); c.ngay=r.findIndex(function(v){ return /ng[aà]y/.test(v); }); break; } }
+        if(hr<0){ c={ma:1,gio:2,ngay:3}; hr=1; }
+        var rows=[];
+        A.slice(hr+1).forEach(function(r){ var ma=chuan(r[c.ma]); if(!/^[A-Z0-9]+-[A-Z0-9]+$/.test(ma)) return;
+          rows.push({ id:Math.random().toString(36).slice(2,9), ma:ma, gio:String(c.gio>=0?r[c.gio]:'').trim(), ngay:docNgay(c.ngay>=0?r[c.ngay]:'') }); });
+        if(!rows.length) return toast('File không có căn nào (cột Mã Căn Hộ trống)',4000);
+        if(th){ if(![].some.call($('thang').options,function(o){ return o.value===th; })) $('thang').insertAdjacentHTML('afterbegin','<option>'+th+'</option>'); $('thang').value=th; LS('lt_thang',th); }
+        th=$('thang').value;
+        var cu=null; try{ cu=JSON.parse(LS(lichKey(th))||'null'); }catch(e2){}
+        var giu=cu&&cu.rows&&cu.rows.length&&confirm('Tháng '+th+' đã có lịch '+cu.rows.length+' căn.\nOK = GỘP thêm vào lịch cũ · Huỷ = THAY lịch cũ bằng file mới');
+        LICH={ thang:th, file:f.name, rows:giu?cu.rows.concat(rows.filter(function(x){ return !cu.rows.some(function(y){ return y.ma===x.ma&&y.ngay===x.ngay; }); })):rows };
+        luu(); taiBill(th); toast('Đã nạp '+rows.length+' căn — tháng '+th);
+      }catch(err){ toast('Không đọc được file: '+err.message,5000); }
+    };
+    rd.readAsArrayBuffer(f);
+  });
+}
+function docNgay(v){
+  if(v instanceof Date && !isNaN(v)) return v.getFullYear()+'-'+kp2(v.getMonth()+1)+'-'+kp2(v.getDate());
+  if(typeof v==='number' && v>20000){ var d=new Date(Math.round((v-25569)*864e5)); return d.getUTCFullYear()+'-'+kp2(d.getUTCMonth()+1)+'-'+kp2(d.getUTCDate()); }
+  var m=String(v||'').match(/(\d{1,2})\s*[\/\.\-]\s*(\d{1,2})\s*[\/\.\-]\s*(\d{2,4})/);
+  if(m){ var y=+m[3]; if(y<100) y+=2000; return y+'-'+kp2(+m[2])+'-'+kp2(+m[1]); }
+  return '';
+}
+/* "9h30-10h30", "14h-17h", "9:30 - 10:30", "8h", "sáng", "chiều", "tối" → [phút bắt đầu, phút kết thúc] */
+function docGio(s){
+  s=String(s||'').toLowerCase().replace(/\s+/g,'');
+  var ds=[], re=/(\d{1,2})(?:[h:g](\d{1,2})?)?/g, m;
+  while((m=re.exec(s))){ var h=+m[1]; if(h<=23) ds.push(h*60+(+m[2]||0)); }
+  if(/chi[eề]u/.test(s)&&ds.length) ds=ds.map(function(x){ return x<12*60?x+12*60:x; });
+  if(ds.length>=2) return [Math.min(ds[0],ds[1]),Math.max(ds[0],ds[1])];
+  if(ds.length===1) return [ds[0],ds[0]+60];
+  if(/s[aá]ng/.test(s)) return [8*60,11*60+30];
+  if(/tr[uư]a/.test(s)) return [11*60,13*60+30];
+  if(/chi[eề]u/.test(s)) return [13*60+30,17*60+30];
+  if(/t[oố]i/.test(s)) return [18*60,21*60];
+  return [8*60,18*60];
+}
+function hm(p){ p=Math.round(p); return Math.floor(p/60)+':'+kp2(p%60); }
+
+/* ===================== xếp lộ trình trong ngày ===================== */
+function kc(a,b){ if(!a||!b||!a.lat||!b.lat) return null; var R=6371,r=Math.PI/180, dl=(b.lat-a.lat)*r, dg=(b.lng-a.lng)*r;
+  var x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dg/2)*Math.sin(dg/2); return 2*R*Math.asin(Math.sqrt(x))*1.3; }   // ×1.3: đường thực tế
+function diChuyen(a,b,ta,tb){ if(ta&&tb&&ta===tb) return 1; var d=kc(a,b); return d==null?10:Math.max(3,d/25*60+2); }   // phút
+var PHUT_THU=10;
+function xepNgay(st){
+  var con=st.slice(), out=[], t=null, pos=null, toa=null;
+  while(con.length){
+    if(t==null){ con.sort(function(a,b){ return a.w[0]-b.w[0]; }); t=con[0].w[0]; }
+    var tot=null, best=1e9;
+    con.forEach(function(x){
+      var den=t+(pos||toa?diChuyen(pos,x.pos,toa,x.toa):0), cho=Math.max(0,x.w[0]-den);
+      // điểm = đường đi ×2 + thời gian chờ + trễ hẹn ×5 (+ ưu tiên nhẹ khung hẹn ngắn) → ở lại cùng tòa / đi chỗ gần, không chạy qua lại
+      var diem=(den-t)*2+cho+Math.max(0,den-x.w[1])*5+(x.w[1]-x.w[0])*0.02;
+      if(diem<best){ best=diem; tot=x; }
+    });
+    var den=t+(pos||toa?diChuyen(pos,tot.pos,toa,tot.toa):0);
+    tot.eta=Math.max(den,tot.w[0]); tot.tre=tot.eta>tot.w[1];
+    out.push(tot); con.splice(con.indexOf(tot),1);
+    t=tot.eta+PHUT_THU; pos=tot.pos||pos; toa=tot.toa;
+  }
+  return out;
+}
+
+/* ===================== hiển thị ===================== */
+var THU=['CN','Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7'];
+function daThu(ma){ return (TM[ma]||[]).reduce(function(s,x){ return s+(+x.so||0); },0); }
+function ve(){
+  if(!LICH){ $('days').innerHTML=''; $('kpi').innerHTML=''; return; }
+  var rows=LICH.rows||[];
+  $('nguon').innerHTML=(LICH.file?'File: <b>'+esc(LICH.file)+'</b> · ':'')+rows.length+' căn · tháng thu <b>'+esc(LICH.thang)+'</b>'+
+    (CNDATA?' · bill tháng đã nạp ('+(CNDATA.bills||[]).length+' căn)':' · <span style="color:var(--red)">chưa có bill tháng '+esc(LICH.thang)+' — nạp ở mục Theo dõi thanh toán để hiện số tiền</span>');
+  var nhom={}, tong=0, thu=0, thieuBill=0, thieuVT={};
+  rows.forEach(function(r){
+    var b=BILL[r.ma], tc=TOA[maToa(r.ma)]||null;
+    var x={ r:r, b:b, toa:maToa(r.ma), pos:tc&&tc.lat?{lat:tc.lat,lng:tc.lng}:null, map:tc&&tc.map||'', w:docGio(r.gio) };
+    if(!b) thieuBill++; if(!x.pos) thieuVT[x.toa]=1;
+    tong+=b?b.tong:0; thu+=Math.min(daThu(r.ma),b?b.tong:daThu(r.ma));
+    (nhom[r.ngay||'?']=nhom[r.ngay||'?']||[]).push(x);
+  });
+  $('kpi').innerHTML=
+    '<div class="k"><div class="s">Tháng thu tiền</div><div class="v">'+esc(LICH.thang)+'</div><div class="s">'+Object.keys(nhom).length+' ngày thu</div></div>'+
+    '<div class="k"><div class="s">Số căn</div><div class="v">'+rows.length+'</div><div class="s">'+(thieuBill?'<span style="color:var(--red)">'+thieuBill+' căn chưa có bill</span>':'đủ bill')+'</div></div>'+
+    '<div class="k"><div class="s">Tổng tiền phải thu</div><div class="v">'+fm(tong)+'</div><div class="s">đồng</div></div>'+
+    '<div class="k"><div class="s">Đã thu / còn lại</div><div class="v" style="color:var(--green)">'+fm(thu)+'</div><div class="s">còn <b>'+fm(Math.max(0,tong-thu))+'</b></div></div>';
+  var html='';
+  Object.keys(nhom).sort().forEach(function(ng){
+    var ds=xepNgay(nhom[ng]), sT=0, sThu=0;
+    ds.forEach(function(x){ sT+=x.b?x.b.tong:0; sThu+=Math.min(daThu(x.r.ma),x.b?x.b.tong:0); });
+    var d=ng!=='?'?new Date(ng+'T00:00:00'):null;
+    var nhan=d?THU[d.getDay()]+', '+kp2(d.getDate())+'/'+kp2(d.getMonth()+1)+'/'+d.getFullYear():'Chưa có ngày thu';
+    var hnay=d&&ng===new Date().toISOString().slice(0,10);
+    html+='<div class="day"><div class="dh"><div><div class="t">📅 '+nhan+(hnay?' <span class="pill p-w">HÔM NAY</span>':'')+'</div>'+
+      '<div class="m">'+ds.length+' căn · phải thu <b>'+fm(sT)+'</b> · đã thu '+fm(sThu)+'</div></div>'+
+      '<div class="noprint">'+loTrinh(ds)+'</div></div>';
+    ds.forEach(function(x,i){
+      var b=x.b, dt=daThu(x.r.ma), con=b?Math.max(0,b.tong-dt):0, xong=b&&con<1000;
+      html+='<div class="st'+(xong?' xong':x.tre?' tre':'')+'"><div class="no">'+(xong?'✓':i+1)+'</div><div>'+
+        '<div><span class="gio'+(x.tre?' w':'')+'">~'+hm(x.eta)+'</span><span class="sub">hẹn '+esc(x.r.gio||'cả ngày')+'</span></div>'+
+        '<div class="ma">'+esc(x.r.ma)+(b&&b.ten?' · <span style="font-weight:600">'+esc(b.ten)+'</span>':'')+'</div>'+
+        (b?'<div class="ct"><span>Thuê '+fm(b.thue)+'</span><span>Điện '+fm(b.dien)+(b.kwh?' ('+b.kwh+' kWh)':'')+'</span><span>Nước '+fm(b.nuoc)+'</span><span>DV '+fm(b.dv)+'</span>'+(b.khac?'<span>Khác '+fm(b.khac)+(b.ghik?' – '+esc(b.ghik):'')+'</span>':'')+'</div>'
+           :'<div class="ct" style="color:var(--red)">Chưa có bill căn này trong tháng '+esc(LICH.thang)+'</div>')+
+        (!x.pos?'<div class="ct" style="color:var(--amber)">Chưa có vị trí tòa '+esc(x.toa)+' (thêm LINK GOOGLE MAP ở sheet DANH MỤC TÒA)</div>':'')+
+        '<div class="acts">'+
+          (x.map||x.pos?'<a class="b l s" target="_blank" href="'+esc(x.pos?'https://www.google.com/maps/dir/?api=1&destination='+x.pos.lat+','+x.pos.lng:x.map)+'">🗺 Chỉ đường</a>':'')+
+          (b&&b.sdt?'<a class="b l s" href="tel:'+esc(String(b.sdt).replace(/[^\d+]/g,''))+'">📞 Gọi</a>':'')+
+          (b&&b.sdt&&/whats/i.test(b.lh||'')?'<a class="b l s" target="_blank" href="https://wa.me/'+esc(String(b.sdt).replace(/[^\d]/g,''))+'">💬 WhatsApp</a>':'')+
+          (b&&!xong?'<button class="b g s" onclick="moThu(\''+x.r.id+'\')">✓ Đã thu</button>':'')+
+          (dt?'<button class="b l s" onclick="moDaThu(\''+esc(x.r.ma)+'\')">🧾 '+fm(dt)+'</button>':'')+
+          '<button class="b l s" onclick="moSua(\''+x.r.id+'\')">✎</button>'+
+        '</div></div>'+
+        '<div class="tien"><div class="v">'+(b?fm(b.tong):'—')+'</div>'+
+          (b?(xong?'<span class="pill p-ok">Đã thu đủ</span>':dt?'<span class="pill p-w">Còn '+fm(con)+'</span>':'<span class="pill p-no">Chưa thu</span>'):'')+'</div></div>';
+    });
+    html+='</div>';
+  });
+  if(!rows.length) html='<div class="card hint" style="text-align:center">Chưa có lịch tháng '+esc(LICH.thang)+'. Nạp file Excel theo mẫu hoặc bấm ＋ Thêm căn.</div>';
+  var tv=Object.keys(thieuVT); if(tv.length&&rows.length) html='<div class="card hint" style="border-color:var(--amber)">⚠ Chưa có vị trí của tòa: <b>'+tv.map(esc).join(', ')+'</b> — các căn này chỉ xếp theo giờ hẹn. '+(OWNER?'<a href="#" onclick="moToaDo(\''+tv[0]+'\');return false">Nhập tọa độ tay</a>':'Báo Admin thêm LINK GOOGLE MAP.')+'</div>'+html;
+  $('days').innerHTML=html;
+}
+/* link Google Maps chỉ đường cho cả ngày (tối đa 9 điểm dừng mỗi link) */
+function loTrinh(ds){
+  var p=[]; ds.forEach(function(x){ if(x.pos){ var k=x.pos.lat+','+x.pos.lng; if(p[p.length-1]!==k) p.push(k); } });
+  if(!p.length) return '';
+  var out='', i=0, n=1;
+  while(i<p.length){ var ch=p.slice(i,i+10), dest=ch[ch.length-1], wp=ch.slice(0,-1);
+    out+='<a class="b s" target="_blank" href="https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+dest+(wp.length?'&waypoints='+encodeURIComponent(wp.join('|')):'')+'">🗺 Lộ trình'+(p.length>10?' '+n:'')+'</a> ';
+    i+=10; n++; }
+  return out;
+}
+
+/* ===================== ghi đã thu (vào công nợ) ===================== */
+function dong(){ $('mask').classList.remove('on'); }
+function moThu(id){
+  var r=LICH.rows.find(function(x){ return x.id===id; }); if(!r) return; var b=BILL[r.ma]; if(!b) return;
+  var con=Math.max(0,b.tong-daThu(r.ma)), hn=new Date();
+  $('sheet').innerHTML='<b style="font-size:1.1rem">✓ Ghi đã thu tiền mặt · '+esc(r.ma)+'</b><div class="hint">'+esc(b.ten||'')+' · bill '+fm(b.tong)+' · còn '+fm(con)+'</div>'+
+    '<div class="row2"><div><label>Số tiền thu (đ)</label><input id="tSo" inputmode="numeric" value="'+fm(con)+'" oninput="var v=this.value.replace(/[^\\d]/g,\'\');this.value=v?(+v).toLocaleString(\'vi-VN\'):\'\'"></div>'+
+    '<div><label>Ngày thu</label><input id="tNg" value="'+kp2(hn.getDate())+'/'+kp2(hn.getMonth()+1)+'/'+hn.getFullYear()+'"></div></div>'+
+    '<div class="f"><label>Ghi chú</label><input id="tGhi" value="Thu tiền mặt theo lịch"></div>'+
+    '<div class="bar" style="margin-top:14px;justify-content:flex-end"><button class="b l" onclick="dong()">Huỷ</button><button class="b g" id="tOk" onclick="ghiThu(\''+esc(r.ma)+'\')">Lưu vào công nợ</button></div>';
+  $('mask').classList.add('on');
+}
+function ghiThu(ma){
+  var so=+String($('tSo').value).replace(/[^\d]/g,''); if(!so) return toast('Nhập số tiền');
+  $('tOk').disabled=true;
+  api('cnset',{ thang:LICH.thang, kind:'tm', ma:ma, so:so, ngay:$('tNg').value.trim(), ghi:$('tGhi').value.trim()||'Thu tiền mặt theo lịch' }).then(function(d){
+    if(!d||!d.ok){ $('tOk').disabled=false; return toast((d&&(d.msg||d.err))||'Không lưu được',4000); }
+    CNDATA=d.data; TM=(d.data&&d.data.tm)||{}; dong(); ve(); toast('Đã ghi '+fm(so)+'đ cho '+ma);
+  }).catch(function(){ $('tOk').disabled=false; toast('Không kết nối được máy chủ',4000); });
+}
+function moDaThu(ma){
+  var ds=TM[ma]||[];
+  $('sheet').innerHTML='<b style="font-size:1.1rem">🧾 Các khoản đã ghi · '+esc(ma)+'</b>'+ds.map(function(x){
+    return '<div class="card" style="padding:10px"><b>'+fm(x.so)+'đ</b> · '+esc(x.ngay||'')+' · '+esc(x.by||'')+'<div class="hint">'+esc(x.ghi||'')+'</div>'+
+      '<button class="b l s" style="margin-top:6px" onclick="xoaThu(\''+esc(ma)+'\',\''+esc(x.id)+'\')">Xoá khoản này</button></div>'; }).join('')+
+    '<div class="bar" style="margin-top:12px;justify-content:flex-end"><button class="b l" onclick="dong()">Đóng</button></div>';
+  $('mask').classList.add('on');
+}
+function xoaThu(ma,id){
+  if(!confirm('Xoá khoản thu này khỏi công nợ?')) return;
+  api('cnset',{ thang:LICH.thang, kind:'xoatm', ma:ma, id:id }).then(function(d){
+    if(!d||!d.ok) return toast((d&&(d.msg||d.err))||'Không xoá được',4000);
+    CNDATA=d.data; TM=(d.data&&d.data.tm)||{}; dong(); ve(); toast('Đã xoá');
+  });
+}
+
+/* ===================== thêm / sửa / xoá căn trong lịch ===================== */
+function moThem(){ moSua(''); }
+function moSua(id){
+  var r=id?LICH.rows.find(function(x){ return x.id===id; }):{ma:'',gio:'',ngay:''};
+  $('sheet').innerHTML='<b style="font-size:1.1rem">'+(id?'Sửa':'Thêm')+' căn trong lịch</b>'+
+    '<div class="f"><label>Mã căn hộ (vd 202-T03)</label><input id="sMa" value="'+esc(r.ma)+'"></div>'+
+    '<div class="row2"><div><label>Giờ thu (vd 9h30-10h30)</label><input id="sGio" value="'+esc(r.gio)+'"></div><div><label>Ngày thu</label><input id="sNg" type="date" value="'+esc(r.ngay)+'"></div></div>'+
+    '<div class="bar" style="margin-top:14px;justify-content:flex-end">'+(id?'<button class="b l" onclick="xoaCan(\''+id+'\')">🗑 Bỏ khỏi lịch</button><span style="flex:1"></span>':'')+
+    '<button class="b l" onclick="dong()">Huỷ</button><button class="b" onclick="luuCan(\''+id+'\')">Lưu</button></div>';
+  $('mask').classList.add('on');
+}
+function luuCan(id){
+  var ma=chuan($('sMa').value); if(!/^[A-Z0-9]+-[A-Z0-9]+$/.test(ma)) return toast('Mã căn chưa đúng (vd 202-T03)');
+  var o={ ma:ma, gio:$('sGio').value.trim(), ngay:$('sNg').value };
+  if(id){ var r=LICH.rows.find(function(x){ return x.id===id; }); Object.assign(r,o); } else { o.id=Math.random().toString(36).slice(2,9); LICH.rows.push(o); }
+  luu(); dong(); ve();
+}
+function xoaCan(id){ LICH.rows=LICH.rows.filter(function(x){ return x.id!==id; }); luu(); dong(); ve(); }
+function xoaLich(){ if(!LICH||!LICH.rows.length) return; if(!confirm('Xoá toàn bộ lịch thu tháng '+LICH.thang+'? (các khoản đã ghi thu trong công nợ vẫn giữ nguyên)')) return; LICH.rows=[]; LICH.file=''; luu(); ve(); }
+function moToaDo(ma){
+  var t=TOA[ma]||{};
+  $('sheet').innerHTML='<b style="font-size:1.1rem">📍 Tọa độ tòa '+esc(ma)+'</b><div class="hint">Mở Google Maps, nhấn giữ vào tòa nhà → chép 2 số (vd 12.2389, 109.1967) dán vào đây. Hoặc dán link Google Map vào cột LINK GOOGLE MAP ở sheet DANH MỤC TÒA.</div>'+
+    '<div class="f"><label>Tọa độ "vĩ độ, kinh độ"</label><input id="tdV" value="'+(t.lat?t.lat+', '+t.lng:'')+'" placeholder="12.2389, 109.1967"></div>'+
+    '<div class="bar" style="margin-top:14px;justify-content:flex-end"><button class="b l" onclick="dong()">Huỷ</button><button class="b" onclick="luuToaDo(\''+esc(ma)+'\')">Lưu</button></div>';
+  $('mask').classList.add('on');
+}
+function luuToaDo(ma){
+  var m=$('tdV').value.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
+  api('cntoado',{ sua:{ ma:ma, lat:m?+m[1]:'', lng:m?+m[2]:'' } }).then(function(d){ if(d&&d.ok){ TOA=d.toa; LS('lt_toa',JSON.stringify(TOA)); dong(); ve(); toast('Đã lưu tọa độ '+ma); } else toast((d&&(d.msg||d.err))||'Không lưu được',4000); });
+}
+
+/* ===================== xuất ===================== */
+function taiMau(){
+  napXLSX(function(){
+    var A=[['Tiền thuê căn hộ','','Tháng '+$('thang').value,''],['STT','Mã Căn Hộ','Giờ thu tiền','Ngày thu tiền']];
+    for(var i=1;i<=16;i++) A.push([i,'','','']);
+    var ws=XLSX.utils.aoa_to_sheet(A); ws['!cols']=[{wch:6},{wch:14},{wch:16},{wch:16}];
+    var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Sheet1'); XLSX.writeFile(wb,'LICH_THU_TM.xlsx');
+  });
+}
+function xuatExcel(){
+  if(!LICH||!LICH.rows.length) return toast('Chưa có lịch');
+  napXLSX(function(){
+    var A=[['LỊCH THU TIỀN MẶT — THÁNG '+LICH.thang],[],['Ngày','Thứ tự','Giờ dự kiến','Giờ hẹn','Mã căn','Khách','SĐT','Tiền thuê','Điện','Nước','Dịch vụ','Khác','Tổng bill','Đã thu','Còn lại','Bản đồ']];
+    var nhom={}; LICH.rows.forEach(function(r){ var tc=TOA[maToa(r.ma)]; (nhom[r.ngay||'?']=nhom[r.ngay||'?']||[]).push({ r:r, b:BILL[r.ma], toa:maToa(r.ma), pos:tc&&tc.lat?{lat:tc.lat,lng:tc.lng}:null, w:docGio(r.gio) }); });
+    var T=0,D=0;
+    Object.keys(nhom).sort().forEach(function(ng){ xepNgay(nhom[ng]).forEach(function(x,i){ var b=x.b||{}, dt=daThu(x.r.ma);
+      T+=b.tong||0; D+=Math.min(dt,b.tong||0);
+      A.push([ng==='?'?'':ng.split('-').reverse().join('/'),i+1,hm(x.eta),x.r.gio,x.r.ma,b.ten||'',b.sdt||'',b.thue||0,b.dien||0,b.nuoc||0,b.dv||0,b.khac||0,b.tong||0,dt,Math.max(0,(b.tong||0)-dt),x.pos?'https://www.google.com/maps/?q='+x.pos.lat+','+x.pos.lng:'']); }); });
+    A.push([]); A.push(['TỔNG','','','','','','','','','','','',T,D,Math.max(0,T-D)]);
+    var ws=XLSX.utils.aoa_to_sheet(A); ws['!cols']=[{wch:11},{wch:7},{wch:9},{wch:13},{wch:11},{wch:24},{wch:14},{wch:11},{wch:10},{wch:10},{wch:10},{wch:10},{wch:12},{wch:12},{wch:12},{wch:40}];
+    var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'LICH THU'); XLSX.writeFile(wb,'LICH_THU_TM_T'+LICH.thang.replace('/','-')+'.xlsx');
+  });
+}
+
+/* kéo thả file */
+(function(){ var d=$('drop'); ['dragenter','dragover'].forEach(function(e){ d.addEventListener(e,function(ev){ ev.preventDefault(); d.classList.add('on'); }); });
+  ['dragleave','drop'].forEach(function(e){ d.addEventListener(e,function(ev){ ev.preventDefault(); d.classList.remove('on'); }); });
+  d.addEventListener('drop',function(ev){ var f=ev.dataTransfer.files[0]; if(f) napFile(f); }); })();
+batDau();
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(function(){}); }
+</script>
+<script src="luxbell.js"></script>
+</body>
+</html>
