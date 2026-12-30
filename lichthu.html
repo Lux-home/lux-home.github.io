@@ -122,8 +122,8 @@ var PW=LS('luxAdminPw'); if(!TOK && !PW) TOK=LS('nv_tok');
 function devId(){ var k=LS('nv_devid'); if(!k){ k=String(Date.now())+Math.random().toString(36).slice(2); LS('nv_devid',k); } return k; }
 function devName(){ var ua=navigator.userAgent||''; return /iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android':'Máy tính'; }
 function auth(o){ o=o||{}; if(PW && !URLQ.get('tok')) o.pw=PW; else { o.tok=TOK; o.dev=devId(); o.devname=devName(); } return o; }
-function api(a,o){ return window.luxApi(a,auth(o),true); }
-if(/[?&]tok=/.test(location.search)){ $('backLink').href='quanlythanhtoan.html'+location.search; }
+function api(a,o){ o=o||{}; o.lt=1; return window.luxApi(a,auth(o),true); }
+if(/[?&]tok=/.test(location.search)){ $('backLink').href='nv.html'; $('backLink').textContent='← Trang nhân viên'; }
 
 var LICH=null;      // { thang:'1/2027', file, rows:[{id,ma,gio,ngay:'yyyy-mm-dd'}] }
 var BILL={}, TM={}, TOA={}, OWNER=false, CNDATA=null, ANH={}, DANGDOC={};
@@ -164,8 +164,8 @@ function taiBill(th){
   BILL={}; TM={}; CNDATA=null; ANH={}; ve();
   var mm=String(th).match(/^(\d{1,2})\/(\d{4})$/);
   if(mm) api('blogget',{thang:kp2(+mm[1])+'/'+mm[2]}).then(function(d){ if(d&&d.ok){ ANH=d.bills||{}; ve(); } }).catch(function(){});
-  api('cnget',{thang:th}).then(function(d){
-    OWNER=!!(d&&d.owner);
+  api('cnltget',{thang:th}).then(function(d){
+    OWNER=!!(d&&d.owner); var fb=document.querySelector('[onclick*="fileBill"]'); if(fb) fb.style.display=OWNER?'':'none';
     CNDATA=d&&d.ok?d.data:null;
     ((CNDATA&&CNDATA.bills)||[]).forEach(function(b){ BILL[b.ma]=b; });
     TM=(CNDATA&&CNDATA.tm)||{};
@@ -420,9 +420,9 @@ function luuCan(id){
   if(ng===null) return toast('Ngày thu ghi kiểu dd/mm/yyyy, vd 31/12/2026');
   var o={ ma:ma, gio:g?gioHH(g):'', ngay:ng };
   if(id){ var r=LICH.rows.find(function(x){ return x.id===id; }); Object.assign(r,o); } else { o.id=Math.random().toString(36).slice(2,9); LICH.rows.push(o); }
-  luu(); dong(); ve();
+  luu((id?'Sửa ':'Thêm ')+ma+' · '+(o.gio||'cả ngày')+(o.ngay?' · '+ngayVN(o.ngay):'')); dong(); ve();
 }
-function xoaCan(id){ LICH.rows=LICH.rows.filter(function(x){ return x.id!==id; }); luu(); dong(); ve(); }
+function xoaCan(id){ var r=LICH.rows.find(function(x){ return x.id===id; }); LICH.rows=LICH.rows.filter(function(x){ return x.id!==id; }); luu('Bỏ '+(r?r.ma:'')+' khỏi lịch'); dong(); ve(); }
 function xoaLich(){ if(!LICH||!LICH.rows.length) return; if(!confirm('Xoá toàn bộ lịch thu tháng '+LICH.thang+'? (các khoản đã ghi thu trong công nợ vẫn giữ nguyên)')) return; LICH.rows=[]; LICH.file=''; luu('Xoá lịch'); ve(); }
 function moToaDo(ma){
   var t=TOA[ma]||{};

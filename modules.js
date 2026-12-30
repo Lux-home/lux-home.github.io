@@ -9,6 +9,7 @@ window.LUX_MODULES = [
   { k:"quanlycanho", ic:"🏢", nm:"Quản lý Catalog",    en:"Catalog management",  ds:"Danh mục · Lịch trống & bảng giá · Khóa/Mở căn", url:"quanlycanho.html", staff:true },
   { k:"luutru",   ic:"🛂", nm:"Lưu trú & hạn visa",    en:"Residence & visa",      ds:"Nhắc gia hạn lưu trú",   url:"luutru.html",   staff:true },
   { k:"quanlythanhtoan", ic:"💳", nm:"Theo dõi thanh toán của khách hàng", en:"Customer payment tracking", ds:"Gửi hóa đơn · Theo dõi thanh toán · Lịch thu tiền mặt · Tra soát thanh toán check-in", url:"quanlythanhtoan.html", staff:true },
+  { k:"lichthu", ic:"🗓️", nm:"Lịch thu tiền mặt", en:"Cash collection schedule", ds:"Lịch hẹn thu · số tiền bill · ghi đã thu", url:"lichthu.html", staff:true, all:true },
   { k:"thanhtoandauvao", ic:"📥", nm:"Thanh toán đầu vào", en:"Payables",     ds:"Môi giới căn hộ: nhân viên MG · hoa hồng", url:"thanhtoandauvao.html", staff:true },
   { k:"thongbao", ic:"📢", nm:"Thông báo cư dân",      en:"Resident notices",      ds:"Báo cư dân theo toà",    url:"thongbao.html", staff:true },
   { k:"phanquyen", ic:"🧑‍💼", nm:"Phân quyền trợ lý",    en:"Assistant permissions", ds:"Quyền app phụ · Nhật ký nhân viên", url:"phanquyen.html", staff:false },

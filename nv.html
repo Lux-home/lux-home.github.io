@@ -83,6 +83,7 @@ function renderHome(me){
   document.getElementById('w_name').textContent = me.ten||me.ma;
   document.getElementById('w_role').textContent = 'Mã NV: '+me.ma;
   var perms = window.luxPerms ? window.luxPerms(me.perms) : (me.perms||[]);
+  (window.LUX_MODULES||[]).forEach(function(m){ if(m.all && perms.indexOf(m.k)<0) perms.push(m.k); });   // mục dành cho MỌI nhân viên
   var el=document.getElementById('tiles'); el.innerHTML='';
   perms.forEach(function(k){ var m=MODS[k]; if(!m) return;
     var a=document.createElement('a'); a.className='tile'; a.href = m.href.indexOf('#')>-1 ? m.href : (m.href+'?tok='+enc(tok()));

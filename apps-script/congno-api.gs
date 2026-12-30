@@ -20,6 +20,30 @@
  */
 const CN_PERM = ['congno', 'bill', 'quanlythanhtoan'];
 
+/** Lịch thu tiền mặt: Admin + MỌI nhân viên (token app phụ hợp lệ, không cần quyền riêng) */
+function cnLtAuth_(p) {
+  const a = hdAuth_(p, CN_PERM); if (a) return a;
+  if (p.tok) { const w = nvWho_(p.tok, p.dev, p.devname); if (w) return { ok: true, owner: false, ma: w.ma, ten: w.ten, lt: true }; }
+  return null;
+}
+/** Báo lên app cho Admin + mọi nhân viên đã bật thông báo (trừ người vừa làm). */
+function cnBaoTatCa_(html, tru) {
+  try {
+    const ds = {}; ds.ADMIN = 1;
+    pushSubs_().forEach(s => { if (s.who) ds[String(s.who).toUpperCase()] = 1; });
+    try { Object.keys(tgChats_()).forEach(k => { ds[k] = 1; }); } catch (e) {}
+    Object.keys(ds).forEach(w => { if (w !== String(tru || '').toUpperCase()) lxNotify_(w, html, ['Mở Lịch thu tiền mặt', TG_APP + 'lichthu.html']); });
+  } catch (e) {}
+}
+/** Lịch thu: số tiền bill + khoản đã thu, CHỈ của các căn trong lịch tháng đó (nhân viên không xem cả bảng công nợ). */
+function cnLtGet_(p) {
+  const who = cnLtAuth_(p); if (!who) return { ok: false, err: 'noperm' };
+  const d = cnRead_(p.thang); if (!d) return { ok: true, data: null, owner: !!who.owner, who: who.ten };
+  const f = cnLichFile_(p.thang, false); let mas = {};
+  if (f) { try { (JSON.parse(f.getBlob().getDataAsString('UTF-8')).rows || []).forEach(r => { mas[cnRoom_(r.ma)] = 1; }); } catch (e) {} }
+  const tm = {}; Object.keys(d.tm || {}).forEach(k => { if (mas[k]) tm[k] = d.tm[k]; });
+  return { ok: true, owner: !!who.owner, who: who.ten, data: { thang: d.thang, file: d.file, n: (d.bills || []).length, bills: (d.bills || []).filter(b => mas[b.ma]), tm: tm } };
+}
 function cnKey_(thang) { const m = String(thang || '').match(/^(\d{1,2})\/(\d{4})$/); return m ? m[2] + '-' + ('0' + m[1]).slice(-2) : ''; }
 function cnFolder_() {
   const P = PropertiesService.getScriptProperties(), id = P.getProperty('cn_folder');
@@ -37,7 +61,12 @@ function cnWrite_(thang, d) { cnFile_(thang, true).setContent(JSON.stringify(d))
 function cnRoom_(s) { return String(s || '').toUpperCase().replace(/\s+/g, ''); }
 
 function cnList_(p) {
-  if (!hdAuth_(p, CN_PERM)) return { ok: false, err: 'noperm' };
+  if (!hdAuth_(p, CN_PERM)) {
+    if (!(p.lt && cnLtAuth_(p))) return { ok: false, err: 'noperm' };
+    const ms = [], it = cnFolder_().getFiles();   // nhân viên (Lịch thu): chỉ tên tháng có lịch / bill
+    while (it.hasNext()) { const m = it.next().getName().match(/^(?:CONGNO|LICHTHU)_(\d{4})-(\d{2})\.json$/); if (m && !ms.some(x => x.k === m[1] + m[2])) ms.push({ thang: +m[2] + '/' + m[1], k: m[1] + m[2] }); }
+    ms.sort((a, b) => b.k.localeCompare(a.k)); return { ok: true, months: ms };
+  }
   const out = [], it = cnFolder_().getFiles();
   while (it.hasNext()) {
     const f = it.next(), m = f.getName().match(/^CONGNO_(\d{4})-(\d{2})\.json$/); if (!m) continue;
@@ -70,7 +99,7 @@ function cnBills_(p) {
   });
 }
 function cnSet_(p) {
-  const who = hdAuth_(p, CN_PERM); if (!who) return { ok: false, err: 'noperm' };
+  const who = hdAuth_(p, CN_PERM) || (p.lt && (p.kind === 'tm' || p.kind === 'xoatm') ? cnLtAuth_(p) : null); if (!who) return { ok: false, err: 'noperm' };
   let bao = null;
   const kq = withLock_(() => {
     let d = cnRead_(p.thang);
@@ -92,6 +121,7 @@ function cnSet_(p) {
         + VN(p.so) + 'đ · ' + tgEsc_(who.ten) + (p.ngay ? ' · ' + tgEsc_(p.ngay) : '') + (p.ghi ? '\n📝 ' + tgEsc_(p.ghi) : '')
         + (bl ? '\nBill tháng ' + tgEsc_(p.thang) + ': ' + VN(bl.tong) + 'đ · ' + (bl.tong - da <= 1000 ? '✅ đã thu đủ' : 'còn ' + VN(bl.tong - da) + 'đ') : '');
     } else if (p.kind === 'xoatm') {
+      if (who.lt && !(d.tm[ma] || []).some(x => x.id === p.id && x.by === who.ten)) return { ok: false, err: 'noperm', msg: 'Chỉ xoá được khoản do chính bạn ghi' };
       d.tm[ma] = (d.tm[ma] || []).filter(x => x.id !== p.id); if (!d.tm[ma].length) delete d.tm[ma];
       log = 'Xoá khoản thu khác ' + ma;
     } else if (p.kind === 'gc') {
@@ -104,7 +134,8 @@ function cnSet_(p) {
     try { nkAppend_(who.ma, who.ten, 'Công nợ ' + p.thang, log, 'congno.html', p.devname || ''); } catch (e) {}
     return { ok: true, data: d };
   });
-  if (bao && kq && kq.ok) { try { lxNotify_('ADMIN', bao, ['Mở Lịch thu tiền mặt', TG_APP + 'lichthu.html']); } catch (e) {} }
+  if (bao && kq && kq.ok) cnBaoTatCa_(bao, who.ma);
+  if (kq && kq.ok && who.lt) kq.data = { tm: kq.data.tm, bills: [] };      // nhân viên: không trả cả bảng công nợ
   return kq;
 }
 function cnDel_(p) {
@@ -124,6 +155,7 @@ function cnRoute_(a, p) {
   if (a === 'cntoado') return cnToaDo_(p);
   if (a === 'cnlich')  return cnLich_(p);
   if (a === 'cnanh')   return cnAnh_(p);
+  if (a === 'cnltget') return cnLtGet_(p);
   return { ok: false, err: 'unknown' };
 }
 
@@ -139,7 +171,7 @@ function cnLichFile_(thang, create) {
   return create ? cnFolder_().createFile('LICHTHU_' + k + '.json', '{}', 'application/json') : null;
 }
 function cnLich_(p) {
-  const who = hdAuth_(p, CN_PERM); if (!who) return { ok: false, err: 'noperm' };
+  const who = cnLtAuth_(p); if (!who) return { ok: false, err: 'noperm' };
   if (!cnKey_(p.thang)) return { ok: false, err: 'thang' };
   if (p.lich == null) {
     const f = cnLichFile_(p.thang, false); let l = null;
@@ -148,12 +180,14 @@ function cnLich_(p) {
   }
   let L = p.lich; if (typeof L === 'string') { try { L = JSON.parse(L); } catch (e) { return { ok: false, err: 'bad' }; } }
   const rows = (L.rows || []).slice(0, 2000).map(r => ({ id: String(r.id || '').slice(0, 12), ma: cnRoom_(r.ma).slice(0, 20), gio: String(r.gio || '').slice(0, 40), ngay: String(r.ngay || '').slice(0, 10) })).filter(r => r.ma);
-  return withLock_(() => {
+  const r = withLock_(() => {
     const d = { thang: p.thang, file: String(L.file || '').slice(0, 200), rows: rows, t: Date.now(), by: who.ten };
     cnLichFile_(p.thang, true).setContent(JSON.stringify(d));
     if (p.log) { try { nkAppend_(who.ma, who.ten, 'Lịch thu tiền mặt ' + p.thang, String(p.log).slice(0, 200), 'lichthu.html', p.devname || ''); } catch (e) {} }
     return { ok: true, t: d.t, n: rows.length };
   });
+  if (r && r.ok) cnBaoTatCa_('🗓 <b>Lịch thu tiền mặt ' + tgEsc_(p.thang) + '</b>\n' + tgEsc_(who.ten) + ': ' + tgEsc_(String(p.log || 'cập nhật lịch').slice(0, 200)) + ' · ' + rows.length + ' căn', who.ma);
+  return r;
 }
 
 
@@ -180,7 +214,7 @@ function cnToaDoTuLink_(u) {
   return tim(url);
 }
 function cnToaDo_(p) {
-  const who = hdAuth_(p, CN_PERM); if (!who) return { ok: false, err: 'noperm' };
+  const who = cnLtAuth_(p); if (!who) return { ok: false, err: 'noperm' };
   const P = PropertiesService.getScriptProperties();
   if (p.sua && p.sua.ma) {
     if (!who.owner) return { ok: false, err: 'noperm', msg: 'Chỉ Admin được sửa tọa độ' };
@@ -235,7 +269,7 @@ function cnOcrAnh_(fileId) {
   return text.replace(/^\uFEFF/, '').slice(0, 6000);
 }
 function cnAnh_(p) {
-  const who = hdAuth_(p, CN_PERM); if (!who) return { ok: false, err: 'noperm' };
+  const who = cnLtAuth_(p); if (!who) return { ok: false, err: 'noperm' };
   const m = String(p.thang || '').match(/^(\d{1,2})\/(\d{4})$/); if (!m) return { ok: false, err: 'thang' };
   let mas = p.mas; if (typeof mas === 'string') { try { mas = JSON.parse(mas); } catch (e) { mas = mas.split(','); } }
   mas = (mas || []).map(cnRoom_).filter(Boolean).slice(0, 400);
