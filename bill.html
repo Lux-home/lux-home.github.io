@@ -365,7 +365,7 @@ function qStatus(){
       st.innerHTML='<b style="color:var(--green)">✓ Đã nạp xong '+QTOTAL+' ảnh</b>'
         +(nd>0?' · <b style="color:#b7791f">'+nd+' ảnh TRÙNG PHÒNG với ảnh khác (bill sau ghi đè bill trước) — xem khung vàng bên dưới</b>':'')
         +(bad?' · <b style="color:var(--red)">'+bad+' ảnh không đọc được mã phòng (thẻ phía dưới)</b>':''); renderNow(); }
-    QTOTAL=0; QDONE=0; QSTART=0; wakeOff(); return;
+    QTOTAL=0; QDONE=0; QSTART=0; HOI_ALL=null; wakeOff(); return;
   }
   var pct=Math.floor(QDONE*100/QTOTAL), left='';
   if(QDONE>=6){ var per=(Date.now()-QSTART)/QDONE, m=Math.ceil(per*(QTOTAL-QDONE)/60000); left=' · còn khoảng '+m+' phút'; }
@@ -401,6 +401,31 @@ function handle(file,thang,done){
   };
   r.readAsDataURL(file);
 }
+/* ===== Nạp bill TRÙNG phòng: hỏi Giữ bill cũ / Thay thế (nạp nhiều ảnh: hỏi lần lượt, có "áp dụng cho tất cả") ===== */
+var HOI_Q=[], HOI_ALL=null;
+function hoiTrung(room, thang, img, cu, cb){
+  if(HOI_ALL!==null) return cb(HOI_ALL);
+  HOI_Q.push({room:room, thang:thang, img:img, cu:cu, cb:cb}); if(HOI_Q.length===1) hoiVe();
+}
+function hoiVe(){
+  var q=HOI_Q[0]; if(!q) return;
+  if(HOI_ALL!==null){ HOI_Q.shift(); q.cb(HOI_ALL); return hoiVe(); }
+  var m=document.getElementById('hoiTrung');
+  if(!m){ m=document.createElement('div'); m.id='hoiTrung'; m.style.cssText='position:fixed;inset:0;background:rgba(0,20,30,.5);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px'; document.body.appendChild(m); }
+  var con=HOI_Q.length-1, gui=isSent(q.thang,q.room);
+  m.innerHTML='<div style="background:var(--surface,#fff);color:var(--fg,#13242a);border-radius:16px;max-width:520px;width:100%;padding:16px;max-height:92vh;overflow:auto">'
+    +'<div style="font-weight:800;font-size:1.08rem">⚠️ Phòng '+esc(q.room)+' đã có bill tháng '+esc(q.thang)+'</div>'
+    +'<div style="font-size:.86rem;color:var(--muted,#5f727a);margin:4px 0 10px">'+(gui?'Bill cũ <b style="color:var(--red)">ĐÃ GỬI khách</b> — nếu thay thế, căn này chuyển về <b style="color:var(--red)">Chưa gửi</b> để gửi lại bill mới.':'Bill cũ chưa gửi khách.')+'</div>'
+    +'<div style="display:flex;gap:8px"><div style="flex:1;text-align:center;font-size:.78rem;font-weight:700">Bill CŨ<br>'+(q.cu.link?'<a href="'+esc(q.cu.link)+'" target="_blank" rel="noopener">xem ↗</a>':'')+'</div>'
+    +'<div style="flex:1;text-align:center;font-size:.78rem;font-weight:700">Bill MỚI<br><img src="'+q.img+'" style="width:100%;max-height:240px;object-fit:contain;border:1px solid var(--line,#ddd);border-radius:8px;margin-top:4px"></div></div>'
+    +(con?'<label style="display:flex;gap:6px;align-items:center;margin-top:10px;font-size:.84rem"><input type="checkbox" id="hoiAll"> Áp dụng cho '+con+' bill trùng còn lại trong lượt nạp này</label>':'')
+    +'<div style="display:flex;gap:8px;margin-top:12px"><button id="hoiGiu" style="flex:1;padding:12px;border-radius:11px;border:1px solid var(--line,#ccc);background:none;font-weight:800;font-size:.95rem">Giữ bill cũ</button>'
+    +'<button id="hoiThay" style="flex:1;padding:12px;border-radius:11px;border:0;background:var(--red,#c0392b);color:#fff;font-weight:800;font-size:.95rem">Thay thế</button></div></div>';
+  m.style.display='flex';
+  function chon(thay){ var a=document.getElementById('hoiAll'); if(a&&a.checked) HOI_ALL=thay; m.style.display='none'; var x=HOI_Q.shift(); x.cb(thay); hoiVe(); }
+  document.getElementById('hoiGiu').onclick=function(){ chon(false); };
+  document.getElementById('hoiThay').onclick=function(){ chon(true); };
+}
 function up(fname, fullData, thang, done){
   var room = roomFromName(fname);          // mã phòng lấy từ TÊN FILE (nhanh, không OCR)
   if(room){
@@ -410,6 +435,14 @@ function up(fname, fullData, thang, done){
     box._thang=thang; box._full=fullData; box._fname=fname; box._room=room; box._resolved=true; box._vacant=vac;
     if(c) box._c=c;
     renderCard(box);
+    var cu=BL[roomUp(room)];
+    if(cu && cu.link){                                    // ĐÃ CÓ bill phòng này tháng này → hỏi giữ hay thay
+      hoiTrung(room, thang, fullData, cu, function(thay){
+        if(!thay){ if(box.parentNode) box.parentNode.removeChild(box); toast('Giữ nguyên bill cũ phòng '+room); done(); return; }
+        box._end=done; box._thay=true; doUpload(box, room, thang, fullData, false);
+      });
+      return;
+    }
     box._end=done; doUpload(box, room, thang, fullData, false);   // tên file đã có mã → tắt OCR
     return;
   }
@@ -463,6 +496,14 @@ function tryFinalize(box){
     box._done=true;
     var rm = box._c ? box._c.phong : box._room;
     var prev=BL[roomUp(rm)] ? JSON.parse(JSON.stringify(BL[roomUp(rm)])) : null;
+    if(prev && prev.link && prev.link!==box._link && !box._thay){   // ảnh không có mã trong tên → máy đọc ra phòng đã có bill → hỏi
+      box._done=false; if(box._hoi) return; box._hoi=true;
+      hoiTrung(rm, box._thang, box._full, prev, function(thay){
+        if(!thay){ box._done=true; if(box.parentNode) box.parentNode.removeChild(box); toast('Giữ nguyên bill cũ phòng '+rm); endBox(box); return; }
+        box._thay=true; tryFinalize(box); endBox(box);
+      });
+      return;
+    }
     var dup=addLog(box._thang, rm, box._link, box._btext, box._vacant);
     if(dup && prev && prev.link!==box._link) dupAdd(box._thang, {room:rm, oldLink:prev.link||'', old:prev, newLink:box._link||'', fname:box._fname||'', t:Date.now()});
     if(ERRS[roomUp(rm)]){ errSet(box._thang, rm, false); toast('🟣 Đã nạp bill mới cho phòng '+rm+' — bỏ đánh dấu lỗi'); }
@@ -742,7 +783,7 @@ function logCard(e, thang){
   var badge = er ? ' <span class="errb">🟣 BILL LỖI</span>'
             : vacant ? ' <span class="unsentb" style="color:var(--red)">🏚️ CĂN HỘ ĐANG TRỐNG</span>'
             : yellow ? ' <span class="unsentb" style="color:var(--amber)">⚠️ Nghi sai khách</span>'
-            : (sent?' <span class="sentb">'+sentBadge(thang,room)+'</span>':(billMoiSauGui(thang,room)?' <span class="unsentb" style="color:var(--amber)">⚠️ Bill đã thay — cần GỬI LẠI</span>':' <span class="unsentb">● Chưa gửi</span>'));
+            : (sent?' <span class="sentb">'+sentBadge(thang,room)+'</span>':(billMoiSauGui(thang,room)?' <span class="unsentb">● Chưa gửi (bill mới thay thế)</span>':' <span class="unsentb">● Chưa gửi</span>'));
   var nameLine = vacant
     ? '<span class="flagb" style="color:var(--red)">Phòng này đang TRỐNG trong danh sách — không nên gửi bill. Nếu nhầm, nạp bill đúng để ghi đè.</span>'
     : (mismatch
