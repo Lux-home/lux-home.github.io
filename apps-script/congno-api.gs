@@ -69,7 +69,8 @@ function cnBills_(p) {
 }
 function cnSet_(p) {
   const who = hdAuth_(p, CN_PERM); if (!who) return { ok: false, err: 'noperm' };
-  return withLock_(() => {
+  let bao = null;
+  const kq = withLock_(() => {
     const d = cnRead_(p.thang); if (!d) return { ok: false, err: 'nodata', msg: 'Tháng này chưa có danh sách bill' };
     d.gan = d.gan || {}; d.tm = d.tm || {}; d.gc = d.gc || {};
     const ma = cnRoom_(p.ma); let log = '';
@@ -81,6 +82,11 @@ function cnSet_(p) {
       if (!ma || !(+p.so)) return { ok: false, err: 'bad' };
       (d.tm[ma] = d.tm[ma] || []).push({ id: Utilities.getUuid().slice(0, 8), so: Math.round(+p.so), ngay: String(p.ngay || '').slice(0, 12), ghi: String(p.ghi || '').slice(0, 200), by: who.ten, t: Date.now() });
       log = 'Ghi thu khác ' + ma + ': ' + Math.round(+p.so).toLocaleString('vi-VN') + 'đ' + (p.ghi ? ' · ' + p.ghi : '');
+      // báo lên app (chuông / thông báo đẩy + Telegram nếu có) cho Admin
+      const bl = (d.bills || []).filter(x => x.ma === ma)[0], da = d.tm[ma].reduce((s, x) => s + (+x.so || 0), 0), VN = n => Math.round(+n || 0).toLocaleString('vi-VN');
+      bao = '💵 <b>Đã thu ' + tgEsc_(ma) + '</b>' + (bl && bl.ten ? ' · ' + tgEsc_(bl.ten) : '') + '\n'
+        + VN(p.so) + 'đ · ' + tgEsc_(who.ten) + (p.ngay ? ' · ' + tgEsc_(p.ngay) : '') + (p.ghi ? '\n📝 ' + tgEsc_(p.ghi) : '')
+        + (bl ? '\nBill tháng ' + tgEsc_(p.thang) + ': ' + VN(bl.tong) + 'đ · ' + (bl.tong - da <= 1000 ? '✅ đã thu đủ' : 'còn ' + VN(bl.tong - da) + 'đ') : '');
     } else if (p.kind === 'xoatm') {
       d.tm[ma] = (d.tm[ma] || []).filter(x => x.id !== p.id); if (!d.tm[ma].length) delete d.tm[ma];
       log = 'Xoá khoản thu khác ' + ma;
@@ -94,6 +100,8 @@ function cnSet_(p) {
     try { nkAppend_(who.ma, who.ten, 'Công nợ ' + p.thang, log, 'congno.html', p.devname || ''); } catch (e) {}
     return { ok: true, data: d };
   });
+  if (bao && kq && kq.ok) { try { lxNotify_('ADMIN', bao, ['Mở Lịch thu tiền mặt', TG_APP + 'lichthu.html']); } catch (e) {} }
+  return kq;
 }
 function cnDel_(p) {
   const who = hdAuth_(p, CN_PERM); if (!who || !who.owner) return { ok: false, err: 'noperm', msg: 'Chỉ Admin được xoá' };

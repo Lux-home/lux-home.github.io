@@ -335,7 +335,7 @@ function ghiThu(ma){
   $('tOk').disabled=true;
   api('cnset',{ thang:LICH.thang, kind:'tm', ma:ma, so:so, ngay:$('tNg').value.trim(), ghi:$('tGhi').value.trim()||'Thu tiền mặt theo lịch' }).then(function(d){
     if(!d||!d.ok){ $('tOk').disabled=false; return toast((d&&(d.msg||d.err))||'Không lưu được',4000); }
-    CNDATA=d.data; TM=(d.data&&d.data.tm)||{}; dong(); ve(); toast('Đã ghi '+fm(so)+'đ cho '+ma);
+    CNDATA=d.data; TM=(d.data&&d.data.tm)||{}; dong(); ve(); toast('Đã ghi '+fm(so)+'đ cho '+ma+' · đã báo lên app',3500);
   }).catch(function(){ $('tOk').disabled=false; toast('Không kết nối được máy chủ',4000); });
 }
 function moDaThu(ma){
