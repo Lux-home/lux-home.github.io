@@ -26,14 +26,15 @@ function cnLtAuth_(p) {
   if (p.tok) { const w = nvWho_(p.tok, p.dev, p.devname); if (w) return { ok: true, owner: false, ma: w.ma, ten: w.ten, lt: true }; }
   return null;
 }
-/** Báo lên app cho Admin + mọi nhân viên đã bật thông báo (trừ người vừa làm). */
+/** Báo lên app cho Admin + mọi nhân viên đã bật thông báo (cả người vừa làm) + bảng tin chuông. */
 function cnBaoTatCa_(html, tru) {
   try {
     const ds = {}; ds.ADMIN = 1;
     pushSubs_().forEach(s => { if (s.who) ds[String(s.who).toUpperCase()] = 1; });
     try { Object.keys(tgChats_()).forEach(k => { ds[k] = 1; }); } catch (e) {}
-    Object.keys(ds).forEach(w => { if (w !== String(tru || '').toUpperCase()) lxNotify_(w, html, ['Mở Lịch thu tiền mặt', TG_APP + 'lichthu.html']); });
+    Object.keys(ds).forEach(w => { lxNotify_(w, html, ['Mở Lịch thu tiền mặt', TG_APP + 'lichthu.html']); });   // MỌI người, kể cả người vừa làm
   } catch (e) {}
+  try { feedAdd_('lichthu', String(html).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\n/g, ' · '), tru || ''); } catch (e) {}   // bảng tin chuông 🔔
 }
 /** Lịch thu: số tiền bill + khoản đã thu, CHỈ của các căn trong lịch tháng đó (nhân viên không xem cả bảng công nợ). */
 function cnLtGet_(p) {
@@ -136,7 +137,7 @@ function cnSet_(p) {
     try { nkAppend_(who.ma, who.ten, 'Công nợ ' + p.thang, log, 'congno.html', p.devname || ''); } catch (e) {}
     return { ok: true, data: d };
   });
-  if (bao && kq && kq.ok) cnBaoTatCa_(bao, who.ma);
+  if (bao && kq && kq.ok) cnBaoTatCa_(bao, who.ten);
   if (kq && kq.ok && who.lt) kq.data = { tm: kq.data.tm, bills: [] };      // nhân viên: không trả cả bảng công nợ
   return kq;
 }
@@ -188,7 +189,7 @@ function cnLich_(p) {
     if (p.log) { try { nkAppend_(who.ma, who.ten, 'Lịch thu tiền mặt ' + p.thang, String(p.log).slice(0, 200), 'lichthu.html', p.devname || ''); } catch (e) {} }
     return { ok: true, t: d.t, n: rows.length };
   });
-  if (r && r.ok) cnBaoTatCa_('🗓 <b>Lịch thu tiền mặt ' + tgEsc_(p.thang) + '</b>\n' + tgEsc_(who.ten) + ': ' + tgEsc_(String(p.log || 'cập nhật lịch').slice(0, 200)) + ' · ' + rows.length + ' căn', who.ma);
+  if (r && r.ok) cnBaoTatCa_('🗓 <b>Lịch thu tiền mặt ' + tgEsc_(p.thang) + '</b>\n' + tgEsc_(who.ten) + ': ' + tgEsc_(String(p.log || 'cập nhật lịch').slice(0, 200)) + ' · ' + rows.length + ' căn', who.ten);
   return r;
 }
 

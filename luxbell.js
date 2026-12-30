@@ -251,7 +251,7 @@
   try { var _c = JSON.parse(localStorage.getItem('lx_bell_D') || 'null'); if (_c) for (var _k in _c) D[_k] = _c[_k]; } catch (e) {}
   /* BẢNG TIN: việc Admin đã duyệt / thông tin đã thay đổi (check-in, check-out, sửa khách, thanh toán…) — Admin và nhân viên đều thấy */
   var FEED_API = window.LUX_CANHO_API || 'https://script.google.com/macros/s/AKfycbzaTUFKx22skc9TsRs1dXl8cKMgeBrDCsPBihN3bMtJ9hLvVecgnC7G0925BWYqbQp5gw/exec';
-  var FEED_IC = { in: '🛎️', pay: '💰', out: '🚪', save: '✏️', tuchoi: '✕', kyhd: '✍️', kyluu: '📁' };
+  var FEED_IC = { in: '🛎️', pay: '💰', out: '🚪', save: '✏️', tuchoi: '✕', kyhd: '✍️', kyluu: '📁', lichthu: '💵' };
   function feedTai(qs) {
     return postQS(FEED_API, 'nvfeed', qs).then(function (r) { return r.text(); }).then(function (t) {
       var d = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
@@ -387,7 +387,7 @@
       // BẢNG TIN chung: lệnh Admin đã duyệt / đã ghi file (check-in, check-out, sửa khách, điền thanh toán…) — mọi nhân viên thấy
       var API = window.LUX_CANHO_API || 'https://script.google.com/macros/s/AKfycbzaTUFKx22skc9TsRs1dXl8cKMgeBrDCsPBihN3bMtJ9hLvVecgnC7G0925BWYqbQp5gw/exec';
       jobs.push(cbTai(q));
-      var FIC = { canhbao: '⚠️', in: '🛎️', pay: '💰', out: '🚪', save: '✏️', tuchoi: '✕', kyhd: '✍️', kyluu: '📁' };
+      var FIC = { canhbao: '⚠️', in: '🛎️', pay: '💰', out: '🚪', save: '✏️', tuchoi: '✕', kyhd: '✍️', kyluu: '📁', lichthu: '💵' };
       jobs.push(postQS(API, 'nvfeed', q).then(function (r) { return r.text(); }).then(function (t) {
         var d = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
         if (d && d.ok) (d.items || []).forEach(function (x) {
