@@ -269,6 +269,15 @@ function docGio(s){
   if(/t[oố]i/.test(s)) return [18*60,21*60];
   return [8*60,18*60];
 }
+/* khung giờ hiển thị kiểu hh-hh (vd 08-11, 09:30-10:30) */
+function gioHH(s){ s=String(s||'').trim(); if(!/\d/.test(s)) return s; var w=docGio(s);
+  var f=function(p){ return kp2(Math.floor(p/60))+(p%60?':'+kp2(p%60):''); }; return f(w[0])+'-'+f(w[1]); }
+/* ngày dd/mm/yyyy ⇄ yyyy-mm-dd */
+function ngayVN(iso){ var m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m?m[3]+'/'+m[2]+'/'+m[1]:''; }
+function ngayISO(s){ var m=String(s||'').trim().match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2}|\d{4})$/); if(!m) return null;
+  var y=+m[3]; if(y<100) y+=2000; var d=new Date(y,+m[2]-1,+m[1]); if(d.getDate()!==+m[1]||d.getMonth()!==+m[2]-1||y<2020||y>2100) return null;
+  return y+'-'+kp2(+m[2])+'-'+kp2(+m[1]); }
+function goNgay(el){ var v=el.value.replace(/[^\d]/g,'').slice(0,8); el.value=v.length>4?v.slice(0,2)+'/'+v.slice(2,4)+'/'+v.slice(4):v.length>2?v.slice(0,2)+'/'+v.slice(2):v; }
 function hm(p){ p=Math.round(p); return Math.floor(p/60)+':'+kp2(p%60); }
 
 /* ===================== xếp lộ trình trong ngày ===================== */
@@ -331,7 +340,7 @@ function ve(){
     ds.forEach(function(x,i){
       var b=x.b, dt=daThu(x.r.ma), con=b?Math.max(0,b.tong-dt):0, xong=b?con<1000:dt>0;
       html+='<div class="st'+(xong?' xong':x.tre?' tre':'')+'"><div class="no">'+(xong?'✓':i+1)+'</div><div>'+
-        '<div><span class="gio'+(x.tre?' w':'')+'">~'+hm(x.eta)+'</span><span class="sub">hẹn '+esc(x.r.gio||'cả ngày')+'</span></div>'+
+        '<div><span class="gio'+(x.tre?' w':'')+'">~'+hm(x.eta)+'</span><span class="sub">hẹn '+esc(gioHH(x.r.gio)||'cả ngày')+'</span></div>'+
         '<div class="ma">'+esc(x.r.ma)+(b?' <span class="sotien'+(xong?' ok':'')+'">'+fm(xong?b.tong:con)+'đ</span>':dt?' <span class="sotien ok">'+fm(dt)+'đ</span>':(DANGDOC[x.r.ma]?' <span class="sub">⏳ đang đọc bill…</span>':''))+'</div>'+
         (b&&b.ten?'<div class="sub" style="font-weight:600;color:var(--fg)">'+esc(b.ten)+'</div>':'')+
         (b&&b.src==='anh'?'<div class="ct">Số tiền đọc từ ảnh bill'+(b.chac?'':' <b style="color:var(--amber)">(nên bấm Xem bill để đối chiếu)</b>')+'</div>':
@@ -398,14 +407,18 @@ function moSua(id){
   var r=id?LICH.rows.find(function(x){ return x.id===id; }):{ma:'',gio:'',ngay:''};
   $('sheet').innerHTML='<b style="font-size:1.1rem">'+(id?'Sửa':'Thêm')+' căn trong lịch</b>'+
     '<div class="f"><label>Mã căn hộ (vd 202-T03)</label><input id="sMa" value="'+esc(r.ma)+'"></div>'+
-    '<div class="row2"><div><label>Giờ thu (vd 9h30-10h30)</label><input id="sGio" value="'+esc(r.gio)+'"></div><div><label>Ngày thu</label><input id="sNg" type="date" value="'+esc(r.ngay)+'"></div></div>'+
+    '<div class="row2"><div><label>Khung giờ thu (hh-hh)</label><input id="sGio" placeholder="08-11" value="'+esc(gioHH(r.gio))+'" onblur="if(this.value.trim())this.value=gioHH(this.value)"></div>'+
+    '<div><label>Ngày thu (dd/mm/yyyy)</label><input id="sNg" inputmode="numeric" placeholder="31/12/2026" maxlength="10" value="'+esc(ngayVN(r.ngay))+'" oninput="goNgay(this)"></div></div>'+
     '<div class="bar" style="margin-top:14px;justify-content:flex-end">'+(id?'<button class="b l" onclick="xoaCan(\''+id+'\')">🗑 Bỏ khỏi lịch</button><span style="flex:1"></span>':'')+
     '<button class="b l" onclick="dong()">Huỷ</button><button class="b" onclick="luuCan(\''+id+'\')">Lưu</button></div>';
   $('mask').classList.add('on');
 }
 function luuCan(id){
   var ma=chuan($('sMa').value); if(!/^[A-Z0-9]+-[A-Z0-9]+$/.test(ma)) return toast('Mã căn chưa đúng (vd 202-T03)');
-  var o={ ma:ma, gio:$('sGio').value.trim(), ngay:$('sNg').value };
+  var g=$('sGio').value.trim(), nv=$('sNg').value.trim(), ng=nv?ngayISO(nv):'';
+  if(g && !/\d/.test(g)) return toast('Khung giờ ghi kiểu hh-hh, vd 08-11');
+  if(ng===null) return toast('Ngày thu ghi kiểu dd/mm/yyyy, vd 31/12/2026');
+  var o={ ma:ma, gio:g?gioHH(g):'', ngay:ng };
   if(id){ var r=LICH.rows.find(function(x){ return x.id===id; }); Object.assign(r,o); } else { o.id=Math.random().toString(36).slice(2,9); LICH.rows.push(o); }
   luu(); dong(); ve();
 }
@@ -440,7 +453,7 @@ function xuatExcel(){
     var T=0,D=0;
     Object.keys(nhom).sort().forEach(function(ng){ xepNgay(nhom[ng]).forEach(function(x,i){ var b=x.b||{}, dt=daThu(x.r.ma);
       T+=b.tong||0; D+=Math.min(dt,b.tong||0);
-      A.push([ng==='?'?'':ng.split('-').reverse().join('/'),i+1,hm(x.eta),x.r.gio,x.r.ma,b.ten||'',b.sdt||'',b.thue||0,b.dien||0,b.nuoc||0,b.dv||0,b.khac||0,b.tong||0,dt,Math.max(0,(b.tong||0)-dt),dt?((b.tong&&dt+1000>=b.tong)?'ĐÃ THU ĐỦ · ':'')+ghiDaThu(x.r.ma):'Chưa thu']); }); });
+      A.push([ng==='?'?'':ng.split('-').reverse().join('/'),i+1,hm(x.eta),gioHH(x.r.gio),x.r.ma,b.ten||'',b.sdt||'',b.thue||0,b.dien||0,b.nuoc||0,b.dv||0,b.khac||0,b.tong||0,dt,Math.max(0,(b.tong||0)-dt),dt?((b.tong&&dt+1000>=b.tong)?'ĐÃ THU ĐỦ · ':'')+ghiDaThu(x.r.ma):'Chưa thu']); }); });
     A.push([]); A.push(['TỔNG','','','','','','','','','','','',T,D,Math.max(0,T-D)]);
     var ws=XLSX.utils.aoa_to_sheet(A); ws['!cols']=[{wch:11},{wch:7},{wch:9},{wch:13},{wch:11},{wch:24},{wch:14},{wch:11},{wch:10},{wch:10},{wch:10},{wch:10},{wch:12},{wch:12},{wch:12},{wch:48}];
     var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'LICH THU'); XLSX.writeFile(wb,'LICH_THU_TM_T'+LICH.thang.replace('/','-')+'.xlsx');
