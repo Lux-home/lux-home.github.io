@@ -59,7 +59,7 @@
   function toast(t) { var x = document.createElement('div'); x.textContent = t; x.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#13242a;color:#fff;padding:11px 16px;border-radius:12px;font:600 .9rem system-ui,sans-serif;z-index:99999;max-width:90vw;text-align:center'; document.body.appendChild(x); setTimeout(function () { x.remove(); }, 4000); }
   function nut(txt, css, fn) { var b = document.createElement('button'); b.type = 'button'; b.innerHTML = txt; b.style.cssText = css; b.onclick = fn; return b; }
   function gan(el) { if (document.body) document.body.appendChild(el); else setTimeout(function () { gan(el); }, 60); }
-  var CSS = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 18px);z-index:9500;border:0;border-radius:999px;padding:13px 22px;font:800 1rem system-ui,sans-serif;background:#0e7ba8;color:#fff;box-shadow:0 8px 26px rgba(0,40,60,.35);cursor:pointer';
+  var CSS = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 18px);z-index:40;border:0;border-radius:999px;padding:13px 22px;font:800 1rem system-ui,sans-serif;background:#0e7ba8;color:#fff;box-shadow:0 8px 26px rgba(0,40,60,.35);cursor:pointer';
   if (!ls('luxAdminPw')) {
     var b = nut('🔐 Đăng nhập Admin bằng Face ID', CSS, function () {
       b.disabled = true; b.innerHTML = '⏳ Đang mở Face ID…';
@@ -76,6 +76,6 @@
         .catch(function (e) { bt.disabled = false; bt.textContent = '🔐 Bật Face ID — lần sau không cần mật khẩu'; toast('⚠️ ' + e.message); });
     });
     var x = nut('✕', 'border:0;background:rgba(255,255,255,.15);color:#fff;width:30px;height:30px;border-radius:50%;cursor:pointer;font-weight:800', function () { ls('lux_fid_bo', '1'); w.remove(); });
-    w.appendChild(bt); w.appendChild(x); gan(w);
+    w.appendChild(bt); w.appendChild(x); gan(w); setTimeout(function () { if (w.parentNode && !bt.disabled) w.remove(); }, 25000);   // tự ẩn, lần mở sau hiện lại
   }
 })();
