@@ -37,3 +37,6 @@ window.luxNvLog = function (type, detail, tok) {
       page: (location.pathname.split('/').pop() || '') }, true, true).catch(function () {});
   } catch (e) {}
 };
+
+// ===== ĐĂNG NHẬP ADMIN BẰNG FACE ID (luxfaceid.js) — tự gắn vào mọi trang dùng máy chủ =====
+(function () { try { if (document.querySelector('script[src*="luxfaceid.js"]')) return; var s = document.createElement('script'); s.src = 'luxfaceid.js'; s.defer = true; (document.head || document.documentElement).appendChild(s); } catch (e) {} })();
