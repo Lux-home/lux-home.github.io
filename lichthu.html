@@ -382,6 +382,7 @@ function ve(){
           (b&&b.sdt?'<a class="b l s" href="tel:'+esc(String(b.sdt).replace(/[^\d+]/g,''))+'">📞 Gọi</a>':'')+
           (b&&b.sdt&&/whats/i.test(b.lh||'')?'<a class="b l s" target="_blank" href="https://wa.me/'+esc(String(b.sdt).replace(/[^\d]/g,''))+'">💬 WhatsApp</a>':'')+
           (dt?'<div class="ct" style="color:var(--green);font-weight:700;width:100%">✅ '+esc(ghiDaThu(x.r.ma))+'</div>':'')+
+          ((TM[x.r.ma]||[]).some(function(y){ return y.yc; })?'<div class="ct" style="color:var(--amber);font-weight:700;width:100%">⏳ Có đề xuất thu hồi — chờ Admin duyệt</div>':'')+
           (!xong?'<button class="b g" onclick="moThu(\''+x.r.id+'\')">✓ Đã thu</button>':'')+
           (dt?'<button class="b l s" onclick="moDaThu(\''+esc(x.r.ma)+'\')">🧾 '+fm(dt)+'</button>':'')+
           '<button class="b l s" onclick="moSua(\''+x.r.id+'\')">✎</button>'+
@@ -392,6 +393,8 @@ function ve(){
     html+='</div>';
   });
   if(!rows.length) html='<div class="card hint" style="text-align:center">Chưa có lịch tháng '+esc(LICH.thang)+'. Nạp file Excel theo mẫu hoặc bấm ＋ Thêm căn.</div>';
+  var cd=choDuyet(); if(cd.length) html='<div class="card" style="border-color:var(--amber);background:rgba(183,121,31,.08)"><b style="color:var(--amber)">⏳ '+cd.length+' đề xuất thu hồi "Đã thu" '+(OWNER?'chờ bạn duyệt':'đang chờ Admin duyệt')+'</b>'+
+    cd.map(function(c){ return '<div style="padding:6px 0;border-top:1px solid var(--line);cursor:pointer" onclick="moDaThu(\''+esc(c.ma)+'\')"><b>'+esc(c.ma)+'</b> · '+fm(c.x.so)+'đ · đề xuất của '+esc(c.x.yc.by||'')+': '+esc(c.x.yc.ghi||'')+(OWNER?' <span class="pill p-w">Bấm để duyệt</span>':'')+'</div>'; }).join('')+'</div>'+html;
   var tv=Object.keys(thieuVT); if(tv.length&&rows.length) html='<div class="card hint" style="border-color:var(--amber)">⚠ Chưa có vị trí của tòa: <b>'+tv.map(esc).join(', ')+'</b> — các căn này chỉ xếp theo giờ hẹn. '+(OWNER?'<a href="#" onclick="moToaDo(\''+tv[0]+'\');return false">Nhập tọa độ tay</a>':'Báo Admin thêm LINK GOOGLE MAP.')+'</div>'+html;
   $('days').innerHTML=html;
 }
@@ -418,19 +421,46 @@ function ghiThu(ma){
 }
 function moDaThu(ma){
   var ds=TM[ma]||[];
-  $('sheet').innerHTML='<b style="font-size:1.1rem">🧾 Các khoản đã ghi · '+esc(ma)+'</b>'+ds.map(function(x){
-    return '<div class="card" style="padding:10px"><b>'+fm(x.so)+'đ</b> · '+esc(x.ngay||'')+' · '+esc(x.by||'')+'<div class="hint">'+esc(x.ghi||'')+'</div>'+
-      '<button class="b l s" style="margin-top:6px" onclick="xoaThu(\''+esc(ma)+'\',\''+esc(x.id)+'\')">Xoá khoản này</button></div>'; }).join('')+
+  $('sheet').innerHTML='<b style="font-size:1.1rem">🧾 Các khoản đã thu · '+esc(ma)+'</b>'+
+    (OWNER?'':'<div class="hint">Ghi nhầm? Bấm <b>↩ Đề xuất thu hồi</b> và ghi lý do — Admin duyệt mới được xoá.</div>')+
+    ds.map(function(x){
+      var yc=x.yc, nut='';
+      if(OWNER) nut = yc ? '<button class="b g s" onclick="moThuHoi(\''+esc(ma)+'\',\''+esc(x.id)+'\',\'duyet\')">✓ Duyệt thu hồi</button> <button class="b l s" onclick="moThuHoi(\''+esc(ma)+'\',\''+esc(x.id)+'\',\'tuchoi\')">✕ Từ chối</button>'
+                          : '<button class="b l s" style="color:var(--red)" onclick="moThuHoi(\''+esc(ma)+'\',\''+esc(x.id)+'\',\'xoa\')">↩ Thu hồi</button>';
+      else nut = yc ? '' : '<button class="b l s" style="color:var(--red)" onclick="moThuHoi(\''+esc(ma)+'\',\''+esc(x.id)+'\',\'yc\')">↩ Đề xuất thu hồi</button>';
+      return '<div class="card" style="padding:10px"><b>'+fm(x.so)+'đ</b> · '+esc(x.ngay||'')+' · '+esc(x.by||'')+'<div class="hint">'+esc(x.ghi||'')+'</div>'+
+        (yc?'<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(183,121,31,.14);color:var(--amber);font-weight:700;font-size:.84rem">⏳ Chờ Admin duyệt thu hồi — '+esc(yc.by||'')+': '+esc(yc.ghi||'')+'</div>':'')+
+        (nut?'<div class="acts">'+nut+'</div>':'')+'</div>'; }).join('')+
     '<div class="bar" style="margin-top:12px;justify-content:flex-end"><button class="b l" onclick="dong()">Đóng</button></div>';
   $('mask').classList.add('on');
 }
-function xoaThu(ma,id){
-  if(!confirm('Xoá khoản thu này khỏi công nợ?')) return;
-  api('cnset',{ thang:LICH.thang, kind:'xoatm', ma:ma, id:id }).then(function(d){
-    if(!d||!d.ok) return toast((d&&(d.msg||d.err))||'Không xoá được',4000);
-    if(d.data&&(d.data.bills||[]).length) CNDATA=d.data; TM=(d.data&&d.data.tm)||{}; dong(); ve(); toast('Đã xoá');
-  });
+/* kieu: 'yc' nhân viên đề xuất · 'xoa' Admin thu hồi thẳng · 'duyet' / 'tuchoi' Admin xử lý đề xuất */
+function moThuHoi(ma,id,kieu){
+  var x=(TM[ma]||[]).filter(function(y){ return y.id===id; })[0]; if(!x) return;
+  var T={ yc:['↩ Đề xuất thu hồi "Đã thu"','Lý do (bắt buộc) — vd bấm nhầm căn, khách chưa đưa tiền…','Gửi đề xuất'],
+          xoa:['↩ Thu hồi "Đã thu"','Lý do thu hồi (bắt buộc)','Thu hồi'],
+          duyet:['✓ Duyệt thu hồi','Ghi chú của Admin (không bắt buộc)','Duyệt — xoá khoản thu'],
+          tuchoi:['✕ Từ chối thu hồi','Lý do từ chối (không bắt buộc)','Từ chối — giữ Đã thu'] }[kieu];
+  $('sheet').innerHTML='<b style="font-size:1.1rem">'+T[0]+' · '+esc(ma)+'</b><div class="hint">'+fm(x.so)+'đ · '+esc(x.ngay||'')+' · '+esc(x.by||'')+'</div>'+
+    (x.yc?'<div class="hint" style="margin-top:6px">Đề xuất của <b>'+esc(x.yc.by||'')+'</b>: '+esc(x.yc.ghi||'')+'</div>':'')+
+    '<div class="f"><label>'+T[1]+'</label><textarea id="lyDo" rows="3" style="width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--bg);color:var(--fg)"></textarea></div>'+
+    '<div id="lyLoi" style="display:none;margin-top:8px;color:var(--red);font-weight:700;font-size:.86rem"></div>'+
+    '<div class="bar" style="margin-top:12px;justify-content:flex-end"><button class="b l" onclick="moDaThu(\''+esc(ma)+'\')">Quay lại</button><button class="b'+(kieu==='tuchoi'?' l':' g')+'" id="lyOk" onclick="guiThuHoi(\''+esc(ma)+'\',\''+esc(id)+'\',\''+kieu+'\')">'+T[2]+'</button></div>';
+  $('mask').classList.add('on'); setTimeout(function(){ $('lyDo').focus(); },50);
 }
+function guiThuHoi(ma,id,kieu){
+  var ly=$('lyDo').value.trim();
+  if((kieu==='yc'||kieu==='xoa') && ly.length<3){ $('lyLoi').textContent='⚠️ Ghi rõ lý do thu hồi'; $('lyLoi').style.display='block'; $('lyDo').style.borderColor='var(--red)'; return; }
+  var o={ thang:LICH.thang, ma:ma, id:id, ghi:ly };
+  if(kieu==='yc') o.kind='yctm'; else if(kieu==='xoa') o.kind='xoatm'; else { o.kind='duyettm'; o.ok=kieu==='duyet'?1:0; }
+  $('lyOk').disabled=true;
+  api('cnset',o).then(function(d){
+    if(!d||!d.ok){ $('lyOk').disabled=false; $('lyLoi').textContent='⚠️ '+((d&&(d.msg||d.err))||'Không lưu được'); $('lyLoi').style.display='block'; return; }
+    if(d.data&&(d.data.bills||[]).length) CNDATA=d.data; TM=(d.data&&d.data.tm)||{}; dong(); ve();
+    toast({yc:'Đã gửi đề xuất thu hồi — chờ Admin duyệt',xoa:'Đã thu hồi — căn trở lại Chưa thu',duyet:'Đã duyệt thu hồi',tuchoi:'Đã từ chối — giữ Đã thu'}[kieu]+' · đã báo lên app',4000);
+  }).catch(function(){ $('lyOk').disabled=false; toast('Không kết nối được máy chủ',4000); });
+}
+function choDuyet(){ var out=[]; Object.keys(TM).forEach(function(ma){ (TM[ma]||[]).forEach(function(x){ if(x.yc) out.push({ma:ma,x:x}); }); }); return out; }
 
 /* ===================== thêm / sửa / xoá căn trong lịch ===================== */
 function moThem(){ moSua(''); }

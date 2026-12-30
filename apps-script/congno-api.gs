@@ -102,7 +102,8 @@ function cnBills_(p) {
   });
 }
 function cnSet_(p) {
-  const who = hdAuth_(p, CN_PERM) || (p.lt && (p.kind === 'tm' || p.kind === 'xoatm') ? cnLtAuth_(p) : null); if (!who) return { ok: false, err: 'noperm' };
+  const who = hdAuth_(p, CN_PERM) || (p.lt && /^(tm|xoatm|yctm)$/.test(p.kind) ? cnLtAuth_(p) : null); if (!who) return { ok: false, err: 'noperm' };
+  if ((p.kind === 'xoatm' || p.kind === 'duyettm') && !who.owner) return { ok: false, err: 'noperm', msg: 'Chỉ Admin được thu hồi khoản đã thu — hãy gửi đề xuất thu hồi' };
   let bao = null;
   const kq = withLock_(() => {
     let d = cnRead_(p.thang);
@@ -123,10 +124,28 @@ function cnSet_(p) {
       bao = '💵 <b>Đã thu ' + tgEsc_(ma) + '</b>' + (bl && bl.ten ? ' · ' + tgEsc_(bl.ten) : '') + '\n'
         + VN(p.so) + 'đ · ' + tgEsc_(who.ten) + (p.ngay ? ' · ' + tgEsc_(p.ngay) : '') + (p.ghi ? '\n📝 ' + tgEsc_(p.ghi) : '')
         + (bl ? '\nBill tháng ' + tgEsc_(p.thang) + ': ' + VN(bl.tong) + 'đ · ' + (bl.tong - da <= 1000 ? '✅ đã thu đủ' : 'còn ' + VN(bl.tong - da) + 'đ') : '');
-    } else if (p.kind === 'xoatm') {
-      if (who.lt && !(d.tm[ma] || []).some(x => x.id === p.id && x.by === who.ten)) return { ok: false, err: 'noperm', msg: 'Chỉ xoá được khoản do chính bạn ghi' };
-      d.tm[ma] = (d.tm[ma] || []).filter(x => x.id !== p.id); if (!d.tm[ma].length) delete d.tm[ma];
-      log = 'Xoá khoản thu khác ' + ma;
+    } else if (p.kind === 'xoatm' || p.kind === 'duyettm' || p.kind === 'yctm') {
+      // THU HỒI khoản đã thu: nhân viên đề xuất (yctm, bắt buộc ghi lý do) → Admin duyệt (duyettm ok=1 xoá / ok=0 từ chối); Admin xoá thẳng (xoatm)
+      const x = (d.tm[ma] || []).filter(y => y.id === p.id)[0]; if (!x) return { ok: false, err: 'nf', msg: 'Không thấy khoản thu này (có thể đã bị thu hồi)' };
+      const VN = n => Math.round(+n || 0).toLocaleString('vi-VN'), ly = String(p.ghi || '').trim().slice(0, 200), mo = tgEsc_(ma) + ' · ' + VN(x.so) + 'đ (' + tgEsc_(x.by || '') + (x.ngay ? ' · ' + tgEsc_(x.ngay) : '') + ')';
+      if (p.kind === 'yctm') {
+        if (!ly) return { ok: false, err: 'ghi', msg: 'Ghi rõ lý do thu hồi' };
+        if (x.yc) return { ok: false, err: 'dup', msg: 'Khoản này đã có đề xuất thu hồi, đang chờ Admin duyệt' };
+        x.yc = { by: who.ten, ghi: ly, t: Date.now() };
+        log = 'Đề xuất thu hồi đã thu ' + ma + ': ' + VN(x.so) + 'đ · ' + ly;
+        bao = '↩️ <b>Đề xuất thu hồi "Đã thu"</b>\n' + mo + '\n👤 ' + tgEsc_(who.ten) + ' · 📝 ' + tgEsc_(ly) + '\n⏳ Chờ Admin duyệt';
+      } else if (p.kind === 'duyettm' && !(+p.ok)) {
+        const yc = x.yc || {}; delete x.yc;
+        log = 'Từ chối thu hồi ' + ma + ': ' + VN(x.so) + 'đ' + (ly ? ' · ' + ly : '');
+        bao = '✕ <b>Admin TỪ CHỐI thu hồi</b> — vẫn giữ "Đã thu"\n' + mo + (yc.by ? '\nĐề xuất của ' + tgEsc_(yc.by) : '') + (ly ? '\n📝 ' + tgEsc_(ly) : '');
+      } else {
+        if (p.kind === 'xoatm' && !ly && p.lt) return { ok: false, err: 'ghi', msg: 'Ghi rõ lý do thu hồi' };
+        const yc = x.yc || {};
+        d.tm[ma] = d.tm[ma].filter(y => y.id !== p.id); if (!d.tm[ma].length) delete d.tm[ma];
+        d.thuhoi = (d.thuhoi || []).concat([{ ma: ma, so: x.so, ngay: x.ngay, by: x.by, ycBy: yc.by || '', ycGhi: yc.ghi || '', ghi: ly, duyet: who.ten, t: Date.now() }]).slice(-300);
+        log = 'Thu hồi đã thu ' + ma + ': ' + VN(x.so) + 'đ' + (ly || yc.ghi ? ' · ' + (ly || yc.ghi) : '');
+        bao = '🗑 <b>Admin đã THU HỒI "Đã thu"</b>\n' + mo + (yc.by ? '\nĐề xuất của ' + tgEsc_(yc.by) + ': ' + tgEsc_(yc.ghi || '') : '') + (ly ? '\n📝 ' + tgEsc_(ly) : '') + '\n→ căn trở lại "Chưa thu"';
+      }
     } else if (p.kind === 'gc') {
       const txt = String(p.txt || '').slice(0, 300);
       if (txt) d.gc[ma] = { txt: txt, by: who.ten, t: Date.now() }; else delete d.gc[ma];
