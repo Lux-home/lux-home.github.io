@@ -47,10 +47,6 @@ function handle_(a, p) {
   if (a === 'login') return role ? { ok: true, role: role } : { ok: false, err: 'badpw' };
   if (a === 'nvlog') return nvLog_(p);
   if (a === 'nvfeed') return nvFeed_(p);
-  if (a === 'fidch') return fidCh_();                // Face ID: thử thách
-  if (a === 'fidlogin') return fidLogin_(p);         // Face ID: đăng nhập Admin
-  if (a === 'fidreg') return fidReg_(p);             // Face ID: bật (cần mật khẩu Admin)
-  if (a === 'fiddel') return fidDel_(p);
   if (a === 'adghep') return adGhep_(p);          // máy mới xin đăng nhập Admin (không gõ mật khẩu)
   if (a === 'adghepxem') return adGhepXem_(p);
   if (a === 'pushmsg') return pushMsg_(p);

@@ -68,8 +68,6 @@
 <div class="wrap">
   <div id="login" class="card" style="display:none">
     <b>Đăng nhập</b><div class="hint">Mật khẩu Admin (hoặc mở từ app nhân viên có quyền Quản lý thanh toán).</div>
-    <button class="b" id="btnFid" style="width:100%;justify-content:center;margin-top:10px;padding:13px;font-size:1rem" onclick="dnFaceId()">🔐 Đăng nhập bằng Face ID</button>
-    <div class="hint" style="margin-top:10px">hoặc nhập mật khẩu (lần đầu — sau đó bấm "Bật Face ID" để lần sau không cần gõ):</div>
     <div class="bar" style="margin-top:8px"><input id="pw" type="password" placeholder="Mật khẩu" style="flex:1"><button class="b" onclick="dangNhap()">Vào</button></div>
   </div>
 
@@ -130,12 +128,6 @@ if(/[?&]tok=/.test(location.search)){ $('backLink').href='nv.html'; $('backLink'
 var LICH=null;      // { thang:'1/2027', file, rows:[{id,ma,gio,ngay:'yyyy-mm-dd'}] }
 var BILL={}, TM={}, TOA={}, OWNER=false, CNDATA=null, ANH={}, DANGDOC={};
 
-function dnFaceId(){
-  if(!window.luxFaceLogin){ return toast('Đang tải, thử lại sau vài giây'); }
-  var bt=$('btnFid'); bt.disabled=true; bt.textContent='⏳ Đang mở Face ID…';
-  window.luxFaceLogin().then(function(){ PW=LS('luxAdminPw'); TOK=''; $('btnFid').textContent='✅ Đã đăng nhập'; batDau(); var f=document.getElementById('luxFidLogin'); if(f) f.remove(); })
-    .catch(function(e){ bt.disabled=false; bt.textContent='🔐 Đăng nhập bằng Face ID'; toast('⚠️ '+e.message,5000); });
-}
 function dangNhap(){ var v=$('pw').value.trim(); if(!v) return; PW=v; TOK=''; LS('luxAdminPw',v); batDau(); }
 function batDau(){
   if(!PW && !TOK){ $('login').style.display='block'; return; }
